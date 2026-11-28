@@ -105,7 +105,10 @@ await ev(()=>{startVillage({skip:true});});await page.waitForTimeout(300);
 await ok('the village: the switch on the other tab, and a move of yours brings the other squad along',()=>{RUN(3);const o=dd.active==='A'?'B':'A',c=document.querySelector(`.tab[data-team="${o}"] .ddchip`);
   const M=MID(SQ(dd.active)),b0=DMID(SQ(o));MOVE(dd.active,M.x,M.y-140);RUN(1.5);const b1=DMID(SQ(o));return{ok:!!c&&!c.hidden&&hyp(b1.x-b0.x,b1.y-b0.y)>60,chip:c&&c.textContent,moved:Math.round(hyp(b1.x-b0.x,b1.y-b0.y)/10)};});
 await ev(()=>{startCounter();});await page.waitForTimeout(300);
-await ok('the counterattack: the switch on the other tab, and a move of yours brings the other squad along',()=>{RUN(4);const o=dd.active==='A'?'B':'A',c=document.querySelector(`.tab[data-team="${o}"] .ddchip`);
-  const M=MID(SQ(dd.active)),b0=DMID(SQ(o));MOVE(dd.active,M.x+60,M.y-120);RUN(1.5);const b1=DMID(SQ(o));return{ok:!!c&&!c.hidden&&hyp(b1.x-b0.x,b1.y-b0.y)>60,chip:c&&c.textContent,moved:Math.round(hyp(b1.x-b0.x,b1.y-b0.y)/10)};});
+// (Version 260: in the counterattack Alpha is on the guns and doesn't follow anyone; Bravo starts on HOLD there, as since Version 224)
+await ok('the counterattack: Alpha on its guns, the switch only on BRAVO\'s tab; with Bravo played a move of its men leaves Alpha on the guns',()=>{let i=0;while((dd.dc.ph==='intro'||!dd.dc.guns.every(g=>g.dead||g.man))&&i++<60)RUN(.5);
+  const cB=document.querySelector('.tab[data-team="B"] .ddchip'),onB=!!cB&&!cB.hidden,a0=dd.active;document.querySelector('.tab[data-team="B"]').click();RUN(1);const cA=document.querySelector('.tab[data-team="A"] .ddchip');
+  const M=MID(SQ('B'));MOVE('B',M.x+60,M.y-120);RUN(1.5);const on=players.filter(u=>u.team==='A'&&alive(u)).every(u=>u.dcGun&&u.dcGun.man===u);
+  return{ok:a0==='A'&&onB&&dd.active==='B'&&(!cA||cA.hidden)&&on,a0,chipB:cB&&cB.textContent,active:dd.active,chipA:!!cA&&!cA.hidden,onGuns:on};});
 await page.screenshot({path:(process.env.OUT||'.')+'/squads-together.png'});
 console.log(fails?`${fails} FAILED`:'all passed','errors',errors.length,errors.slice(0,4));await b.close();srv.close();})();

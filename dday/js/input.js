@@ -150,7 +150,7 @@ function bindInput(){
       clearTimeout(ptr.timer);
       // a drag straight away moves the map, even one that starts on a soldier (after v90 Bryan kept moving them by accident);
       // after holding him (ptr.lp: he's picked out) it draws his route (after v100). Not while aiming, or in the dinghy coming in
-      const u=ptr.unit;ptr.kind=ptr.lp&&u&&alive(u)&&sel.length===1&&sel[0]===u&&!noOrders()&&!mode&&tutAllows('draw',u)?'draw':'pan';
+      const u=ptr.unit;ptr.kind=ptr.lp&&u&&alive(u)&&sel.length===1&&sel[0]===u&&!noOrders()&&!mode&&tutAllows('draw',u)&&!(typeof dd!=='undefined'&&dd&&dd.counter&&typeof dcGunsView==='function'&&dcGunsView())?'draw':'pan';   // (D-Day's Chapter 2: no route drawn for a man on the guns: his card first)
       if(ptr.kind==='draw'){addTrail(ptr.sx,ptr.sy);hud();}
       ptr.lx=x;ptr.ly=y;ptr.lt=performance.now();
     }

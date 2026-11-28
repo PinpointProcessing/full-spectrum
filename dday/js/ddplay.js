@@ -120,7 +120,7 @@ function leaveDDayNow(){
   if(MAPID!=='dd')return;const out=STASH.out;
   for(const k in dd.labels0)WEAPON[k].label=dd.labels0[k];SPECIALS.rpg.label=dd.rpg0;PRPG.range=dd.rpgR;PRPG.aim=dd.rpgA;ddBaz(0);
   for(const u of units)if(u.m&&u.m.g.parent)u.m.g.parent.remove(u.m.g);
-  document.body.classList.remove('dd','ddlead','dcg');{const b=$('#dcBar');if(b)b.hidden=true;}{const q=$('#sq');if(q)q.hidden=true;const w=$('#ddSwap');if(w)w.hidden=true;}if(typeof ddcClose==='function')ddcClose();{const o=$('#oob');if(o)o.hidden=true;const c=$('#ddChip');if(c)c.hidden=true;}
+  document.body.classList.remove('dd','ddlead','dcg','dccard');{const b=$('#dcBar');if(b)b.hidden=true;}{const q=$('#sq');if(q)q.hidden=true;const w=$('#ddSwap');if(w)w.hidden=true;}if(typeof ddcClose==='function')ddcClose();{const o=$('#oob');if(o)o.hidden=true;const c=$('#ddChip');if(c)c.hidden=true;}
   groundH=null;MAXZ=6;camShift=0;zoom=Math.min(zoom,6);useMap(out);({tankFires,rockets,charges}=out.fx);MAPID='out';LEVEL=3;
   units=[...out.units];players=[];enemies=units.filter(u=>u.side==='E');civs=[];
   VB={...out.vb};FIT.w=out.fit.w;FIT.h=out.fit.h;fitDist();dd=null;disposeDD();
@@ -526,6 +526,7 @@ function ddTurn(u,rdt){
 }
 /* ---------- picking a squad (input.js's select): one is played, the other runs itself ---------- */
 function ddSelected(){
+  if(dd&&dd.cardU&&!(sel.length===1&&sel[0]===dd.cardU))dd.cardU=null;   // (Version 260: anyone else picked, a tab, the squad, nobody (Escape): his card gives way to the row of guns)
   if(!dd||!sel.length)return;
   if(dd.toolK&&!(sel.length===1&&sel[0]===dd.toolU)){dd.toolK=null;dd.toolU=null;mode=null;}   // (a tool in hand is put away by picking anyone else)
   const t=sel[0].team;if(sel.some(u=>u.team!==t)){sel=sel.filter(u=>u.team===t);cardGroup=players.filter(p=>p.team===t);}
@@ -1053,7 +1054,7 @@ function ddMedics(){
   for(const m of players){if(m.ddRole!=='medic'||!alive(m)||m.inBoat||m.fp)continue;
     if(m.medSmoke==null)m.medSmoke=DD_MEDSMOKE;
     const pinned=m.sup>PINNED,calm=m.sup<.5&&simT-(m.firedOnT||-9)>3,dist=p=>hyp(p.x-m.x,p.y-m.y),near=(a,b)=>dist(a)-dist(b),goes=t=>{const e=destOf(m);return m.path.length>0&&hyp(e.x-t.x,e.y-t.y)<34;};
-    const otherMedic=players.some(p=>p.team!==m.team&&p.ddRole==='medic'&&alive(p)&&!p.inBoat),mine=p=>p.team===m.team||!otherMedic;
+    const otherMedic=players.some(p=>p.team!==m.team&&p.ddRole==='medic'&&alive(p)&&!p.inBoat&&!(dd.counter&&p.dcGun)),mine=p=>p.team===m.team||!otherMedic;   // (Version 260: Alpha's medic on a gun in Chapter 2 doesn't count: Bravo's sees to both)
     const taken=p=>players.some(q=>q!==m&&q.ddRole==='medic'&&alive(q)&&(q.helpGo===p||(q.raise&&q.raise.t===p)||(q.medGo&&q.medGo.t===p)));
     const mates=players.filter(p=>mine(p)&&!p.dead&&!p.inBoat);
     if(m.raise){const c=m.raise.t;if(c.noRev||c.gone||!c.corpse||!units.includes(c))m.raise=null;else m.raise.on=false;}
@@ -1174,7 +1175,7 @@ const DD_TOOLS=[
   {k:'build',label:'Barricade',col:'#d9b46a',svg:()=>SPECIALS.build.svg,n:u=>u.spec==='build'?u.specN||0:0,btn:'spec',mode:'build'},
   {k:'medkit',label:'Medic kit',col:'#ff8a7e',svg:()=>SPECIALS.medkit.svg,n:u=>u.spec==='medkit'?u.specN||0:0,btn:'spec',mode:'medkit'},
   {k:'revive',label:'Revive',col:'#5fe08e',svg:()=>'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.2 2.2 8.6a3.4 3.4 0 0 1 4.8-4.8l1 1 1-1a3.4 3.4 0 0 1 4.8 4.8z"/><path d="M4 8.4h2.2l1-2 1.6 4 1-2H12" fill="none" stroke="#0b0f13" stroke-width="1.2"/></svg>'}];
-const ddSquad=()=>players.filter(p=>p.team===dd.active&&!p.dead);
+const ddSquad=()=>dd&&dd.cardU?(dd.cardU.dead?[]:[dd.cardU]):players.filter(p=>p.team===dd.active&&!p.dead);   // (Version 260: one Alpha man's card in Chapter 2, ddcounter.js's dcCardOpen: the bar and its tools are his alone)
 // Since Version 139 a tool stays in hand: every tap on the map uses it again, by whoever of the squad has one and is free, until they've none left or
 // it's put away (its button again, the strip over the bar, another tool, a team tab). Nothing else happens meanwhile: no moves, no fire orders (Bryan:
 // "I hit squad Alpha and tried to shoot a bazooka. Instead the whole team ran. We have to make sure when the tool icon is selected, no other action can
@@ -1199,9 +1200,14 @@ function ddToolKeep(){
 // A tap on the map. Right after a tool was used (2.5 s) a tap on the ground does nothing, so tapping again to be sure doesn't send the squad
 // running; a double tap there moves them (Bryan: "Maybe a press after using a tool doesn't do anything. They would double press to move towards it")
 function ddTap(wx,wy,sx,sy){if(!dd||ddBusy())return false;if(typeof ddPostTap==='function'&&ddPostTap(wx,wy,sx,sy))return true;   /* (Version 199: a gun's ENTER / CONTROL circle, ddpost.js) */
-  if(dd.counter&&dcTap(wx,wy))return true;
+  // (Version 260) Chapter 2: with the row of guns up (Alpha picked), a tap is for the guns: one tapped, or one of theirs every gun turns on, and
+  // nothing else (Alpha's men are on their guns). With Bravo, or one Alpha man's card, a tap on one of theirs turns the guns on him too, and the
+  // men picked go on to fire on him, a rocket at a tank, a move, as anywhere
+  const gv=dd.counter&&typeof dcGunsView==='function'&&dcGunsView();
+  if(dd.counter&&gv&&dcTap(wx,wy))return true;
   if(dd.counter&&sx!=null&&!dd.toolK&&dd.dc.ph!=='intro'){   // (Version 224: a thumb on one of theirs, or a tank: every gun that can bear turns on it)
-    const K=ddTanksUp().find(q=>{toSBack=false;const[tx,ty]=toS(q.x,q.y,16);return!toSBack&&hyp(tx-sx,ty-sy)<46;}),e=K?null:enemyAtScreen(sx,sy);if(K||e){dcFocus(e,K);dd.dc.picked=true;if(!K)return true;}}
+    const K=ddTanksUp().find(q=>{toSBack=false;const[tx,ty]=toS(q.x,q.y,16);return!toSBack&&hyp(tx-sx,ty-sy)<46;}),e=K?null:enemyAtScreen(sx,sy);if(K||e){dcFocus(e,K);dd.dc.picked=true;if(gv)return true;}}
+  if(gv)return true;
   if(dd.toolK)return true;if(typeof ddcTap==='function'){const r=ddcTap(wx,wy,sx,sy);if(r!=null)return r;}   // (Version 168: an enemy, a tank or the wire tapped brings up its ring of actions, ddctl.js)
   if(!sel.length)return false;
   // the tank under the finger: the squad's own answer to armour, a rocket (a grenade if that's all there is and he's near enough). Bryan: "our
@@ -1220,11 +1226,11 @@ function ddTap(wx,wy,sx,sy){if(!dd||ddBusy())return false;if(typeof ddPostTap===
   return false;}
 function ddToolDone(){ddToolEnd();}
 function ddBar(){
-  const box=$('#sq');if(!box)return;const show=!!dd&&state==='play'&&dd.land.done&&!!sel.length;if(box.hidden===show)box.hidden=!show;if(!show)return;
+  const box=$('#sq');if(!box)return;const show=!!dd&&state==='play'&&dd.land.done&&!!sel.length;if(box.hidden===show)box.hidden=!show;if(!show){if(box.classList.contains('one')){box.classList.remove('one');document.body.classList.remove('dccard');}return;}
   ddToolKeep();
   {const nm=dd.active==='A'?'Alpha':'Bravo';if(box.dataset.team!==nm){box.dataset.team=nm;box.style.setProperty('--sqc',dd.active==='A'?'var(--alpha)':'var(--bravo)');for(const t of document.querySelectorAll('.tab[data-team]'))t.classList.toggle('ddon',t.dataset.team===dd.active);}}   // (which squad is being played: its tab filled in, its name over the bar)
-  const sq=ddSquad();
-  const men=sq.map(u=>{const st=statusText(u),hp=Math.max(0,Math.round(u.hp)),hc=u.downed?'#ff5a48':hp>=70?'#5fe08e':hp>=35?'#ffcf4a':'#ff9a4a',on=sel.length===1&&sel[0]===u,user=dd.toolU===u&&!!dd.toolK;
+  const sq=ddSquad(),cu=dd.cardU&&dd.counter&&typeof dcCardHTML==='function'?dd.cardU:null;if(box.classList.contains('one')!==!!cu){box.classList.toggle('one',!!cu);document.body.classList.toggle('dccard',!!cu);}   // (Version 260: one Alpha man's card, ddcounter.js)
+  const men=cu?dcCardHTML(cu):sq.map(u=>{const st=statusText(u),hp=Math.max(0,Math.round(u.hp)),hc=u.downed?'#ff5a48':hp>=70?'#5fe08e':hp>=35?'#ffcf4a':'#ff9a4a',on=sel.length===1&&sel[0]===u,user=dd.toolU===u&&!!dd.toolK;
     return`<button type="button" class="sq-man${on?' on':''}${user?' user':''}${u.downed?' down':''}" data-id="${u.id}" style="--tc:${teamCol(u)};--hp:${u.downed?100:hp}%;--hc:${hc}"><b>${u.role}</b><span>${u.name}<em>${st[0]}</em></span><i><u></u></i></button>`;}).join('');
   const up=sq.filter(alive),medic=up.some(u=>u.ddRole==='medic'),downN=sq.filter(u=>u.downed).length;
   const tools=DD_TOOLS.map(T=>{
@@ -1236,8 +1242,9 @@ function ddBar(){
   // what's in hand, said plainly above the bar: whose it is, what a tap does, how to put it away (Bryan: "Throwing and using items isn't clear")
   {const a=box.querySelector('.sq-aim'),T=dd.toolK?DD_TOOLS.find(t=>t.k===dd.toolK):null;
     if(a){if(a.hidden===!!T)a.hidden=!T;if(T){const verb={rgl:'Tap where to fire it',nade:'Tap where to throw it',smoke:'Tap where the smoke should land',rpg:'Tap the target to fire at',build:'Tap where to put the barricade',medkit:'Tap the man to treat'}[T.k],left=ddSquad().reduce((n,u)=>n+(alive(u)?T.n(u):0),0),h=`${T.label} · ${dd.toolU?dd.toolU.name:''} · ${left} left<small>${mode?verb:'getting ready'} · tap here to cancel</small>`;if(a.dataset.h!==h){a.dataset.h=h;a.innerHTML=h;a.style.setProperty('--c',T.col);}}}}
-  const A=box.querySelector('.sq-men'),B=box.querySelector('.sq-tools');{const gc=`repeat(${Math.max(4,sq.length)},minmax(0,1fr))`;if(A.style.gridTemplateColumns!==gc)A.style.gridTemplateColumns=gc;}const held=ddBar.down&&performance.now()-ddBar.down.t<1500;   /* (a finger on the bar: its buttons stay as they are until it lifts) */
-  if(!held&&A.dataset.h!==men){A.dataset.h=men;A.innerHTML=men;}{const bar=tools+fpB;if(!held&&B.dataset.h!==bar){B.dataset.h=bar;B.innerHTML=bar;}}   // (Version 213: the first-person button is back on the bar, now that Bryan wants first person improved; it was off since Version 163: Bryan, "remove the control button for now")
+  const A=box.querySelector('.sq-men'),B=box.querySelector('.sq-tools');{const gc=cu?'minmax(0,1fr)':`repeat(${Math.max(4,sq.length)},minmax(0,1fr))`;if(A.style.gridTemplateColumns!==gc)A.style.gridTemplateColumns=gc;}const held=ddBar.down&&performance.now()-ddBar.down.t<1500;   /* (a finger on the bar: its buttons stay as they are until it lifts) */
+  if(!held&&A.dataset.h!==men){A.dataset.h=men;A.innerHTML=men;for(const c of A.querySelectorAll('canvas[data-f]')){const u=players.find(p=>p.id===c.dataset.f);if(u&&typeof drawFace==='function')drawFace(c,u);}}
+  {const bar=tools+fpB+(cu?dcCardGo(cu):'');if(!held&&B.dataset.h!==bar){B.dataset.h=bar;B.innerHTML=bar;}}   // (Version 213: the first-person button is back on the bar, now that Bryan wants first person improved; it was off since Version 163: Bryan, "remove the control button for now")
 }
 function ddBarBind(){
   const box=$('#sq');if(!box||box.dataset.bound)return;box.dataset.bound=1;
@@ -1247,7 +1254,10 @@ function ddBarBind(){
   const up=()=>setTimeout(()=>{ddBar.down=null;},80);
   box.addEventListener('pointerdown',ev=>{const t=ev.target.closest('.sq-tool');ddBar.down={t:performance.now(),k:t&&!t.disabled?t.dataset.k:null,x:ev.clientX,y:ev.clientY};},true);
   for(const n of['pointerup','pointercancel'])addEventListener(n,up,true);
-  box.addEventListener('click',ev=>{let t=ev.target.closest('.sq-tool');const mn=ev.target.closest('.sq-man'),D=ddBar.down;
+  box.addEventListener('click',ev=>{
+    if(ev.target.closest('.sq-x,.sq-close')){if(typeof dcCardShut==='function')dcCardShut();ddBar();return;}   // (Version 260: one Alpha man's card, ddcounter.js)
+    if(ev.target.closest('.sq-back')){if(dd.cardU&&typeof dcBackOn==='function')dcBackOn(dd.cardU);ddBar();return;}
+    let t=ev.target.closest('.sq-tool');const mn=ev.target.closest('.sq-man'),D=ddBar.down;
     if(!t&&!mn&&!ev.target.closest('.sq-aim')&&D&&D.k&&performance.now()-D.t<900&&hyp(ev.clientX-D.x,ev.clientY-D.y)<18)t=box.querySelector(`.sq-tool[data-k="${D.k}"]`);
     if(ev.target.closest('.sq-aim')){ddToolEnd();}
     else if(t&&t.dataset.k==='fp'){ddToolEnd();fpEnter();return;}

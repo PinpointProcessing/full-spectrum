@@ -205,7 +205,7 @@ function ddcLeadCheck(){
 // Version 180: the team tabs as they were before Version 168 (Bryan: "I like how I originally selected the squads"); the other squad's tab
 // carries a small FOLLOW / HOLD switch (.ddchip): a tap on it switches, a tap on the rest of the tab plays that squad (hud.js's tabSelect)
 function ddcToggle(o){
-  if(!ddcLead()||ddBusy())return;const md=ddcMode(o)==='hold'?'follow':'hold';dd.sup[o]=md;Object.assign(ddcS(o),{fl:null,wait:null,stay:false,D:null,t:-99});
+  if(!ddcLead()||ddBusy()||dd.counter&&o==='A')return;const md=ddcMode(o)==='hold'?'follow':'hold';dd.sup[o]=md;Object.assign(ddcS(o),{fl:null,wait:null,stay:false,D:null,t:-99});   // (Version 260: not Alpha in Chapter 2, it's on the guns)
   if(md==='hold'){   // they settle into cover where they are
     const m=players.filter(p=>p.team===o&&alive(p)&&!p.inBoat&&!ddcBusy(p));
     if(m.length){const c=ddcMid(m),as=makeAssign(m,c.x,c.y);for(const q of as)Object.assign(q.u,{path:q.path,gaitForce:null,exposeT:0});}}
@@ -222,18 +222,31 @@ function ddcHud(){
   const on=ddcLead();
   for(const tab of document.querySelectorAll('.tab[data-team]')){const t=tab.dataset.team;if(t!=='A'&&t!=='B')continue;
     let c=tab.querySelector('.ddchip');
-    if(!on||t===dd.active){if(c&&!c.hidden)c.hidden=true;continue;}
+    if(t==='A')ddcNote(tab,on&&dd.counter&&dd.active!=='A');   // (Version 260)
+    if(!on||t===dd.active||dd.counter&&t==='A'){if(c&&!c.hidden)c.hidden=true;continue;}   // (Version 260: no FOLLOW / HOLD for Alpha in Chapter 2, it's on the guns)
     c=ddcChip(tab,t);if(c.hidden)c.hidden=false;
     const md=ddcMode(t),txt=md==='hold'?'HOLD':'FOLLOW';
     if(c.textContent!==txt){c.textContent=txt;c.classList.toggle('hold',md==='hold');c.setAttribute('aria-label',`${ddcName(t)}: ${md==='hold'?'holding, tap to follow':'following, tap to hold'}`);}
   }
+}
+// Version 260 (Bryan's draft B): while Bravo is played in Chapter 2, a yellow note beside ALPHA's tab when one of Alpha's men is up and off a gun that
+// still stands (his face and name, "+1" for each more); a tap on it: his card (ddcounter.js's dcCardOpen)
+function ddcNote(tab,on){
+  let n=tab.querySelector('.ddnote');const L=on&&typeof dcOffMen==='function'?dcOffMen():[];
+  if(!L.length){if(n&&!n.hidden)n.hidden=true;return;}
+  if(!n){n=document.createElement('span');n.className='ddnote';n.setAttribute('role','button');n.tabIndex=0;n.innerHTML='<canvas width="40" height="40"></canvas><span><b></b><small></small></span>';tab.appendChild(n);
+    const go=ev=>{ev.stopPropagation();ev.preventDefault();const u=players.find(p=>p.id===n.dataset.u);if(u&&typeof dcCardOpen==='function')dcCardOpen(u);};
+    n.addEventListener('click',go);n.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' ')go(ev);});}
+  if(n.hidden)n.hidden=false;const u=L[0],nm=u.name.toUpperCase()+(L.length>1?` +${L.length-1}`:''),sm=L.length>1?'OFF THEIR GUNS':'OFF HIS GUN';
+  if(n.dataset.u!==u.id){n.dataset.u=u.id;if(typeof drawFace==='function')drawFace(n.querySelector('canvas'),u);}
+  const b=n.querySelector('b'),m=n.querySelector('small');if(b.textContent!==nm)b.textContent=nm;if(m.textContent!==sm)m.textContent=sm;
 }
 // over the other squad: who they are and what they're doing
 // Version 181: the squads working together, on the screen (ddcFrame, each frame): the pincer's arrow while they go, its man ringed and marked
 // FLANKED (PINCER in Version 181; Bryan: "flank everywhere because I didn't know what pincer meant"), lines from both squads to him once they're in place; while it covers yours, thin lines from its men to the man they pin down; for a
 // moment after it's sent beside yours, faint rings where its men are going (the other squad's routes aren't drawn otherwise)
 function ddcCoopDraw(){
-  if(!ddcLead())return;const o=ddcOther(),S=dd.supS&&dd.supS[o];if(!S)return;const col=ddcCol(o),mine=ddcCol(dd.active);
+  if(!ddcLead()||dd.counter&&ddcOther()==='A')return;const o=ddcOther(),S=dd.supS&&dd.supS[o];if(!S)return;const col=ddcCol(o),mine=ddcCol(dd.active);
   const P=(x,y,h)=>{toSBack=false;const p=toS(x,y,h||0);return toSBack?null:p;},pulse=.5+.5*Math.sin(performance.now()/160);
   ox.save();ox.lineCap='round';ox.lineJoin='round';
   if(S.fl&&S.fl.T&&!beaten(S.fl.T)){const g=S.fl,T=g.T,goers=g.ids.map(id=>players.find(p=>p.id===id)).filter(u=>u&&alive(u));
@@ -256,7 +269,7 @@ function ddcCoopDraw(){
   ox.restore();
 }
 function ddcLabel(){
-  if(!ddcLead())return;const o=ddcOther(),m=players.filter(p=>p.team===o&&alive(p)&&!p.inBoat);if(!m.length)return;
+  if(!ddcLead()||dd.counter&&ddcOther()==='A')return;const o=ddcOther(),m=players.filter(p=>p.team===o&&alive(p)&&!p.inBoat);if(!m.length)return;
   const c=ddcMid(m);toSBack=false;const[x,y]=toS(c.x,c.y,34);if(toSBack)return;const B=ddBox();
   if(x<B.l||x>B.r||y<B.top||y>B.bot)return;
   const a=(dd.supS&&dd.supS[o]&&dd.supS[o].act)||ddcMode(o);
@@ -338,7 +351,7 @@ function ddcAct(R,it){
 // each frame (from the overlay): the ring kept on its target, round it above (below near the top of the screen), and gone with it
 function ddcRingFrame(){
   const R=ddcR,box=ddcRingEl();if(!box)return;
-  if(!R)return;if(!ddcRing()){ddcClose();return;}
+  if(!R)return;if(!ddcRing()||dd.counter&&typeof dcGunsView==='function'&&dcGunsView()){ddcClose();return;}   // (Version 260: the ring never orders Alpha's gunners)
   const now=performance.now();
   if(now-R.t0>4500||R.kind==='enemy'&&(R.e.dead||beaten(R.e)||!R.e.vis)||R.kind==='tank'&&R.K.hp<=0||R.kind==='wire'&&R.o.gone){ddcClose();return;}
   const P=ddcPt(R);toSBack=false;const[sx,sy]=toS(P.x,P.y,P.h);if(toSBack){ddcClose();return;}
@@ -436,7 +449,7 @@ function ddcFrame(now){
   ddcLabel();ddcCoopDraw();if(DDC.ring&&!dd.fp){ddcLines();ddcRingFrame();}
   if(dd.toolK&&DDC_KIND[dd.toolK]&&!dd.fp)ddcReach(dd.toolK,dd.toolU,performance.now());   // (a tool in hand: its reach; real milliseconds, now is the game's clock)
   if(!dd.ddcSaid){dd.ddcSaid=simT+3;}   // a word on the squads, a few seconds in
-  else if(dd.ddcSaid>0&&simT>dd.ddcSaid){dd.ddcSaid=-1;banner(`${ddcName(ddcOther())} fights beside you. FOLLOW or HOLD on its tab.`,4200);}
+  else if(dd.ddcSaid>0&&simT>dd.ddcSaid){dd.ddcSaid=-1;banner(dd.counter?'Alpha is on the guns. Tap BRAVO to fight on foot with their tools.':`${ddcName(ddcOther())} fights beside you. FOLLOW or HOLD on its tab.`,4200);}   // (Version 260: Chapter 2)
 }
 function ddcBind(){
   const b=$('#ddCtlRing');

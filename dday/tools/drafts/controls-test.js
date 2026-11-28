@@ -84,7 +84,8 @@ await ev(()=>{RUN(4);const m=MID(LED());CENTER(m.x,m.y+40,2.6);hud();drawOverlay
  else console.log('skip: no Bazooka or no target on screen');}
 // --- the counterattack: both squads hold
 await ev(()=>{ddRoster.stage=1;startCounter();});await page.waitForTimeout(400);
-await ok('counter: both squads start on FOLLOW, the other tab plays the other squad',()=>{RUN(8);const a0=dd.active;const h=ddcMode('A')==='follow'&&ddcMode('B')==='follow';document.querySelector(`.tab[data-team="${a0==='A'?'B':'A'}"]`).click();RUN(2);const c=document.querySelector(`.tab[data-team="${a0}"] .ddchip`);return{ok:h&&dd.active!==a0&&!!c&&!c.hidden,follow:h,from:a0,to:dd.active};});
+// (both squads hold in the counterattack since Version 224; Version 260: Alpha is on the guns, so its tab never gets the FOLLOW / HOLD switch)
+await ok('counter: both squads hold, the BRAVO tab plays Bravo, and Alpha (on the guns) gets no FOLLOW / HOLD',()=>{RUN(8);const a0=dd.active;const h=ddcMode('A')==='hold'&&ddcMode('B')==='hold';document.querySelector('.tab[data-team="B"]').click();RUN(2);const c=document.querySelector('.tab[data-team="A"] .ddchip');return{ok:h&&a0==='A'&&dd.active==='B'&&(!c||c.hidden),hold:h,from:a0,to:dd.active,chipA:!!c&&!c.hidden};});
 // --- the village: the tank's ring, the follow in place of the old one
 await ev(()=>{startVillage({skip:true});});await page.waitForTimeout(400);
 await ok('village: the other squad follows yours',()=>{RUN(4);const l0=MID(LED()),s0=MID(SUP());MOVE(LED(),l0.x,l0.y-220);RUN(10);const m=MID(LED());MOVE(LED(),m.x,m.y-200);RUN(16);const s1=MID(SUP()),l1=MID(LED());

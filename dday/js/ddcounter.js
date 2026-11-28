@@ -44,6 +44,8 @@ const DCA={x0:200,x1:1010,wallY:556,gate:[624,776],road:700,setup:10,fixT:8,fixN
   // blockhouse stands, a quarter of each lot comes out of it (cpFrom) and, from `from` s into a wave, n more every `every` s, at most max a wave and
   // only while min or more of the wave's men are still out there; three hits of the field gun bring it down and they stop (dcRegen)
   regen:{from:15,every:18,n:2,max:6,min:4},
+  tankOut:45,   // (Version 260: a wave's last tanks pull back after this long with nothing else of it left, dcTankOut)
+  backT:10,   // (Version 260: an Alpha man off his gun goes back to it by himself after this long with nothing else to do, dcBackTick)
   cz:{x0:560,y0:-372,x1:852,y1:-96},   // (the checkpoint to take: the blockhouse and its bags, and their two light guns left of the fork)
   cliffX:1010,beachH:-78,
   cp:{x:624,y:562,w:152,h:80,arch:[686,714]},cpZone:{x0:620,y0:462,x1:780,y1:558},flag:{x:756,y:548},   // (the ground in front of the command post: theirs for flagT s with none of ours in it and the base is lost)
@@ -97,9 +99,11 @@ const DCA={x0:200,x1:1010,wallY:556,gate:[624,776],road:700,setup:10,fixT:8,fixN
   // bots' fights were lost there, as Bryan had it in Version 254, "starting with less reinforcements troops" where the heavy units come.
   // Version 254 had tanks from wave 5 only, until Version 253 three waves with a tank in each. Version 256, Bryan: "start with two tanks": wave 1's
   // two, down the road and the east branch)
-  waves:[{inf:16,more:8,moreAt:20,tanks:['road','east']},{inf:18,more:8,moreAt:18,tanks:['east']},{inf:20,more:10,moreAt:18,tanks:['road','west'],mortar:true},
-    {inf:24,more:10,moreAt:16,tanks:['road','east'],mortar:true},{inf:12,more:6,moreAt:22,tanks:['west','east'],helis:1,mortar:true},
-    {inf:14,more:6,moreAt:18,tanks:['west','road','east'],mortar:true},{inf:16,more:8,moreAt:16,tanks:['west','road','east'],helis:2,mortar:true}],
+  // (Version 260, Bryan: make it harder again, yes to bigger waves: each wave's men a fifth more, its tanks and helicopters as they were; it was
+  // 16+8, 18+8, 20+10, 24+10, 12+6, 14+6, 16+8)
+  waves:[{inf:19,more:10,moreAt:20,tanks:['road','east']},{inf:22,more:10,moreAt:18,tanks:['east']},{inf:24,more:12,moreAt:18,tanks:['road','west'],mortar:true},
+    {inf:29,more:12,moreAt:16,tanks:['road','east'],mortar:true},{inf:14,more:7,moreAt:22,tanks:['west','east'],helis:1,mortar:true},
+    {inf:17,more:7,moreAt:18,tanks:['west','road','east'],mortar:true},{inf:19,more:10,moreAt:16,tanks:['west','road','east'],helis:2,mortar:true}],
   tankAt:{road:[430,-396],west:[300,-450],east:[190,-500]},
   roads:{west:[[700,-150],[672,-210],[640,-262],[560,-330],[420,-400],[250,-470],[60,-560]],east:[[700,-150],[790,-190],[900,-250],[990,-320],[1040,-380],[1120,-470],[1200,-520]]},   // (the fork's two branches, as drawn)
   ways:{road:[[560,-330],[640,-262],[690,-150],[700,100],[700,300],[700,440]],west:[[420,-400],[560,-330],[640,-262],[690,-150],[660,150],[640,300],[690,400],[700,450]],east:[[560,-330],[640,-262],[700,-150],[760,-40],[790,150],[770,300],[712,400],[700,450]]}};
@@ -343,7 +347,7 @@ function dcSeat(g){return{x:g.x,y:g.y+(g.t==='art'?12:0)};}
 function dcSit(g,u){
   if(g.man&&g.man!==u){const o=g.man;dcOff(o);if(o.dcGun===g)o.dcGun=null;}   // (one of the other troops on it gives it up to the squad mate who's come for it)
   const s=dcSeat(g),f=g.face0??-Math.PI/2;g.going=null;g.man=u;g.manT=simT;u.path=[];u.x=s.x;u.y=s.y;u.ang=f;u.aimT=simT;u.dcGun=g;
-  dcGunOn(g,u,f);
+  dcGunOn(g,u,f);u.backT=null;if(dd.cardU===u)dcCardShut(u);
   if(!u.npc)callout(u,g.t==='art'?'On the field gun':'On the gun',C0());
 }
 // his hands on a machine gun: its arc, its fire (Version 255: also put back by dcGunsTick if anything has taken them off it while he holds it)
@@ -362,8 +366,64 @@ function dcShield(t,dmg,src){
   t.hpFloor=Math.min(t.hp,S.floor);dcGunHit(g,dmg*S.gun);
   return g.dead?0:dmg*S.man;   // (the hit that blew the gun up threw him off it: dcGunHit has hurt him already)
 }
+/* Version 260 (Bryan, after the drafts: "Alpha squad man's the guns and Bravo squad is on foot", "the name above the gun at the bottom, so the
+   troop can be used if the gun goes down. A broken gun should be done for - no repairing for now. Once destroyed the units card appears where it
+   would have been placed", "his own gun. Guns should be assigned for Alpha"): each gun is one Alpha man's for the fight (g.own, his slot's id, so
+   it's still his once a medic has raised him); Bravo never mans one; one of the other troops takes a gun only once its man is dead for good. */
+const dcOwner=g=>g&&g.own?players.find(p=>p.id===g.own)||null:null;   // (alive or down; null while he's dead)
+const dcOwnGun=u=>u&&!u.npc&&dd&&dd.dc?dd.dc.guns.find(g=>g.own===u.id&&!g.off)||null:null;
+const dcOffGun=g=>{const o=dcOwner(g);return!!o&&alive(o)&&!o.inBoat&&!g.dead&&!g.off&&g.man!==o&&g.going!==o;};   // (up, and off his gun: his name over its tile, dcBar)
+function dcNpcMay(g){if(!g.own)return true;if(dcOwner(g))return false;const b=units.find(q=>q.corpse&&q.id0===g.own&&!q.gone);   // (his body: a medic who can get to him may still bring him back, not one on a gun)
+  return!b||b.noRev||simT-(b.deadT||0)>=45||!players.some(m=>m.ddRole==='medic'&&alive(m)&&!m.inBoat&&!m.dcGun&&hyp(m.x-b.x,m.y-b.y)<380);}
+// who has which: the Engineer the field gun, the Gunner the heavy MG, a Rifleman (or Sharpshooter) a nest, whoever's left the rest, the strongest
+// first (a gun with nobody of Alpha left for it goes to the other troops)
+function dcAssign(){
+  const C=dd.dc,left=players.filter(p=>p.team==='A'&&!p.dead),row=dcRow(),pref={a1:['demo'],h1:['gunner'],n1:['rifle','sharp'],n2:['rifle','sharp','gunner']};
+  for(const g of C.guns)g.own=null;
+  for(const g of row){const u=left.find(q=>(pref[g.k]||[]).includes(q.ddRole));if(u){g.own=u.id;left.splice(left.indexOf(u),1);}}
+  for(const g of row)if(!g.own&&left.length)g.own=left.shift().id;
+}
+// BACK ON THE GUN (his card, ddplay.js's ddBar): to his own gun; one of the other troops on it gives it up to him when he's there (dcSit)
+function dcBackOn(u){
+  const g=dcOwnGun(u);if(!g||g.dead||!alive(u))return false;if(g.man===u){dcCardShut(u);return true;}
+  if(u.fp&&typeof fpExit==='function')fpExit();const ok=dcMan(u,g);if(ok){u.backT=null;dcCardShut(u);}else banner(`${u.name} can't get to the ${dcName(g)}.`,1600);return ok;
+}
+// his card: the squad's bar for him alone (ddplay.js's ddSquad and ddBar), his tools, first person, back on his gun; the row of guns gives way to
+// it, and picking anyone else (a tab, the squad) or CLOSE brings the row back (ddplay.js's ddSelected)
+function dcCardOpen(u){
+  if(!u||!alive(u)||u.team!=='A'||!dd||!dd.dc||u.inBoat)return;if(dd.toolK&&dd.toolU!==u&&typeof ddToolEnd==='function')ddToolEnd();
+  dd.cardU=u;dd.dc.picked=true;select([u]);preview=null;if(typeof ddcClose==='function')ddcClose();if(typeof ddGoMan==='function')ddGoMan(u);if(typeof ddBar==='function')ddBar();
+}
+function dcCardShut(u){
+  if(!dd||!dd.cardU||u&&dd.cardU!==u)return;dd.cardU=null;if(dd.toolK&&typeof ddToolEnd==='function')ddToolEnd();preview=null;if(typeof ddcClose==='function')ddcClose();
+  const m=players.filter(p=>p.team==='A'&&alive(p));if(m.length)select(m);
+}
+// the card's top: what his gun is doing, his face, name and health (the tools under it are the bar's own)
+function dcCardHTML(u){
+  const g=dcOwnGun(u),hp=Math.max(0,Math.round(u.hp)),hc=hp>=70?'#5fe08e':hp>=35?'#ffcf4a':'#ff9a4a',d=g?Math.round(hyp(u.x-g.x,u.y-g.y)/10):0,gn=g?g.n+dcSub(g):'';
+  const ctx=!g?'<span>No gun</span>':g.dead?`<span>${gn}</span><i class="dead">Destroyed</i>`:g.man===u?`<span>${gn}</span><i class="ok">On it</i>`:g.going===u?`<span>${gn}</span><i>On his way · ${d} m</i>`:`<span>${gn}</span><i>${g.man?'One of the others on it':'Empty'} · ${d} m away</i>`;
+  return`<div class="sq-card"><div class="ctx">${ctx}<em>Alpha</em></div><div class="hd"><canvas data-f="${u.id}" width="120" height="120"></canvas><div class="nm">${u.name}</div><div class="rl">${u.role} · Alpha</div><div class="hpr"><span class="hp"><u style="width:${hp}%;background:${hc}"></u></span><b>${hp}</b></div><span class="sq-x" role="button" tabindex="0" aria-label="Close">×</span></div></div>`;
+}
+function dcCardGo(u){
+  const g=dcOwnGun(u),back=!!g&&!g.dead&&g.man!==u&&g.going!==u;
+  return`<div class="sq-go">${back?`<button type="button" class="sq-back">Back on the ${dcName(g)}<small>${Math.round(hyp(u.x-g.x,u.y-g.y)/10)} m</small></button>`:''}<button type="button" class="sq-close">Close<small>tap the map to move him</small></button></div>`;
+}
+// Alpha's men who are up and off a gun that still stands (the note beside ALPHA's tab while Bravo is played, ddctl.js's ddcHud)
+// an Alpha man up and off a gun that still stands goes back to it by himself DCA.backT s on, unless he's been given something to do meanwhile (his
+// card open, an order, a tool): a medic got him up and nobody's told him otherwise
+function dcBackTick(){
+  for(const g of dd.dc.guns){const o=dcOwner(g);if(!o)continue;if(!dcOffGun(g)){o.backT=null;continue;}
+    if(o.backT==null)o.backT=simT+DCA.backT;
+    o.backT=Math.max(o.backT,(o.lastOrder||-99)+DCA.backT);   // (10 s with nothing to do: counted from your last order to him,
+    if(dd.cardU===o||o.fp||o.path&&o.path.length||o.throwGo||o.medGo||o.helpGo||o.raise||o.carry||o.carryGo||o.rpgAim||o.build){o.backT=Math.max(o.backT,simT+DCA.backT);continue;}   // and from the end of a walk or a job: never mid-way through one)
+    if(simT>=o.backT&&dcMan(o,g))o.backT=null;}
+}
+function dcOffMen(){if(!dd||!dd.dc)return[];return dcRow().filter(dcOffGun).map(dcOwner);}
 function dcMan(u,g){   // send him to it; he takes it when he gets there (dcGunsTick)
+  if(!u.npc&&dd.dc&&dcOwnGun(u)!==g)return false;   // (Version 260: a squad man only to his own gun)
   const s=dcSeat(g),p=findPath(u.x,u.y,s.x,s.y);if(!p)return false;
+  if(g.going&&g.going!==u){const o=g.going;if(o.dcGun===g){o.dcGun=null;o.path=[];}}   // (Version 260: one of the other troops on his way to it gives way to its own man)
+  if(!u.npc){u.helpGo=null;u.raise=null;}   // (a medic sent to his gun leaves the man he was going to, for the other medic)
   // (one of the other troops on it stays on it until the squad mate gets there: dcSit)
   if(u.dcGun&&u.dcGun!==g){u.dcGun.man=u.dcGun.man===u?null:u.dcGun.man;u.dcGun.going=null;}
   dcOff(u);Object.assign(u,{path:p,lastOrder:simT,watch:null,supT:null,focus:null,dcGun:g});g.going=u;g.goT=simT;return true;
@@ -372,32 +432,34 @@ function dcMan(u,g){   // send him to it; he takes it when he gets there (dcGuns
 // mate, and one of the other troops only when no squad mate is left ("it only says NPC if no squad mates are left"); a tap on a gun a squad mate
 // holds puts the player behind it (first person, ddfp.js); from there BACK leaves the view with him still on it and LEAVE GUN takes him off it.
 const dcFreeMen=()=>players.filter(u=>alive(u)&&!u.dcGun&&!u.onGun&&!u.carry&&!u.fp&&!u.inBoat&&!dd.dc.guns.some(g=>g.fix&&g.fix.u===u));   // (Version 255: not an Engineer on his way to a repair: the gun he'd left was manned again by him, which called the repair off)
-function dcFill(g){
-  const by=(a,b)=>(a.ddRole==='medic')-(b.ddRole==='medic')||hyp(a.x-g.x,a.y-g.y)-hyp(b.x-g.x,b.y-g.y);
-  for(const u of dcFreeMen().sort(by))if(dcMan(u,g)){callout(u,g.t==='art'?'To the field gun':'To the gun',C0());return u;}
-  if(g.man||g.going)return null;
+function dcFill(g){   // (Version 260: its own man, if he's up; one of the other troops only once he's dead for good, dcNpcMay)
+  const o=dcOwner(g);
+  if(o){if(!alive(o)||o.inBoat)return null;if(g.man===o||g.going===o)return o;if(o.fp&&typeof fpExit==='function')fpExit();if(dcMan(o,g)){o.backT=null;callout(o,g.t==='art'?'To the field gun':'To the gun',C0());dcCardShut(o);return o;}return null;}
+  if(g.man||g.going||!dcNpcMay(g))return null;
+  const by=(a,b)=>hyp(a.x-g.x,a.y-g.y)-hyp(b.x-g.x,b.y-g.y);
   for(const u of dd.npcs.filter(u=>alive(u)&&!u.dcGun).sort(by))if(dcMan(u,g))return u;
   return null;
 }
-// as it starts: the gunners to the heavy guns, a Demo man to the field gun, the riflemen to the nests; then whoever is left (a medic last)
+// as it starts: Alpha's men each to his own gun (dcAssign); Bravo, on foot, to the flag (it's lost if none of ours is by it). Until Version 260 the
+// guns went by role to the nearest man of either squad, Bravo's mostly
 function dcAuto(){
-  const C=dd.dc,want={a1:'demo',h1:'gunner',n1:'rifle',n2:'rifle'},free=()=>players.filter(u=>alive(u)&&!u.dcGun);
-  for(const g of C.guns){const u=free().filter(q=>q.ddRole===want[g.k]).sort((a,b)=>hyp(a.x-g.x,a.y-g.y)-hyp(b.x-g.x,b.y-g.y))[0];if(u)dcMan(u,g);}
-  for(const g of C.guns)if(!g.going){const u=free().sort((a,b)=>(a.ddRole==='medic')-(b.ddRole==='medic')||hyp(a.x-g.x,a.y-g.y)-hyp(b.x-g.x,b.y-g.y))[0];if(u&&players.filter(alive).length>C.guns.filter(q=>q.going).length+2)dcMan(u,g);}
-  free().forEach((u,i)=>{const s=DCA.hold[i%DCA.hold.length],p=findPath(u.x,u.y,s[0],s[1]);if(p)u.path=p;});   // (the rest at the flag: it's lost if none of ours is by it)
+  const C=dd.dc;dcAssign();
+  for(const g of C.guns){const o=dcOwner(g);if(o&&alive(o)&&!o.dcGun)dcMan(o,g);}
+  players.filter(u=>alive(u)&&!u.dcGun).forEach((u,i)=>{const s=DCA.hold[i%DCA.hold.length],p=findPath(u.x,u.y,s[0],s[1]);if(p)u.path=p;});
 }
 function dcLeave(g){const u=g&&g.man;if(!u)return;dcOff(u);u.dcGun=null;g.man=null;if(isFree(u.x,u.y+14,5))u.y+=14;}
 function dcTile(k){
   const C=dd.dc,g=C.guns.find(q=>q.k===k);if(!g||g.off||C.ph==='intro'||state!=='play'||endAt)return;C.picked=true;
-  if(g.dead){dcFixSend(g,true);return;}
+  if(g.dead){const o=dcOwner(g);if(o&&alive(o))dcCardOpen(o);return;}   // (Version 260: no repairs; his card)
   // (Version 254, Bryan: "I try to go on the field gun and it took about three clicks": as the fight starts every gun's man is still walking to
   // it, and a tap on a gun whose man was on his way did nothing until he got there: five taps half a second apart in a test. Now he's on it at
   // once and you're behind it)
-  {const u=g.going;if((!g.man||g.man.npc)&&u&&!u.npc&&alive(u)&&u.dcGun===g&&hyp(u.x-g.x,u.y-g.y)<450)dcSit(g,u);}   // (from as far as 45 m: across the base; not from the base to their checkpoint)
+  {const u=g.going;if((!g.man||g.man.npc)&&u&&!u.npc&&u.id===g.own&&alive(u)&&u.dcGun===g&&hyp(u.x-g.x,u.y-g.y)<450)dcSit(g,u);}   // (from as far as 45 m: across the base; not from the base to their checkpoint)
   const m=g.man;
   if(m&&!m.npc){if(typeof fpEnter==='function'&&(!dd.fp||dd.fp.u!==m)){fpEnter(m,'1p');if(dd.fp){dd.fp.a=g.face0??-Math.PI/2;dd.fp.p=-.04;}}return;}
   if(g.going&&!g.going.npc){banner(`${g.going.name} is on his way to the ${dcName(g)}.`,1600);return;}
-  if(!dcFill(g)&&!(g.man||g.going))banner('Nobody left to man it.',1600);
+  {const o=dcOwner(g);if(o&&!alive(o)){banner(`${o.name} is down.`,1600);return;}}
+  if(!dcFill(g)&&!(g.man||g.going))banner(g.own&&!dcOwner(g)&&!dcNpcMay(g)?'Its man is dead. A medic may bring him back.':'Nobody left to man it.',1600);
 }
 function dcTap(wx,wy){const C=dd.dc;if(C.ph==='intro')return true;const g=dcGunAt(wx,wy);if(!g)return false;dcTile(g.k);return true;}
 // a thumb on one of theirs, from above: every gun that can bear turns on him until he's down (dcGunsTick); a tank the same
@@ -523,7 +585,7 @@ function dcArtLand(){
     if(co.hp<=0)ddWreck(co,h.by);else banner(`Direct hit on the blockhouse. ${3-co.artHits} more.`,2200);}
 }
 function dcGunsTick(dt){
-  dcFixTick(dt);dcArtLand();dcSlitTick(dt);
+  dcArtLand();dcSlitTick(dt);dcBackTick();   // (Version 260: no repairs, dcFixTick, which stays unused)
   const C=dd.dc,foes=enemies.filter(e=>!beaten(e)&&!e.air),tanks=ddTanksUp();   // (not the helicopter's gunner: a shell bursts on the ground)
   for(const p of dd.allies||[]){const on=!!(p.dcGun&&p.dcGun.man===p);if(on&&!p.dug){p.dug=1;p.dmgIn=(p.dmgIn||1)*DCA.dug;}else if(!on&&p.dug){p.dug=0;p.dmgIn=(p.dmgIn||1)/DCA.dug;}}   // (behind his gun's bags)
   for(const sh of C.shells.slice())if(simT>=sh.at){C.shells.splice(C.shells.indexOf(sh),1);for(const g of C.guns)if(hyp(sh.x-g.x,sh.y-g.y)<DCA.gunHit)dcGunHit(g,sh.D||DCA.hv.shell);}
@@ -541,8 +603,8 @@ function dcGunsTick(dt){
         if(K&&simT>=g.hvT&&hyp(K.x-g.x,K.y-g.y)<DCA.hv.range&&Math.abs(Math.atan2(Math.sin(Math.atan2(K.y-g.y,K.x-g.x)+Math.PI/2),Math.cos(Math.atan2(K.y-g.y,K.x-g.x)+Math.PI/2)))<g.arc){g.hvT=simT+DCA.hv.every;dcHvTank(K,1,m);m.ang=Math.atan2(K.y-g.y,K.x-g.x);m.aimT=simT;
           for(let q=0;q<4;q++)tracers.push({x1:g.x,y1:g.y-8,x2:K.x+(Math.random()-.5)*26,y2:K.y+(Math.random()-.5)*20,t:-q*.05,col:'255,231,163'});flashes.push({x:g.x,y:g.y-10,t:0});sparks.push({x:K.x,y:K.y,t:0});if(typeof sfxShotDD==='function')sfxShotDD(m);}}}
     if(m&&(!alive(m)||m.path.length||m.dcGun!==g)){dcOff(m);if(m.dcGun===g)m.dcGun=null;g.man=null;if(C.art===g)C.art=null;}
-    const u=g.going;if(u){const s=dcSeat(g);if(!alive(u)||u.dcGun!==g||simT-g.goT>40)g.going=null;
-      else if(!u.path.length){g.going=null;if(hyp(u.x-s.x,u.y-s.y)<16&&(!g.man||g.man.npc&&!u.npc))dcSit(g,u);else if(u.dcGun===g)u.dcGun=null;}}
+    const u=g.going;if(u){const s=dcSeat(g);if(!alive(u)||u.dcGun!==g||simT-g.goT>40){if(u.dcGun===g&&g.man!==u)u.dcGun=null;g.going=null;}
+      else if(!u.path.length){g.going=null;if(hyp(u.x-s.x,u.y-s.y)<16&&(!g.man||g.man.npc&&!u.npc)&&(u.npc||u.id===g.own))dcSit(g,u);else if(u.dcGun===g)u.dcGun=null;}}
     const mesh=DD.dcGuns&&DD.dcGuns[g.k];if(mesh&&mesh.userData.barrel){const k=mesh.userData.kick=Math.max(0,(mesh.userData.kick||0)-dt*2.5);mesh.userData.barrel.position.x=(mesh.userData.barrel.userData.rest??30)-k*9;}
     // (Version 256, Bryan: "have the field gun already loaded") you come to it loaded: if its crew fired it last, they've loaded it again by the time
     // you're behind it. A shell you fired yourself still has its reload to run, so going off it and straight back gains nothing (g.fpShot, dcFire)
@@ -596,8 +658,7 @@ function dcNpc(){
   // their light guns at the checkpoint once they're ours: one of the other troops up there takes each (a tap on its tile sends a squad mate instead)
   for(const g of C.guns){if(!g.cp||g.off||g.man||g.going||g.dead)continue;
     const u=dd.npcs.filter(n=>alive(n)&&!n.dcGun&&n.ln>=3).sort((a,b)=>hyp(a.x-g.x,a.y-g.y)-hyp(b.x-g.x,b.y-g.y))[0];if(u)dcMan(u,g);}
-  if(dcFreeMen().length)return;   // (a squad mate is free: the gun waits for the player's tap)
-  for(const g of C.guns){if(g.man||g.going||g.dead||g.off||g.cp)continue;
+  for(const g of C.guns){if(g.man||g.going||g.dead||g.off||g.cp||!dcNpcMay(g))continue;   // (Version 260: only a gun whose Alpha man is dead for good)
     const free=dd.npcs.filter(u=>alive(u)&&!u.dcGun&&!u.cpGo).sort((a,b)=>hyp(a.x-g.x,a.y-g.y)-hyp(b.x-g.x,b.y-g.y))[0];if(free)dcMan(free,g);}
 }
 
@@ -745,6 +806,17 @@ function dcStragglers(n,all){
   if(!all||L.length>2||dd.tanks.some(K=>K.w===n&&K.hp>0)||(C.helis||[]).some(H=>H.w===n&&H.hp>0)){C.strT=null;return;}
   const k=L.length;if(C.strT==null||C.strN!==k){C.strT=simT;C.strN=k;return;}
   if(simT-C.strT<25)return;for(const e of L){e.dead=true;e.gone=true;e.hp=0;e.path=[];}C.strT=null;banner(k>1?'The last of them fall back into the woods.':'The last of them falls back into the woods.',2600);
+}
+// Version 260: once a wave has only tanks left for DCA.tankOut s (none of its men, no helicopter), they pull back into the woods and the wave ends; one
+// that can't get away is gone 25 s later all the same. With guns no longer repaired a fight could stall: in the balance runs every gun was knocked
+// out, the other troops' bazooka men were dead, and a tank boxed in by the wrecks of the two before it sat there for the rest of the fight
+function dcTankOut(n){
+  const C=dd.dc,T=dd.tanks.filter(K=>K.w===n&&K.hp>0&&!K.left);
+  if(!T.length||enemies.some(e=>e.tag==='w'+n&&!beaten(e)&&!e.onTank)||(C.helis||[]).some(H=>H.w===n&&H.hp>0)){C.toutT=null;return;}
+  if(C.toutT==null){C.toutT=simT;return;}if(simT-C.toutT<DCA.tankOut)return;
+  for(const K of T){
+    if(!K.retreat){K.retreat=true;K.outT=simT;K.hold=false;K.relT=null;K.way=[[K.x,-560],[K.x,-780]];K.i=0;if(!C.outSaid){C.outSaid=1;banner(T.length>1?'Their last tanks pull back into the woods.':'Their last tank pulls back into the woods.',3000);}}
+    if(K.y<-540||simT-K.outT>25){K.left=true;K.hp=0;if(K.mg&&!K.mg.dead){K.mg.dead=true;K.mg.gone=true;K.mg.hp=0;}if(K.g&&K.g.parent)K.g.parent.remove(K.g);}}
 }
 // (Version 255) a tank at the end of its road with nothing in its sights for DCA.tankRoll s rolls on onto the ground in front of the command post
 // (DCA.cpZone, where it counts for the flag's clock). The roads end just short of it: in a test fight, with every gun knocked out and the last man
@@ -939,7 +1011,6 @@ function dcWaveDone(){
   if(n>=DCA.waves.length){if(!dd.won){dd.won=true;if(dd.fp&&typeof fpExit==='function')fpExit('The last of them is down.');endAt=performance.now()+2600;bigText(`All ${DCA.waves.length} waves held`,'complete');banner('The last of them is down. Base held.',4000);}return;}
   bigText(`Wave ${n} complete`,'complete');
   for(const g of C.guns)if(!g.dead&&g.hp<g.hp0){g.hp=g.hp0;g.hits=0;}
-  for(const u of players)u.fixN=0;
   dcNpcTopUp();
   C.ph='lull';C.t=0;C.rest=DCA.lull;   // (Version 259: no push on their checkpoint after a wave any more; the push code below stays, unused)
 }
@@ -948,7 +1019,8 @@ function dcTick(dt){
   ddAllDown();ddDeadTick();dd.pool=0;
   dcGunsTick(dt);ddHot();ddTankTick(dt);dcTankRoll();dcHeliTick(dt);dcCpTick(dt);
   for(const K of dd.tanks)if(K.hold&&K.relT!=null&&simT>=K.relT){K.hold=false;K.i=0;K.relT=null;}   // (a wave's tanks let loose one after another)
-  if((dd.aiT-=dt)<=0){dd.aiT=1;ddMedics();if(!dd.seq&&typeof ddcLead==='function'&&ddcLead()){ddcLeadCheck();ddcSupport(dd.active==='A'?'B':'A');}}   // (Version 168: ddctl.js)
+  if((dd.aiT-=dt)<=0){dd.aiT=1;ddMedics();if(!dd.seq&&typeof ddcLead==='function'&&ddcLead()){ddcLeadCheck();if(dd.active==='A')ddcSupport('B');}}   // (Version 168: ddctl.js. Version 260: Bravo only, while Alpha's on the guns: nothing moves Alpha's men off them)
+  if(dd.cardU&&(!alive(dd.cardU)||dd.cardU.team!=='A'))dcCardShut();   // (his card goes with him when he's down)
   if((dd.npcT-=dt)<=0){dd.npcT=.5;dcNpc();dcEnemy();dcReplace();ddHelpers();ddTidy();updateObjUI();if(typeof vgBazooka==='function')vgBazooka();if(typeof dcFranticTick==='function')dcFranticTick();dcRegen();}
   const left=n=>enemies.filter(e=>e.tag==='w'+n&&!beaten(e)).length+dd.tanks.filter(K=>K.w===n&&K.hp>0).length+(C.helis||[]).filter(H=>H.w===n&&H.hp>0).length;   // (a helicopter still to come counts: Version 255)
   if(dd.seq&&dd.seq.dc){dcSeqTick(dt);}   // (Version 228: the opening, ddcseq.js; it ends in the first wave)
@@ -961,7 +1033,7 @@ function dcTick(dt){
   else if(/^w/.test(C.ph)){const W=DCA.waves[C.wave-1]||{};
     if(!C.more&&W.more&&C.t>=W.moreAt){C.more=1;dcSpawnMore(C.wave);}   // (the wave's second lot, out of the trees)
     else if(C.t>4&&left(C.wave)===0&&(C.more||!W.more))dcWaveDone();
-    else dcStragglers(C.wave,C.more||!W.more);}
+    else{dcStragglers(C.wave,C.more||!W.more);dcTankOut(C.wave);}}
   // the flag: theirs if they stand at it for DCA.flagT s with none of ours there (it was the command post, and 20 s, until Version 224)
   const inCp=enemies.filter(e=>!beaten(e)&&!e.air&&dcIn(e,DCA.cpZone)).length+dd.tanks.filter(K=>K.hp>0&&dcIn(K,DCA.cpZone)).length,ours=dd.allies.filter(u=>alive(u)&&dcIn(u,DCA.cpZone)).length;
   C.cpT=inCp&&!ours?C.cpT+dt:Math.max(0,C.cpT-dt*2);C.cpN=inCp;
@@ -973,7 +1045,7 @@ function dcHint(){
   const C=dd.dc;
   if(C.ph==='intro')return'They are coming. In a moment the guns are yours.';
   if(C.cpGo&&!C.cpOurs)return'Take their checkpoint: the other troops and your free men are going in. Cover them from the guns: the field gun brings the blockhouse down in three hits, the machine guns keep their heads down.';
-  return`${DCA.waves.length} waves. Your men are on the guns: tap a gun, on the map or in the row at the bottom, to fire it yourself; an empty one, to send a man to it. A thumb on one of theirs turns every gun on him. The field gun and the bazookas are for the tanks, a tank or more every wave. A helicopter comes over in waves 5 and 7: the machine guns, the heavy one most of all. A gun takes the hits before its man does. Their blockhouse out in the field keeps sending men until the field gun brings it down: three hits. Hold the command center: nobody comes to replace the fallen, and lose the flag, or everyone, and it is lost.`;
+  return`${DCA.waves.length} waves. Alpha is on the guns: tap a gun, on the map or in the row at the bottom, to fire it yourself; an empty one, to send its man back to it. Bravo fights on foot: its tab brings up its men and their tools. A man off his gun has his name over its tile: a tap, his card and his own tools. A gun knocked out stays out, and its man's card takes its place. A thumb on one of theirs turns every gun on him. The field gun and the bazookas are for the tanks, a tank or more every wave. A helicopter comes over in waves 5 and 7: the machine guns, the heavy one most of all. A gun takes the hits before its man does. Their blockhouse out in the field keeps sending men until the field gun brings it down: three hits. Hold the command center: nobody comes to replace the fallen, and lose the flag, or everyone, and it is lost.`;
 }
 function dcDraw(){
   const C=dd.dc,lab=(x,y,h,text,col,sz=9)=>{toSBack=false;const[sx,sy]=toS(x,y,h);if(!toSBack&&sx>-40&&sx<cw+40&&sy>0&&sy<ch)label(text,sx,sy,col,sz,700);};
@@ -987,7 +1059,7 @@ function dcDraw(){
   // each gun's circle: gold and dashed for one to man, the squad's blue for one a squad mate holds, grey for one knocked out (not from behind a gun)
   if(!dd.fp)for(const g of C.guns){if(g.off)continue;const m=g.man,mine=m&&!m.npc;toSBack=false;const p=toS(g.x,g.y,1);if(toSBack||p[0]<-60||p[0]>cw+60||p[1]<0||p[1]>ch)continue;
     ox.save();ox.beginPath();ox.ellipse(p[0],p[1],30,15,0,0,7);ox.lineWidth=2.5;ox.strokeStyle=g.dead?'rgba(139,148,156,.7)':mine?'rgba(88,196,246,.9)':m?'rgba(255,138,126,.9)':'rgba(255,215,106,.95)';if(!m&&!g.dead)ox.setLineDash([7,5]);ox.stroke();ox.restore();
-    lab(g.x,g.y,g.t==='art'?34:24,g.dead?(g.fix&&hyp(g.fix.u.x-g.x,g.fix.u.y-g.y)<=34?`${g.n} · REPAIRING ${Math.max(1,Math.ceil(DCA.fixT-g.fix.t))}`:g.fix?`${g.n} · ENGINEER COMING`:dcFixLeft()?`${g.n} · TAP TO REPAIR`:`${g.n} · KNOCKED OUT`):m?(mine?`${g.n} · ${m.name.toUpperCase()}`:`${g.n} · NPC`):g.going?`${g.n} · ON HIS WAY`:`${g.n} · TAP TO MAN`,g.dead?'#8b949c':m?(mine?'#8fd0ff':'#ff8a7e'):'#ffcf4a');
+    lab(g.x,g.y,g.t==='art'?34:24,g.dead?`${g.n} · DESTROYED`:m?(mine?`${g.n} · ${m.name.toUpperCase()}`:`${g.n} · NPC`):g.going?`${g.n} · ON HIS WAY`:`${g.n} · TAP TO MAN`,g.dead?'#8b949c':m?(mine?'#8fd0ff':'#ff8a7e'):'#ffcf4a');
     if(!g.dead&&g.hp<g.hp0){toSBack=false;const q=toS(g.x,g.y,g.t==='art'?44:33);if(!toSBack)bar(q[0]-16,q[1],32,Math.max(0,g.hp/g.hp0),g.hp<g.hp0*.4?'#ff7a4a':'#ffcf4a');}}
   // the one every gun is on
   {const e=dd.fp?null:C.focusK||C.focus;if(e){toSBack=false;const q=toS(e.x,e.y,C.focusK?18:10);if(!toSBack){ox.save();ox.strokeStyle='rgba(255,179,107,.8)';ox.lineWidth=1.6;ox.setLineDash([7,6]);
@@ -1030,33 +1102,55 @@ function dcPrevOf(u){const L=dcRow().filter(g=>!g.dead&&g.man&&!g.man.npc&&alive
 function dcPrevGun(){const F=dd&&dd.fp,n=F&&dd.dc?dcPrevOf(F.u):null;if(!n)return false;dcTile(n.k);return true;}
 // the row of guns (Bryan's pick of the drafts, docs/drafts/v225-guns.jpg): a tile a gun, who is on it and what it's doing; a white arrow and
 // "Man a Gun" until the player has picked his first; along the bottom from above, along the top from behind a gun
+// Version 260: which the bottom of the screen shows: the row of guns while Alpha is picked (and from behind a gun), else the squad's bar: Bravo's
+// men and tools, or one Alpha man's card (dcCardOpen)
+const dcGunsView=()=>!!dd&&!!dd.dc&&(dd.fp?!!(dd.fp.u.dcGun&&dd.fp.u.dcGun.man===dd.fp.u):dd.active==='A'&&!dd.cardU);
+const DC_HAS=(u,T)=>T.k==='nade'?!u.gl:T.k==='rgl'?!!u.gl:u.spec===T.k;   // (the tools he carries, the squad's bar's own list: ddplay.js's DD_TOOLS)
+// a gun's slot in the row: 'c' its man's card where the gun was (it's destroyed and he's alive), 'o' his name over it (it's up and he's off it)
+const dcSlot=g=>{const o=dcOwner(g);return g.dead&&o?'c':dcOffGun(g)?'o':'';};
+// the row of guns (Bryan's pick of the drafts, docs/drafts/v225-guns.jpg): a tile a gun, who is on it and what it's doing; a white arrow and
+// "Man a Gun" until the player has picked his first; along the bottom from above, along the top from behind a gun. Version 260 (draft B,
+// docs/drafts/v259-alpha-bravo-drafts.jpg): the guns are Alpha's; a man of theirs who's up and off his gun has his face and name over its tile
+// (a tap: his card), and once a gun is destroyed his card takes its place in the row, his tools on it (a tap on one: that tool in his hand)
 function dcBar(){
-  let el=$('#dcBar');const C=dd&&dd.dc,show=!!C&&state==='play'&&C.ph!=='intro'&&!dd.seq&&!endAt;
+  let el=$('#dcBar');const C=dd&&dd.dc,show=!!C&&state==='play'&&C.ph!=='intro'&&!dd.seq&&!endAt&&dcGunsView();
   if(!el){if(!show){document.body.classList.remove('dcg');return;}el=document.createElement('div');el.id='dcBar';stage.appendChild(el);
-    el.addEventListener('click',ev=>{const b=ev.target.closest('[data-k]');if(!b||!dd||!dd.dc)return;ev.stopPropagation();dcTile(b.dataset.k);dcBar();});
+    el.addEventListener('click',ev=>{if(!dd||!dd.dc)return;const o=ev.target.closest('[data-u]'),t=ev.target.closest('[data-tool]'),b=ev.target.closest('[data-k]');
+      if(o){ev.stopPropagation();const u=players.find(p=>p.id===o.dataset.u);if(u&&alive(u)){if(dd.fp&&typeof fpExit==='function')fpExit();dcCardOpen(u);if(t&&typeof ddToolUse==='function')ddToolUse(t.dataset.tool);}dcBar();return;}
+      if(!b)return;ev.stopPropagation();dcTile(b.dataset.k);dcBar();});
     for(const t of['pointerdown','pointerup','touchstart'])el.addEventListener(t,ev=>ev.stopPropagation());}
   if(el.hidden!==!show)el.hidden=!show;document.body.classList.toggle('dcg',show);if(!show)return;   // (dcg: the squad's own bar gives way to the guns')
   const fpU=dd.fp?dd.fp.u:null,foc=!!(C.focus||C.focusK),row=dcRow();   // (Version 255: no BACK / NEXT GUN / LEAVE GUN under it from behind a gun: EXIT GUN, PREV and NEXT GUN are on the gun screen itself, ddfp.js)
   // (Version 254) the buttons are made only when what's in the row changes (its guns, the arrow, the buttons under it), and their words and colours
   // are set in place every frame. The row was made again whole whenever a word in it changed (the field gun's reload counting down, a gun FIRING
   // or READY): about three times a second, and a tap whose finger went down on one button and came up on its replacement did nothing
-  const cols=row.length>4&&innerWidth<560?Math.ceil(row.length/2):row.length,key=[C.picked||fpU?0:1,row.map(g=>g.k).join(),cols].join('|');
+  const sl=row.map(dcSlot),hd=!(C.picked||fpU)&&!sl.some(Boolean);
+  const cols=row.length>4&&innerWidth<560?Math.ceil(row.length/2):row.length,key=[hd?1:0,row.map((g,i)=>g.k+sl[i]+(sl[i]?g.own:'')).join(),cols].join('|');
   if(el.dataset.key!==key){el.dataset.key=key;
-    el.innerHTML=(C.picked||fpU?'':'<div class="dcb-hd"><svg viewBox="0 0 22 26"><path d="M8 0h6v14h6L11 26 2 14h6z" fill="#fff"/></svg>Man a Gun</div>')+`<div class="dcb-row" style="grid-template-columns:repeat(${cols},1fr)">`
-      +row.map(g=>`<button type="button" data-k="${g.k}" class="dcb-t"><u hidden>NPC</u><i></i><b></b><span></span><em></em></button>`).join('')+'</div>';}
+    el.innerHTML=(hd?'<div class="dcb-hd"><svg viewBox="0 0 22 26"><path d="M8 0h6v14h6L11 26 2 14h6z" fill="#fff"/></svg>Man a Gun</div>':'')+`<div class="dcb-row" style="grid-template-columns:repeat(${cols},1fr)">`
+      +row.map((g,i)=>{const o=dcOwner(g);
+        if(sl[i]==='c')return`<button type="button" data-u="${o.id}" class="dcb-t man"><u class="gx">${g.n+dcSub(g)} ✕</u><canvas data-f="${o.id}" width="44" height="44"></canvas><span class="mn"><b>${o.name}</b><i><s></s></i></span><span class="mt">${DD_TOOLS.filter(T=>T.k!=='revive'&&DC_HAS(o,T)).map(T=>`<span data-tool="${T.k}" role="button" style="--c:${T.col}">${T.svg()}<b></b></span>`).join('')}</span></button>`;
+        return`<button type="button" data-k="${g.k}" class="dcb-t"><u hidden>NPC</u><i></i><b></b><span></span><em></em>${sl[i]==='o'?`<s class="dcb-off" data-u="${o.id}" role="button"><canvas data-f="${o.id}" width="40" height="40"></canvas><span><b>${o.name.toUpperCase()}</b><small>OFF HIS GUN · TAP</small></span></s>`:''}</button>`;}).join('')+'</div>';
+    for(const c of el.querySelectorAll('canvas[data-f]')){const u=players.find(p=>p.id===c.dataset.f);if(u&&typeof drawFace==='function')drawFace(c,u);}}
   // (Version 255, how tall the row is, for the gun screen's buttons to sit over it, css/style.css. Version 256: measured from the gun screen's own
   // bottom edge to the top of the row, again twice a second. The row sits at the bottom of the battle's view, which on a phone with a home bar
   // ends above the bottom of the screen (the page is padded for it), while the gun screen covers the whole screen: on Bryan's phone AIM and FIRE
-  // went under the row)
+  // went under the row. Version 260: to the top of a name over a tile, where it stands higher)
   {const fe=fpU&&document.getElementById('fp'),sz=key+'|'+innerWidth+'x'+innerHeight,now=performance.now();
-    if(fe&&(el.dataset.sz!==sz||now-(C.bhT||0)>500)){el.dataset.sz=sz;C.bhT=now;const h=Math.round(fe.getBoundingClientRect().bottom-el.getBoundingClientRect().top);
+    if(fe&&(el.dataset.sz!==sz||now-(C.bhT||0)>500)){el.dataset.sz=sz;C.bhT=now;let top=el.getBoundingClientRect().top;for(const t of el.querySelectorAll('.dcb-off'))top=Math.min(top,t.getBoundingClientRect().top);const h=Math.round(fe.getBoundingClientRect().bottom-top);
       if(h>0&&h!==C.bh){C.bh=h;document.body.style.setProperty('--dcbh',h+'px');}}}
   const set=(n,p,v)=>{if(n&&n[p]!==v)n[p]=v;};
-  for(const g of row){const b=el.querySelector(`.dcb-t[data-k="${g.k}"]`);if(!b)continue;const m=g.man,you=!!fpU&&m===fpU,npc=!!m&&m.npc;
-    const who=g.dead?'destroyed':you?'YOU':m?(npc?'Private':m.name):g.going?'coming':'empty',st=g.dead?(g.fix?'REPAIRING':dcFixLeft()?'TAP TO REPAIR':'KNOCKED OUT'):!m?(g.going?'ON HIS WAY':'TAP TO MAN'):g.t==='art'?(simT<g.fireT?'RELOAD '+Math.ceil(g.fireT-simT):foc?'ON TARGET':'LOADED'):foc?'ON TARGET':simT-(m.shotT||-9)<1.6||simT<g.hvT+.4?'FIRING':'READY';
-    set(b,'className','dcb-t'+(you?' you':'')+(g.dead?' dead':'')+(!m&&!g.dead&&!g.going?' empty':'')+(foc&&m&&!g.dead?' tg':''));
+  row.forEach((g,i)=>{
+    if(sl[i]==='c'){const o=dcOwner(g),b=el.querySelector(`.dcb-t.man[data-u="${o.id}"]`);if(!b)return;const hp=Math.max(0,Math.round(o.hp)),dn=!alive(o);
+      set(b,'className','dcb-t man'+(dn?' down':'')+(dd.toolU===o&&dd.toolK?' user':''));const s=b.querySelector('.mn s'),w=(dn?100:hp)+'%',c=dn?'#ff5a48':hp>=70?'#5fe08e':hp>=35?'#ffcf4a':'#ff9a4a';
+      if(s){if(s.style.width!==w)s.style.width=w;if(s.style.background!==c)s.style.background=c;}
+      for(const t of b.querySelectorAll('[data-tool]')){const T=DD_TOOLS.find(q=>q.k===t.dataset.tool),n=T?T.n(o):0;set(t.lastChild,'textContent',String(n));set(t,'className',(dd.toolK===T.k&&dd.toolU===o?'on':'')+(n&&!dn?'':' off'));}
+      return;}
+    const b=el.querySelector(`.dcb-t[data-k="${g.k}"]`);if(!b)return;const m=g.man,you=!!fpU&&m===fpU,npc=!!m&&m.npc,o=dcOwner(g),od=!!o&&!alive(o)&&!m&&!g.going;
+    const who=g.dead?'destroyed':you?'YOU':m?(npc?'Private':m.name):g.going?(g.going.npc?'coming':g.going.name):od?o.name:'empty',st=g.dead?'KNOCKED OUT':od?'DOWN':!m?(g.going?'ON HIS WAY':'TAP TO MAN'):g.t==='art'?(simT<g.fireT?'RELOAD '+Math.ceil(g.fireT-simT):foc?'ON TARGET':'LOADED'):foc?'ON TARGET':simT-(m.shotT||-9)<1.6||simT<g.hvT+.4?'FIRING':'READY';
+    set(b,'className','dcb-t'+(you?' you':'')+(g.dead?' dead':'')+(!m&&!g.dead&&!g.going?' empty':'')+(od?' odown':'')+(foc&&m&&!g.dead?' tg':''));
     const[tu,ti,tb,ts,te]=b.children;set(tu,'hidden',!npc);set(ti,'textContent',g.n+dcSub(g));set(tb,'textContent',who);set(ts,'textContent',st);
-    const w=Math.max(0,Math.round(g.hp/g.hp0*100))+'%';if(te&&te.style.width!==w)te.style.width=w;}
+    const w=Math.max(0,Math.round(g.hp/g.hp0*100))+'%';if(te&&te.style.width!==w)te.style.width=w;});
 }
 function dcFinishLost(){
   state='end';setStatus();$('#status').textContent='Lost';

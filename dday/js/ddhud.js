@@ -152,9 +152,9 @@ function ddObjective(){
     if(C.ph==='push')return{t:`Wave ${C.wave} complete`};
     // (Version 254: in a rest the clock is across the top already, ddcounter.js's dcRestHud, so the pill says nothing unless a gun wants a man)
     if(C.ph==='setup'||C.ph==='lull'){const s=Math.max(0,Math.ceil((C.ph==='setup'?DCA.setup:(C.rest||DCA.lull))-C.t));
-      const free=C.guns.filter(g=>!g.dead&&!(g.man&&!g.man.npc)&&!(g.going&&!g.going.npc)),g=ours.some(u=>!u.dcGun)?near(free,dcSeat):null;   // (a gun one of the other troops holds counts as free: a squad man takes it over)
+      const g=near(C.guns.filter(dcOffGun),dcSeat);   // (Version 260: a gun that stands whose Alpha man is up and off it)
       const t=C.ph==='setup'?`They attack in ${s}`:`Wave ${C.wave+1} in ${s}`;
-      if(!g||!ours.some(u=>!u.dcGun&&!u.npc&&alive(u)))return C.ph==='lull'?null:{t};const P=dcSeat(g);return{t:`A gun is empty · ${s}`,x:P.x,y:P.y,h:10};}
+      if(!g)return C.ph==='lull'?null:{t};const P=dcSeat(g);return{t:`A gun is empty · ${s}`,x:P.x,y:P.y,h:10};}
     const n=enemies.filter(e=>e.tag==='w'+C.wave&&!beaten(e)).length+(dd.tanks||[]).filter(K=>K.w===C.wave&&K.hp>0).length+(C.helis||[]).filter(H=>H.w===C.wave&&H.hp>0).length,f=near(enemies.filter(e=>e.tag==='w'+C.wave&&known(e)));
     return f?{t:`Hold the base · ${n} left`,x:f.x,y:f.y,h:14,k:'danger'}:{t:`Hold the base · ${n} left`};}
   if(dd.vil){const V=dd.vg;if(!V)return null;

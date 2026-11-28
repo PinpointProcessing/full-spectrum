@@ -80,7 +80,7 @@ const shot=async(page,ev,name,c)=>{if(!OUT)return;await ev(c=>{window._cam=c;if(
     out.err=TKERR.slice(0,3);return out;});
   console.log('  ',JSON.stringify(r));
   ok(r.bursts>=2,'30 m in front of a nest his machine gun fires on our men ('+r.bursts+' bursts in 6 s, '+r.hits+' rounds home, at '+r.tgt+')');ok(r.mz&&r.mz[0]>13&&r.mz[0]<19&&r.mz[1]>1&&r.mz[1]<4,'the flash comes from his gun\'s muzzle ('+JSON.stringify(r.mz)+' ahead of him, over the rim)');
-  ok(r.chance<r.chanceOpen-.2||r.chance<=.06,'he has half cover in his hatch ('+r.chance+' to hit him against '+r.chanceOpen+' in the open)');
+  ok(r.chance<r.chanceOpen-.2||r.cover>=2&&r.chance<=r.chanceOpen,'he has half cover in his hatch ('+r.chance+' to hit him against '+r.chanceOpen+' in the open; cover '+r.cover+')');   // (or heavy cover already from there, which his hatch can't add to: the fights differ from run to run, and since Version 260 every nest is manned and the line from MG NEST 1 sometimes runs past other cover by him)
   ok(r.fp&&r.fp.dead,'from behind a machine gun, rounds at his chest kill him ('+(r.fp&&r.fp.rounds)+' rounds at '+(r.fp&&r.fp.dist/10)+' m)');
   ok(r.after&&r.after.gone&&r.after.gunUp>.3,'he drops inside, his gun left pointing up');ok(r.shellsAfter>=1,'the tank fights on with its gun ('+r.shellsAfter+' shells in 11 s)');
   ok(errors.length===0&&(await ev(()=>TKERR.length))===0,'no errors '+errors.slice(0,2)+(await ev(()=>TKERR.slice(0,2))));await page.close();}

@@ -29,11 +29,11 @@ const errs=async(ev,errors,what)=>ok(errors.length===0&&(await ev(()=>TKERR.leng
     for(let w=1;w<=2;w++){let k=0;while(C.ph!=='w'+w&&k++<120)RUN(.25);kill();C.more=1;C.regenN=99;RUN(5.5);ph.push(C.ph);}
     RUN(DCA.lull+1);ph.push(C.ph);
     const kane=[...players,...dd.npcs].some(u=>u.name==='Sgt. Kane'),w2=LOTS.find(q=>q.n===2&&!q.all);
-    return{ph,kane,cpGo:!!C.cpGo,pushOn:!!C.pushOn,cpOurs:!!C.cpOurs,w2:w2&&{c:w2.c,bh:w2.bh},guns:C.guns.filter(g=>!g.off).map(g=>g.k).join(','),hint:dcHint(),next:DDM_NEXT[1][1],ban:BAN.map(q=>q.t).filter(t=>/checkpoint|Kane|Take/i.test(t))};});
+    return{inf2:DCA.waves[1].inf,ph,kane,cpGo:!!C.cpGo,pushOn:!!C.pushOn,cpOurs:!!C.cpOurs,w2:w2&&{c:w2.c,bh:w2.bh},guns:C.guns.filter(g=>!g.off).map(g=>g.k).join(','),hint:dcHint(),next:DDM_NEXT[1][1],ban:BAN.map(q=>q.t).filter(t=>/checkpoint|Kane|Take/i.test(t))};});
   console.log('  ',JSON.stringify(A));
   ok(A.ph[0]==='lull'&&A.ph[1]==='lull'&&A.ph[2]==='w3'&&!A.kane&&!A.cpGo&&!A.pushOn,`no push on their checkpoint: after wave 1 ${A.ph[0]}, after wave 2 ${A.ph[1]}, then ${A.ph[2]}; no Sgt. Kane, no storming party`);
   ok(!A.cpOurs&&!/c1|c2/.test(A.guns)&&!A.ban.length,`their checkpoint never ours, its guns never ours (the guns: ${A.guns}), nothing said about taking it`);
-  ok(A.w2&&A.w2.c===18&&A.w2.bh===5,`wave 2's lot: ${A.w2&&A.w2.bh} of ${A.w2&&A.w2.c} out at the blockhouse (a quarter)`);
+  ok(A.w2&&A.w2.c===A.inf2&&A.w2.bh===Math.round(A.inf2*.25),`wave 2's lot: ${A.w2&&A.w2.bh} of ${A.w2&&A.w2.c} out at the blockhouse (a quarter)`);
   ok(/command center/i.test(A.hint)&&/blockhouse/i.test(A.hint)&&/three hits/i.test(A.hint)&&!/take their checkpoint/i.test(A.hint),'the hint: hold the command center, the blockhouse keeps sending men until three hits of the field gun');
   ok(/command center/i.test(A.next)&&/blockhouse/i.test(A.next)&&!/checkpoint/i.test(A.next),`the briefing: "${A.next}"`);
   await errs(ev,errors,'no push');await page.close();}

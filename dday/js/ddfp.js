@@ -44,7 +44,7 @@ function fpExit(why){
   document.body.classList.remove('fp','fp-scope');const el=$('#fp');if(el)el.hidden=true;
   try{if(document.pointerLockElement)document.exitPointerLock();}catch(e){}
   if(MAPID!=='dd'||state!=='play')return;
-  const m=players.filter(p=>p.team===u.team&&alive(p));if(m.length)select(m);
+  if(dd.cardU===u&&alive(u))select([u]);else{const m=players.filter(p=>p.team===u.team&&alive(p));if(m.length)select(m);}   // (Version 260: back to his card, if it was open)
   camT.x=u.x-Math.sin(yaw)*DD_CAM.look;camT.z=u.y-Math.cos(yaw)*DD_CAM.look;dd.track={team:u.team};
   const C=dd.cam||(dd.cam={k:1,p:null,q:null});C.k=0;C.p=camera.position.clone();C.q=camera.quaternion.clone();   // (out to the usual view the way they come off the boat)
   if(why||!(endAt||dd.won))banner(why||'Back in command of the squad.',2000);hud();   // (not over the win's banner)
@@ -160,7 +160,7 @@ function fpSpec(){
   else fpSay('Not from here');
 }
 /* a gun to man (the counterattack's nests and field guns): walk up, Use; the stick pushed takes him off it */
-function fpGunNear(){const u=dd.fp.u;if(!dd.counter||!dd.dc)return null;let b=null,bd=70;for(const g of dd.dc.guns){if(g.dead||g.man&&!g.man.npc&&g.man!==u)continue;const d=hyp(g.x-u.x,g.y-u.y);if(d<bd){bd=d;b=g;}}return b;}
+function fpGunNear(){const u=dd.fp.u;if(!dd.counter||!dd.dc)return null;let b=null,bd=70;for(const g of dd.dc.guns){if(g.dead||g.own!==u.id||g.man&&!g.man.npc&&g.man!==u)continue;const d=hyp(g.x-u.x,g.y-u.y);if(d<bd){bd=d;b=g;}}return b;}   // (Version 260: his own gun only, ddcounter.js)
 function fpLeaveGun(){const F=dd.fp,u=F.u;if(u.postGun)return;   /* (the checkpoint's guns: EXIT, not the stick) */
   if(!u.onGun&&!u.dcGun)return;u.onGun=null;u.gunner=false;u.dcGun=null;F.offT=0;F.clip=0;F.wk=null;if(isFree(u.x,u.y+12,5))u.y+=12;fpSay('Off the gun');}
 function fpUse(){

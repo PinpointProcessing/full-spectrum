@@ -671,6 +671,61 @@ body.fp #dcBar{padding-top:12px;background:linear-gradient(rgba(10,15,21,0),rgba
 #fp.dcg .fp-keys{bottom:calc(var(--dcbh,80px) + 62px);left:max(10px,env(safe-area-inset-left,0px));transform:none;max-width:calc(100% - 300px);overflow:hidden;text-overflow:ellipsis}   /* (Version 256: on the left, clear of PREV, NEXT, AIM and FIRE; desktop only. Version 257: over PREV and NEXT) */
 body.fp.dcg #ddObj{top:100px}
 body.dd.dcg #sq{display:none!important}
+/* Version 260 (Bryan's draft B, docs/drafts/v259-alpha-bravo-drafts.jpg): Chapter 2's guns are Alpha's. An Alpha man up and off a gun that still stands
+   has his face and name over its tile (a tap: his card); once a gun is destroyed his card takes its place in the row, his tools on it; while Bravo is
+   played a yellow note beside ALPHA's tab says who's off his gun. His card is the squad's bar for him alone, a sheet from the bottom (ddcounter.js's
+   dcCardHTML, ddplay.js's ddBar) */
+#dcBar .dcb-t .dcb-off{position:absolute;left:50%;bottom:calc(100% - 7px);transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:5px;padding:3px 8px 3px 3px;border-radius:8px;background:var(--alpha);color:#0b0f13;white-space:nowrap;text-decoration:none;box-shadow:0 0 0 3px rgba(94,200,255,.3),0 3px 8px rgba(0,0,0,.5);cursor:pointer;text-align:left;font:900 11px/1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#dcBar .dcb-row>.dcb-t:first-child .dcb-off{left:-2px;transform:none}#dcBar .dcb-row>.dcb-t:last-child .dcb-off{left:auto;right:-2px;transform:none}
+#dcBar .dcb-off canvas{width:20px;height:20px;border-radius:5px;display:block}
+#dcBar .dcb-off span{display:block;font-size:inherit;color:#0b0f13;letter-spacing:0}
+#dcBar .dcb-off b{display:block;margin:0;font-size:11px;font-weight:900;letter-spacing:.05em;color:#0b0f13;overflow:visible}
+#dcBar .dcb-off small{display:block;font-size:7px;font-weight:800;letter-spacing:.06em;opacity:.72;margin-top:2px}
+#dcBar .dcb-off:after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:6px solid transparent;border-top:6px solid var(--alpha);border-bottom:0}
+#dcBar .dcb-t.odown{border-color:#ff5a48}#dcBar .dcb-t.odown b,#dcBar .dcb-t.odown span{color:#ff8a7e}
+#dcBar .dcb-t.man{background:#0d1319;border-color:var(--alpha);padding:4px 4px 5px;text-align:left;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:5px;row-gap:3px;align-items:center}
+#dcBar .dcb-t.man canvas{width:22px;height:22px;border-radius:4px;border:1px solid rgba(94,200,255,.55);display:block}
+#dcBar .dcb-t.man .mn{display:block;min-width:0}
+#dcBar .dcb-t.man .mn b{display:block;margin:0;font-size:10.5px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dcBar .dcb-t.man .mn i{display:block;height:3px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.13);overflow:hidden}
+#dcBar .dcb-t.man .mn s{display:block;height:100%;text-decoration:none}
+#dcBar .dcb-t.man .mt{grid-column:1/3;display:flex;gap:3px;font-size:inherit}
+#dcBar .dcb-t.man .mt>span{flex:1 1 0;min-width:0;height:22px;display:flex;align-items:center;justify-content:center;gap:2px;border:1.5px solid var(--c);border-radius:6px;background:rgba(10,14,18,.9);color:var(--c);cursor:pointer}
+#dcBar .dcb-t.man .mt svg{width:13px;height:13px;fill:currentColor}
+#dcBar .dcb-t.man .mt b{margin:0;font-size:11px;font-weight:800;color:#fff}
+#dcBar .dcb-t.man .mt>span.on{background:var(--c);color:#0b0f13}#dcBar .dcb-t.man .mt>span.on b{color:#0b0f13}#dcBar .dcb-t.man .mt>span.off{opacity:.38}
+#dcBar .dcb-t.man u.gx{left:4px;right:auto;top:-8px;background:#7a2a24;color:#ffd9d4}
+#dcBar .dcb-t.man.down{border-color:#ff5a48}#dcBar .dcb-t.man.user{border-color:#fff;box-shadow:0 0 0 1.5px #fff inset}
+body.dd #sq.one{left:0;right:0;bottom:0;padding:8px max(12px,env(safe-area-inset-right,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));gap:8px;background:#0d1319;border-top:2px solid var(--alpha);border-radius:16px 16px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.55);pointer-events:auto}
+body.dd #sq.one::before{display:none}
+body.dd.dccard .panel{display:none!important}
+#sq .sq-card{pointer-events:auto;color:#e8ecef;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#sq .sq-card .ctx{display:flex;align-items:center;gap:7px;margin:0 0 8px;font-size:10px;font-weight:800;letter-spacing:.09em;color:#9aa6b0;text-transform:uppercase}
+#sq .sq-card .ctx i{font-style:normal;padding:3px 7px;border-radius:6px;border:1.5px solid #ffd76a;color:#ffd76a}
+#sq .sq-card .ctx i.dead{border-color:#ff8a7e;color:#ff8a7e}#sq .sq-card .ctx i.ok{border-color:#5fe08e;color:#5fe08e}
+#sq .sq-card .ctx em{margin-left:auto;font-style:normal;color:var(--alpha)}
+#sq .sq-card .hd{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:11px;align-items:center;padding-right:40px}
+#sq .sq-card .hd canvas{width:54px;height:54px;border-radius:10px;border:1.5px solid rgba(94,200,255,.55);display:block;grid-row:1/4}
+#sq .sq-card .nm{font-size:18px;font-weight:800;color:#fff;line-height:1.1}
+#sq .sq-card .rl{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--alpha);text-transform:uppercase;margin-top:2px}
+#sq .sq-card .hpr{display:flex;align-items:center;gap:7px;margin-top:5px}
+#sq .sq-card .hp{flex:1;height:7px;border-radius:4px;background:rgba(255,255,255,.13);overflow:hidden}#sq .sq-card .hp u{display:block;height:100%;border-radius:4px}
+#sq .sq-card .hpr b{font-size:12px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+#sq .sq-card .sq-x{position:absolute;right:0;top:0;width:34px;height:34px;border-radius:9px;border:1.5px solid #3a4b5c;background:#16202b;color:#cfd6dc;font-size:20px;line-height:30px;text-align:center;cursor:pointer;pointer-events:auto}
+#sq.one .sq-tools{flex-wrap:wrap}
+#sq .sq-go{flex:1 0 100%;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;pointer-events:auto}
+#sq .sq-go button{min-height:0;padding:10px 8px;border-radius:10px;border:0;background:var(--alpha);color:#0b0f13;font:900 13px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;cursor:pointer;pointer-events:auto}
+#sq .sq-go button small{display:block;font-size:9.5px;font-weight:700;letter-spacing:.04em;opacity:.7;margin-top:2px;text-transform:none}
+#sq .sq-go .sq-close{background:#16202b;border:2px solid #3a4b5c;color:#cfd6dc}
+body.dd .tab{position:relative}
+body.dd .tab .ddnote{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:5px;padding:3px 8px 3px 3px;border-radius:7px;background:#ffd76a;color:#0b0f13;font:900 10px/1.1 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.04em;white-space:nowrap;text-transform:none;box-shadow:0 0 0 2px rgba(11,15,19,.85),0 3px 8px rgba(0,0,0,.45);cursor:pointer;pointer-events:auto}
+body.dd .tab .ddnote[hidden]{display:none}
+body.dd .tab .ddnote canvas{width:20px;height:20px;border-radius:4px;display:block}
+body.dd .tab .ddnote span{display:block;text-align:left}body.dd .tab .ddnote b{display:block;font-size:10px;font-weight:900}body.dd .tab .ddnote small{display:block;font-size:7.5px;font-weight:800;opacity:.72}
+body.dd .tab .ddnote:before{content:'';position:absolute;right:100%;top:50%;transform:translateY(-50%);border:6px solid transparent;border-right:7px solid #ffd76a;border-left:0}
+body:not(.dd) .tab .ddnote,body.ddm .tab .ddnote,body.ddseq .tab .ddnote{display:none!important}
+@media (max-width:420px){#dcBar .dcb-t .dcb-off{max-width:calc(100% + 4px);padding:2px 6px 2px 2px;gap:4px}#dcBar .dcb-off canvas{width:17px;height:17px}#dcBar .dcb-off span{min-width:0;overflow:hidden}#dcBar .dcb-off b{font-size:10px;overflow:hidden;text-overflow:ellipsis}#dcBar .dcb-off small{display:none}}   /* (a name over each of two tiles side by side, no overlap) */
+@media (orientation:landscape) and (max-height:520px){body.dd #sq.one{right:auto;width:min(420px,48%);border-radius:0 16px 0 0;padding-top:6px;gap:6px}#sq .sq-card .ctx{margin-bottom:4px}#sq .sq-card .hd canvas{width:38px;height:38px}#sq .sq-card .nm{font-size:15px}#sq.one .sq-tool{min-height:44px;padding:3px 6px}#sq.one .sq-tool svg{width:20px;height:20px}#sq.one .sq-tool b{font-size:17px}#sq .sq-go button{padding:7px 8px;font-size:12px}}   /* (a phone on its side: the card down the left, the man and the field still in view) */
 #dcNoRe{position:absolute;left:0;right:0;top:max(118px,22%);z-index:31;text-align:center;font:800 26px/1.1 system-ui,-apple-system,Segoe UI,Arial,sans-serif;letter-spacing:.14em;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);opacity:0;pointer-events:none}
 /* (Version 254) the rest between Chapter 2's waves: its clock across the top */
 #dcRest{position:absolute;left:50%;transform:translateX(-50%);top:max(108px,17%);z-index:31;text-align:center;pointer-events:none;color:#fff;font:800 20px/1.1 system-ui,-apple-system,Segoe UI,Arial,sans-serif;letter-spacing:.12em;text-shadow:0 2px 8px rgba(0,0,0,.85)}
