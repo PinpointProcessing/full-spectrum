@@ -338,7 +338,7 @@ function vgFade(fn){
 }
 function vgSkipBtn(on){
   let b=$('#vgSkip');
-  if(!b&&on){b=document.createElement('button');b.id='vgSkip';b.type='button';b.textContent='Skip ▸';
+  if(!b&&on){b=document.createElement('button');b.id='vgSkip';b.type='button';b.textContent='Skip to the battle ▸';   // (Version 261: it skips the march too; the talk's own button says Skip talk)
     b.addEventListener('click',ev=>{ev.stopPropagation();if(!dd||!dd.seq||dd.seq.out)return;dd.seq.out=true;if(talk.on)talkStop();vgFade(vgBattle);});
     (typeof stage!=='undefined'&&stage?stage:document.body).appendChild(b);}
   if(b)b.hidden=!on;

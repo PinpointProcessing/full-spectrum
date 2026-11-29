@@ -98,7 +98,7 @@ function dcSeqStart(){
   S.idle=dd.npcs.filter(u=>alive(u)&&!S.doom.includes(u));S.idle.forEach((u,i)=>{const pr=i>>1,sp=[[548,712],[800,690],[520,800],[786,812],[600,850]][pr%5];Object.assign(u,{x:sp[0]+(i%2?10:-4),y:sp[1]+(i%2?3:-3),path:[],hopT:1e12,spdK:.42,atEase:true,cool:99,idleT:1.5+pr*2.3,idleP:pr,frantic:0,rushK:1});figRefresh(u);});
   {const st=add(new T.CylinderGeometry(.22,.3,9,5),M(0x6b4a2a,.9),0,0,0);st.castShadow=false;S.stick={m:st,u:players[5]};}   // (a stick for the one on his own: dcSeqStick)
   S.fence=objs.filter(o=>o.kind==='dcside'&&o.ew);for(const o of S.fence)for(const m of o.meshes||[])m.visible=false;   // (the base's south fence: the talk is filmed from out past it; dcSeqFence puts it back)
-  dcHutBuild(S);banner('',1);S.warm=3;for(const u of players){u.seqD=u.dmgIn;u.dmgIn=.0001;}   // (nothing hurts the squad until the opening hands over)
+  dcHutBuild(S);dcSkipKeys();S.btnOn=null;banner('',1);S.warm=3;for(const u of players){u.seqD=u.dmgIn;u.dmgIn=.0001;}   // (nothing hurts the squad until the opening hands over)
   try{renderer.compile(S.hut.sc,S.hut.cam);}catch(e){}   // (warm: the inside is drawn once, unseen, while the camp is on screen, so going in doesn't hitch)   // (their first wave starts across the field at once: the other troops are already shooting when the squad comes out)
   return true;
 }
@@ -159,8 +159,9 @@ function dcSeqRender(rdt,now){
 function dcSeqTick(dt){
   const S=dd.seq,C=dd.dc,T=DCS.T,c=DCS.camp,D=DCA.door,dx=DCS.doom.x-14,dy=DCS.doom.y-6;S.t+=dt;const t=S.t;dcSeqWar(dt);dcSeqFace();
   // (Version 236, Bryan: "Have an artillery whistle come in and a text saying INCOMING!!! The explosion kills the group and then the bullets start firing at the base")
-  if(!S.wave&&t>=T.inc-4.2){S.wave=1;dcSpawnWave(1);banner('',1);}   // (their first wave starts across the field while the camp is still quiet: the other troops are shooting by the time the squad comes out)
-  if(!S.inc&&t>=T.inc){S.inc=1;dcIncomingSfx(T.shell-T.inc);
+  {const on=dcSeqCanSkip();if(on!==S.btnOn){S.btnOn=on;dcSkipBtn();}}   // (Version 261: SKIP TALK while there's talk left)
+  if(!S.wave&&t>=T.inc-4.2){S.wave=1;if(S.skip)dcSeqColumn();dcSpawnWave(1);banner('',1);}   // (their first wave starts across the field while the camp is still quiet: the other troops are shooting by the time the squad comes out)
+  if(!S.inc&&t>=T.inc){S.inc=1;dcIncomingSfx(T.shell-T.inc);S.rnd=(x=>()=>(x=(x*16807)%2147483647)/2147483647)(90211);   // (Version 261: from the shout on the shells and the run fall the same way whether the talk was skipped or not)
     players.slice().sort(()=>S.rnd()-.5).forEach((u,k)=>u.seqDuck=t+.5+k*.13+S.rnd()*.08);   // (the squad ducks at the shout, each on his own beat)
     S.doom.forEach((u,k)=>u.seqDuck=t+(k?.75+k*.22:.12));}   // (the three by the corner: the one who shouts it looks up first, then the other two bolt, too late)
   for(const u of players)if(u.seqDuck&&t>=u.seqDuck){u.seqDuck=0;u.work=null;u.atEase=false;figRefresh(u);}
@@ -264,9 +265,30 @@ function dcSeqDraw(){
   ox.fillStyle='rgba(250,248,240,.96)';ox.strokeStyle=sh?'#b3261e':'rgba(20,24,30,.85)';ox.lineWidth=sh?3:1.5;ox.beginPath();const r=8;ox.moveTo(x+r,y);ox.arcTo(x+w,y,x+w,y+h,r);ox.arcTo(x+w,y+h,x,y+h,r);ox.lineTo(clamp(sx+7,x+r+14,x+w-r),y+h);ox.lineTo(sx,y+h+9);ox.lineTo(clamp(sx-7,x+r,x+w-r-14),y+h);ox.arcTo(x,y+h,x,y,r);ox.arcTo(x,y,x+w,y,r);ox.closePath();ox.fill();ox.stroke();
   ox.fillStyle=sh?'#b3261e':'#161a20';ox.textAlign='left';ox.textBaseline='middle';L.forEach((q,i)=>ox.fillText(q,x+10,y+(sh?7:6)+lh*(i+.5)+.5));ox.restore();
 }
+// Version 261 (Bryan: "I want to be able to skip the text in the mid battle sequences"): the talk in the camp can be skipped. A tap on the map,
+// Space or Enter brings the next line up at once; SKIP TALK or Escape goes past the rest of it. Never past the last line: the three seconds of
+// quiet, INCOMING!!!!!, the shells, the run and the way out play as they always did (Version 228: "Not skippable"; only the words are skipped)
+const dcSeqChatEnd=()=>+(DCS.T.inc-DCS.T.hush).toFixed(2);   // (the end of the camp's last line)
+function dcSeqCanSkip(){const S=typeof dd!=='undefined'&&dd&&dd.seq;return!!(S&&S.dc&&S.ph==='camp'&&S.t<dcSeqChatEnd()-.01&&state==='play');}
+function dcSeqJump(t){
+  const S=dd.seq;if(!dcSeqCanSkip())return false;t=Math.min(t,dcSeqChatEnd());if(t<=S.t)return false;
+  S.skip=(S.skip||0)+(t-S.t);S.t=t;const on=dcSeqCanSkip();if(on!==S.btnOn){S.btnOn=on;dcSkipBtn();}return true;}
+function dcSeqNext(){const S=dd.seq;if(!dcSeqCanSkip())return false;const n=DCS.chat.find(l=>l[0]!=='d'&&l[1]<DCS.T.inc&&l[1]>S.t+.05);return dcSeqJump(n?n[1]:dcSeqChatEnd());}   // (the next line's start; after the last, its end)
+function dcSeqSkip(){return dcSeqJump(dcSeqChatEnd());}
+function dcSeqTap(){if(MAPID!=='dd'||!dd||!dd.seq||!dd.seq.dc)return false;if(!paused)dcSeqNext();return true;}   // (from input.js's tap: in the opening a tap does nothing else)
+function dcSeqColumn(){   // (after a skip, as their first wave sets off: the men still marching down the road to the trees, at the end of their way there; they're above the top of the camp's picture)
+  for(const e of enemies)if(e.tag==='w1'&&e.stage===-1&&e.path&&e.path.length){const p=e.path[e.path.length-1];e.x=p.x;e.y=p.y;e.path=[];}}
+function dcSkipBtn(){
+  let b=$('#dcSkip');const on=dcSeqCanSkip();
+  if(!b&&on){b=document.createElement('button');b.id='dcSkip';b.type='button';b.innerHTML='Skip talk ▸<small>or tap for the next line</small>';
+    b.addEventListener('click',ev=>{ev.stopPropagation();dcSeqSkip();});(typeof stage!=='undefined'&&stage?stage:document.body).appendChild(b);}
+  if(b&&b.hidden===on)b.hidden=!on;}
+function dcSkipKeys(){if(dcSkipKeys.on)return;dcSkipKeys.on=1;   // (once: Space and Enter the next line, Escape the rest; not while paused, so Space still un-pauses)
+  addEventListener('keydown',ev=>{if(paused||!dcSeqCanSkip())return;const k=ev.key;if(k!==' '&&k!=='Enter'&&k!=='Escape')return;ev.preventDefault();ev.stopImmediatePropagation();if(ev.repeat)return;
+    if(k==='Escape')dcSeqSkip();else dcSeqNext();},true);}
 function dcSeqFence(S){for(const o of S.fence||[])for(const m of o.meshes||[])m.visible=true;S.fence=null;}
 function dcSeqEnd(){
-  const S=dd.seq,C=dd.dc;if(!S||!S.dc)return;dcSeqFence(S);if(S.G&&S.G.parent)S.G.parent.remove(S.G);dd.seq=null;document.body.classList.remove('ddseq','cine');
+  const S=dd.seq,C=dd.dc;if(!S||!S.dc)return;{const b=$('#dcSkip');if(b)b.hidden=true;}dcSeqFence(S);if(S.G&&S.G.parent)S.G.parent.remove(S.G);dd.seq=null;document.body.classList.remove('ddseq','cine');
   for(const u of players){u.cool=Math.min(u.cool,1);if('seqD' in u){u.dmgIn=u.seqD;delete u.seqD;}}
   for(const u of S.idle||[])if(u.seqHop){u.seqHop=0;u.hopT=0;}
   camT.x=S.end.cx;camT.z=S.end.cz;camera.position.copy(S.end.p);camera.quaternion.copy(S.end.q);camera.updateMatrixWorld();updateCamera();
@@ -280,7 +302,8 @@ function dcSeqCam(rdt){
   if(S.ph==='camp'||S.ph==='shell'){   // (draft 4) one shot from the south at the battle's distance; a cut after INCOMING!
     // (draft 4) about as far off as the battle's own camera, so they're the size they are in play: the one on his own low on the left, the two at
     // the fire in the middle, the two smoking further back on the right; a slow push in. Out past the base's south fence (hidden meanwhile)
-    const T=DCS.T,sm=u=>u*u*(3-2*u),u=sm(clamp(S.t/T.inc,0,1)),vd=DCS.view,f=216-18*u,l=-4+8*u;
+    const T=DCS.T,sm=u=>u*u*(3-2*u),uT=sm(clamp(S.t/T.inc,0,1));S.pu=S.skip&&S.pu!=null?S.pu+clamp(uT-S.pu,-rdt*.8,rdt*.8):uT;   // (Version 261: after a skip the push-in catches up over about a second instead of jumping)
+    const u=S.pu,vd=DCS.view,f=216-18*u,l=-4+8*u;
     let P=V(c.x-vd.dx*f-vd.dy*l,96-8*u+Math.sin(S.t*.7)*.3,c.y-vd.dy*f+vd.dx*l),Q=V(c.x+vd.dx*8+Math.sin(S.t*.5)*.3,4,c.y+vd.dy*8);
     if(S.t>=T.inc+.12){const v=sm(clamp((S.t-T.inc-.12)/1.6,0,1));P=V(812-v*12,98-v*6,904-v*12);Q=V(642-v*2,5,690-v*2);}   // (a cut as the shout comes: from behind the squad to the corner the shell lands on, the three there in the middle of the picture. Version 249: it came a second after the shout, which was one of the squad's)
     S.camX=P.x;S.camY=P.z;dcSeqFace();

@@ -310,6 +310,7 @@ body.equipping .panel,body.equipping #gaitBtn,body.equipping #fitBtn,body.equipp
 #talk.more .tk-more{opacity:1}
 #talk .tk-skip{position:absolute;right:8px;top:8px;min-height:28px;padding:0 10px;font-size:10px;background:rgba(10,14,18,.88)}
 #talk .tk-name{padding-right:64px}
+body.dd #talk .tk-skip{min-height:36px;padding:0 12px;font-size:12px}body.dd #talk .tk-name{padding-right:104px}   /* (Version 261: D-Day's Skip talk big enough for a thumb) */
 
 /* Level 3's checkpoints on the intro card (save.js) */
 .card details.cps summary{cursor:pointer;color:var(--dim);font-size:13px;min-height:28px;text-align:center}
@@ -481,8 +482,9 @@ body.fp-scope .fp-scopeV{display:block}
 @media (max-height:480px){#fp button{min-height:34px}#fp .fp-fire{min-height:52px}.fp-ammo b{font-size:18px}.fp-top{top:max(40px,env(safe-area-inset-top,0px))}}
 /* Version 164: the sequence before Chapter 3 (ddvillage.js): no battle HUD, a Skip button */
 body.ddseq .panel,body.ddseq #sq,body.ddseq #ddChip,body.ddseq #oob,body.ddseq #cards{display:none!important}
-#vgSkip{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:max(52px,env(safe-area-inset-top,0px));z-index:7;font:inherit;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#e8ecef;background:rgba(10,14,18,.78);border:1.5px solid rgba(232,236,239,.5);border-radius:10px;min-height:38px;padding:0 14px;cursor:pointer}
-#vgSkip[hidden]{display:none}
+#vgSkip,#dcSkip{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:max(52px,env(safe-area-inset-top,0px));z-index:7;font:inherit;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#e8ecef;background:rgba(10,14,18,.78);border:1.5px solid rgba(232,236,239,.5);border-radius:10px;min-height:38px;padding:0 14px;cursor:pointer}
+#vgSkip[hidden],#dcSkip[hidden],body:not(.ddseq) #dcSkip{display:none}
+#dcSkip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 14px}#dcSkip small{font-size:9px;font-weight:600;letter-spacing:.04em;text-transform:none;opacity:.72}   /* (Version 261: Chapter 2's opening, skip the talk) */
 /* Version 165: the wounded (ddmeta.js): the report's tag, the field hospital, the barracks' squares and panels */
 .ddm-hurt{background:#c8312a;color:#fff;font-weight:800;font-size:9px;border-radius:3px;padding:1px 4px;display:inline-block;margin:3px 0 0 3px}
 .ddm-dead.hurt span:before{content:"✚ ";color:#ff6a5e}
