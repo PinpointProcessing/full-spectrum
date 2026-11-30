@@ -11,13 +11,15 @@ const start=async(w,h,seed)=>{const {page,errors}=await open(b,`http://localhost
     window.STEP=(s,dt)=>{dt=dt||1/30;for(let i=0;i<Math.round(s/dt);i++){if(!dd.seq)break;update(dt);ddCam(dt);panTick(dt);}};
     window.TO=t=>{let n=0;while(dd.seq&&dd.seq.t<t&&n++<4000){update(1/30);ddCam(1/30);panTick(1/30);}};
     window.LINE=()=>{const L=dd.seq&&dcSeqLine(dd.seq);return L?L.text:null;};
+    window.AFTER=()=>{const T=DCS.T;TO(T.shell+.02);const turn=players.slice().sort((a,b)=>(a.seqTurn||99)-(b.seqTurn||99)).map(u=>u.id).join();let n=0;while(dd.seq&&dd.seq.ph!=='out'&&n++<900){update(1/30);ddCam(1/30);panTick(1/30);}
+      const out=players.map(u=>Math.round(u.x)+','+Math.round(u.y)).join(' ');n=0;while(dd.seq&&n++<900){update(1/30);ddCam(1/30);panTick(1/30);}return{turn,out};};
     window.W1=()=>{const E=enemies.filter(e=>e.tag==='w1'&&alive(e));return{n:E.length,my:Math.round(E.reduce((a,e)=>a+e.y,0)/E.length),front:Math.round(Math.max(...E.map(e=>e.y)))};};},seed);
   await page.click('#ddCtrBtn');await page.waitForTimeout(900);await ev(()=>STEP(.1));return{page,errors,ev};};
 const redraw=async(page,ev)=>{await ev(()=>{if(dd.seq)ddCam(.03);render(.03,simT);drawOverlay(.03,simT);hud();});await page.waitForTimeout(500);await ev(()=>{if(dd.seq)ddCam(.001);render(.001,simT);drawOverlay(.001,simT);});};
 const box=(ev,q)=>ev(q=>{const n=document.querySelector(q);if(!n)return null;const r=n.getBoundingClientRect(),cs=getComputedStyle(n);return{x:Math.round(r.x),y:Math.round(r.y),r:Math.round(r.right),b:Math.round(r.bottom),w:Math.round(r.width),h:Math.round(r.height),vis:cs.display!=='none'&&cs.visibility!=='hidden'&&r.width>0};},q);
 // --- a run left alone: where their first wave is at the handover, and who ducks first at the shout (for the skipped run below)
 let REF;{const {page,errors,ev}=await start(390,760,261);
-  REF=await ev(()=>{const T=DCS.T;TO(T.inc+.05);const duck=players.slice().sort((a,b)=>(a.seqDuck||99)-(b.seqDuck||99)).map(u=>u.id).join();TO(99);let n=0;while(dd.seq&&n++<900){update(1/30);ddCam(1/30);panTick(1/30);}return{duck,w1:W1(),end:dd.seq?null:simT};});
+  REF=await ev(()=>{const T=DCS.T;TO(T.inc+.05);const duck=players.slice().sort((a,b)=>(a.seqDuck||99)-(b.seqDuck||99)).map(u=>u.id).join();const rest=AFTER();return{duck,...rest,w1:W1(),end:dd.seq?null:simT};});
   console.log('   left alone:',JSON.stringify(REF));await page.close();}
 {const {page,errors,ev}=await start(390,760,261);
   // 1. the camp: SKIP TALK on screen, clear of Sound and Pause and of the top letterbox line the bubbles stay under
@@ -52,15 +54,17 @@ let REF;{const {page,errors,ev}=await start(390,760,261);
   const N0=await ev(()=>+dd.seq.t.toFixed(2));await page.mouse.click(195,430);await page.keyboard.press('Escape');const N1=await ev(()=>({t:+dd.seq.t.toFixed(2),can:dcSeqCanSkip()}));
   ok(N1.t===N0&&!N1.can,`after the talk a tap and Escape skip nothing (${N0} s)`);
   // 7. the same shells and run as when it's left alone: the same man ducks first; their first wave where it would be when the squad comes out
-  const AF=await ev(()=>{const T=DCS.T;const duck=players.slice().sort((a,b)=>(a.seqDuck||99)-(b.seqDuck||99)).map(u=>u.id).join();let n=0;while(dd.seq&&n++<1500){update(1/30);ddCam(1/30);panTick(1/30);}return{duck,w1:W1(),done:!dd.seq,ph:dd.dc.ph};});
+  const AF=await ev(()=>{const T=DCS.T;const duck=players.slice().sort((a,b)=>(a.seqDuck||99)-(b.seqDuck||99)).map(u=>u.id).join();const rest=AFTER();return{duck,...rest,w1:W1(),done:!dd.seq,ph:dd.dc.ph};});
   console.log('   skipped:',JSON.stringify(AF));
   ok(AF.done&&AF.ph==='w1',`the opening ends into wave 1 as before`);
-  ok(AF.duck===REF.duck,`from the shout on it falls as when the talk is left alone: the same men duck in the same order (${AF.duck})`);
+  ok(AF.duck===REF.duck&&AF.turn===REF.turn&&AF.out===REF.out,`from the shout on it falls as when the talk is left alone: the same men duck and turn in the same order, each comes out of the door where he would (${AF.duck}; ${AF.turn})`);
   ok(AF.w1.n===REF.w1.n&&Math.abs(AF.w1.my-REF.w1.my)<100&&Math.abs(AF.w1.front-REF.w1.front)<100,`their first wave about where it would have been: ${AF.w1.n} men, middle ${AF.w1.my} against ${REF.w1.my}, the front ${AF.w1.front} against ${REF.w1.front}`);   // (a skip past their setting off, 1.2 s before the end of the talk, sets them off at the end of it instead: 5 to 8 m further back when the squad comes out)
   ok(errors.length===0,'no errors '+errors.slice(0,3));await page.close();}
 // --- Escape from the start: past the whole talk; their column, still on the road, put where it would be
 {const {page,errors,ev}=await start(390,760,262);
-  const E0=await ev(()=>({t:+dd.seq.t.toFixed(2),w1:W1()}));await page.keyboard.press('Escape');const E1=await ev(()=>({t:+dd.seq.t.toFixed(2),end:dcSeqChatEnd(),bt:document.querySelector('#bigText').textContent}));
+  const G0=await ev(()=>{const l=DCS.chat[0];dd.seq.t=l[1]-.03;return{t:+dd.seq.t.toFixed(2),want:l[3]};});await page.mouse.click(195,430);const G1=await ev(()=>({t:+dd.seq.t.toFixed(2),line:LINE()}));
+  ok(G1.line===G0.want,`a tap just before a line starts (${G0.t} s, no bubble yet): that line (${G1.t} s), not the one after`);
+  const E0=await ev(()=>({t:+dd.seq.t.toFixed(2),w1:W1()}));await page.keyboard.press('Escape');const E1=await ev(()=>({t:+dd.seq.t.toFixed(2),end:dcSeqChatEnd()}));
   ok(E1.t===E1.end,`Escape at ${E0.t} s: to ${E1.t} s, the end of the talk`);
   const E2=await ev(()=>{STEP(.1);return W1();});
   ok(E2.my>E0.w1.my+100,`their column, still marching at the skip (middle ${E0.w1.my}), is at the trees when the wave sets off (middle ${E2.my})`);
@@ -84,4 +88,15 @@ let REF;{const {page,errors,ev}=await start(390,760,261);
 {const {page,errors,ev}=await start(390,760,264);
   const R=await ev(()=>{startCounter(true);update(1/30);return{seq:!!dd.seq,btn:(()=>{const b=document.querySelector('#dcSkip');return!!b&&getComputedStyle(b).display!=='none';})()};});
   ok(!R.seq&&!R.btn,`a retry: straight into the fight, no SKIP TALK`);await page.close();}
+// --- Chapter 3's briefing: its buttons say what they skip, and Skip talk covers none of the words
+for(const[w,h]of[[390,760],[360,740],[844,390]]){const {page,errors}=await open(b,`http://localhost:${PORT}/index.html?gfx=1`);await page.setViewportSize({width:w,height:h});const ev=(f,a)=>page.evaluate(f,a);
+  await ev(()=>{localStorage.removeItem('warehouseYard.ddmeta.v1');Math.random=(x=>()=>(x=(x*16807)%2147483647)/2147483647)(265);window.requestAnimationFrame=()=>0;});
+  await page.click('#ddVilBtn');await page.waitForTimeout(400);
+  const V=[];for(let i=0;i<8;i++){const r=await ev(i=>{let n=0;while(!talk.on&&n++<200){update(1/30);ddCam(1/30);}if(!talk.on)return null;if(talk.i!==i)return null;talk.typed=talk.full.length;$('#talk .tk-text').textContent=talk.full;
+      const sk=document.querySelector('#talk .tk-skip').getBoundingClientRect(),rg=document.createRange();rg.selectNodeContents(document.querySelector('#talk .tk-text'));
+      const hit=[...rg.getClientRects()].some(q=>q.left<sk.right&&q.right>sk.left&&q.top<sk.bottom&&q.bottom>sk.top);return{hit,skip:document.querySelector('#talk .tk-skip').innerText,top:document.querySelector('#vgSkip').innerText,sk:[Math.round(sk.width),Math.round(sk.height)]};},i);
+    if(!r)break;V.push(r);await ev(()=>talkNext());}
+  console.log('  ',w+'x'+h,JSON.stringify(V[0]),V.map(v=>v.hit?1:0).join(''));
+  ok(V.length===8&&V.every(v=>!v.hit)&&/skip talk/i.test(V[0].skip)&&/battle/i.test(V[0].top)&&V[0].sk[1]>=34,`Chapter 3 at ${w}x${h}: "${V[0]&&V[0].skip}" (${V[0]&&V[0].sk.join('x')}) over none of the 8 lines' words, "${V[0]&&V[0].top}" at the top`);
+  ok(errors.length===0,'no errors '+errors.slice(0,3));await page.close();}
 console.log(fails?`FAILED ${fails}`:'ALL OK');await b.close();srv.close();})();

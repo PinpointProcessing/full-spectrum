@@ -310,7 +310,7 @@ body.equipping .panel,body.equipping #gaitBtn,body.equipping #fitBtn,body.equipp
 #talk.more .tk-more{opacity:1}
 #talk .tk-skip{position:absolute;right:8px;top:8px;min-height:28px;padding:0 10px;font-size:10px;background:rgba(10,14,18,.88)}
 #talk .tk-name{padding-right:64px}
-body.dd #talk .tk-skip{min-height:36px;padding:0 12px;font-size:12px}body.dd #talk .tk-name{padding-right:104px}   /* (Version 261: D-Day's Skip talk big enough for a thumb) */
+body.dd #talk .tk-skip{min-height:36px;padding:0 12px;font-size:12px}body.dd #talk .tk-name{padding-right:104px;min-height:34px;display:flex;align-items:center}   /* (Version 261: D-Day's Skip talk big enough for a thumb) */
 
 /* Level 3's checkpoints on the intro card (save.js) */
 .card details.cps summary{cursor:pointer;color:var(--dim);font-size:13px;min-height:28px;text-align:center}

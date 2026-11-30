@@ -161,7 +161,7 @@ function dcSeqTick(dt){
   // (Version 236, Bryan: "Have an artillery whistle come in and a text saying INCOMING!!! The explosion kills the group and then the bullets start firing at the base")
   {const on=dcSeqCanSkip();if(on!==S.btnOn){S.btnOn=on;dcSkipBtn();}}   // (Version 261: SKIP TALK while there's talk left)
   if(!S.wave&&t>=T.inc-4.2){S.wave=1;if(S.skip)dcSeqColumn();dcSpawnWave(1);banner('',1);}   // (their first wave starts across the field while the camp is still quiet: the other troops are shooting by the time the squad comes out)
-  if(!S.inc&&t>=T.inc){S.inc=1;dcIncomingSfx(T.shell-T.inc);S.rnd=(x=>()=>(x=(x*16807)%2147483647)/2147483647)(90211);   // (Version 261: from the shout on the shells and the run fall the same way whether the talk was skipped or not)
+  if(!S.inc&&t>=T.inc){S.inc=1;dcIncomingSfx(T.shell-T.inc);S.rnd=(x=>()=>(x=(x*16807)%2147483647)/2147483647)(90211);S.farT=1.2;S.farG=.6;   // (Version 261: from the shout on the shells and the run fall the same way whether the talk was skipped or not: the numbers start again, and so do the far guns' clocks, which draw on them until the shell)
     players.slice().sort(()=>S.rnd()-.5).forEach((u,k)=>u.seqDuck=t+.5+k*.13+S.rnd()*.08);   // (the squad ducks at the shout, each on his own beat)
     S.doom.forEach((u,k)=>u.seqDuck=t+(k?.75+k*.22:.12));}   // (the three by the corner: the one who shouts it looks up first, then the other two bolt, too late)
   for(const u of players)if(u.seqDuck&&t>=u.seqDuck){u.seqDuck=0;u.work=null;u.atEase=false;figRefresh(u);}
@@ -273,7 +273,7 @@ function dcSeqCanSkip(){const S=typeof dd!=='undefined'&&dd&&dd.seq;return!!(S&&
 function dcSeqJump(t){
   const S=dd.seq;if(!dcSeqCanSkip())return false;t=Math.min(t,dcSeqChatEnd());if(t<=S.t)return false;
   S.skip=(S.skip||0)+(t-S.t);S.t=t;const on=dcSeqCanSkip();if(on!==S.btnOn){S.btnOn=on;dcSkipBtn();}return true;}
-function dcSeqNext(){const S=dd.seq;if(!dcSeqCanSkip())return false;const n=DCS.chat.find(l=>l[0]!=='d'&&l[1]<DCS.T.inc&&l[1]>S.t+.05);return dcSeqJump(n?n[1]:dcSeqChatEnd());}   // (the next line's start; after the last, its end)
+function dcSeqNext(){const S=dd.seq;if(!dcSeqCanSkip())return false;const n=DCS.chat.find(l=>l[0]!=='d'&&l[1]<DCS.T.inc&&l[1]>S.t+1e-6);return dcSeqJump(n?n[1]:dcSeqChatEnd());}   // (the next line's start; after the last, its end)
 function dcSeqSkip(){return dcSeqJump(dcSeqChatEnd());}
 function dcSeqTap(){if(MAPID!=='dd'||!dd||!dd.seq||!dd.seq.dc)return false;if(!paused)dcSeqNext();return true;}   // (from input.js's tap: in the opening a tap does nothing else)
 function dcSeqColumn(){   // (after a skip, as their first wave sets off: the men still marching down the road to the trees, at the end of their way there; they're above the top of the camp's picture)
