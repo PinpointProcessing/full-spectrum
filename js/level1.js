@@ -181,7 +181,7 @@ function startLevel1(again){   // again: "Try Level 1 again" (straight onto the 
   reset();   // (Level 2's squad, outdoors; back from Level 1 first if need be)
   $('#intro').hidden=true;$('#end').hidden=true;$('#aar').hidden=true;
   enterLevel1();state='play';
-  const go=()=>{tutStart(again);banner('Tutorial: knock out the enemy radio tower up north.',3200);hud();};
+  const go=()=>{tutStart(again);banner('Communications · Kilo Relay: knock out their radio tower up north.',3200);hud();};
   if(again)go();else startHeli(go);
   hud();
 }
@@ -241,6 +241,9 @@ function l1Acts(){
   ACTS.push({id:'scout',map:'l1',x:L1_SCOUT.x,y:L1_SCOUT.y,r:16,standY:16,solo:true,
     get secs(){return scoutDying()?.3:1.5;},get label(){return scoutDying()?'SCOUT \u00b7 DYING':'SCOUT \u00b7 TAKE SNIPER RIFLE';},
     avail:()=>scoutDying()?scoutCanTalk()&&!l1.words:!l1.scoutUp,act:u=>{if(scoutDying())scoutTalk(u);else scoutUp(u);}});
+  // C4 at the tower's foot (the rework: Kilo Relay teaches the charge the depot's production line needs; c4.js). Its blast
+  // brings the tower down through l1Blast like a rocket's; the RPG and grenades still do it too.
+  const R=L1.relay;if(R)c4Site({id:'c4-relay',map:'l1',x:R.x+R.w/2,y:R.y+R.h+10,r:16,label:'TOWER \u00b7 PLANT C4',avail:()=>!l1.relayDown});
 }
 /* ---------- the scout's last words (Bryan, after v125: "Tutorial: the scout is alive, dying: his last words are to take out the
    radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to take.") ----------
@@ -360,7 +363,7 @@ function l1Hint(){
   if(l1.relayDown)return l1.exfil?'Back to the boat on the beach: tap its arrows and everyone goes. Carry anyone who\'s down.':'Radio tower down.';
   if(!L1.yard.every(beaten))return L1.fence.every(beaten)?(L1.gate.every(beaten)?'Clear the yard: get into cover first, then fire. The ambush gives you an edge.':'Two guards at the gate: Alpha\'s silencers can drop them together. Select Alpha and tap each one.'):'One guard by the shed has his back to you: select one soldier and tap him to take him down.';
   if(!l1.scoutUp){if(l1.words)return '';return scoutDying()?'The scout by the hut is still alive, barely. Select a soldier and tap him, or go up to him.':'The scout\'s gone. His sniper rifle is by the hut: select a soldier and tap him to take it.';}
-  return 'Bring down the radio tower east of the hut: Hayes\'s RPG (on his card) at the ring under it, or a grenade close to it.';
+  return 'Bring down the radio tower east of the hut: select a soldier and tap PLANT C4 at its foot, then keep clear. Or Hayes\'s RPG, or a grenade close to it.';
 }
 
 /* ---------- drawn on the overlay ---------- */
@@ -376,7 +379,7 @@ function drawL1(now){
   // (the way out, the boat on the beach, is a marker with the other ways through since v116: interior.js's boatExit and drawGather)
   const R=L1.relay,cx=R.x+R.w/2,cy=R.y+R.h/2;
   if(l1.scoutUp&&!l1.relayDown&&!(tip&&tip.k==='rpg')){const p=(Math.sin(now*3)+1)/2;toSBack=false;gPath(cx,cy,30+p*3);if(!toSBack){ox.strokeStyle='rgba(255,138,106,.85)';ox.lineWidth=2.4;ox.setLineDash([7,5]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);}}   // the ring under the tower: what to aim at (Bryan)
-  if(!l1.relayDown){const[lx,ly]=below(cx,cy+R.h/2,10);label(l1.relayHP<100?`RADIO TOWER · RPG · ${Math.max(0,Math.round(l1.relayHP))}%`:'RADIO TOWER · RPG',lx,ly,'#ff8a6a',10,700);}   // (Bryan: "it should say Radio Tower - RPG")
+  if(!l1.relayDown){const[lx,ly]=below(cx,cy+R.h/2,10);label(l1.relayHP<100?`RADIO TOWER · C4 OR RPG · ${Math.max(0,Math.round(l1.relayHP))}%`:'RADIO TOWER · C4 OR RPG',lx,ly,'#ff8a6a',10,700);}   // (Bryan: "it should say Radio Tower - RPG")
 }
 
 /* ---------- the tutorial (docs/tutorial.md): the boot camp on the beach, then tips the first time things come up ----------
@@ -504,10 +507,10 @@ const TUT_TIPS=[
   {k:'rpg',when:()=>l1.scoutUp&&!l1.relayDown&&blastLeft(),still:()=>!l1.relayDown&&blastLeft(),modes:['rpg','grenade'],
    mark:()=>{const R=L1.relay;return{x:R.x+R.w/2,y:R.y+R.h/2,r:30,label:mode==='rpg'||mode==='grenade'?'TAP HERE':'TARGET',col:'#ff8a6a'};},
    glow:()=>{if(mode==='rpg'||mode==='grenade')return null;const c=cardOf('B1'),b=cardUp(c)&&c.querySelector('.uc-spec');return b&&!b.disabled?b:(c&&!c.hidden?null:$('.tab[data-team="B"]'));},
-   need:(k,x)=>tutPick(k,x)||(k==='gear'&&(x.item==='nade'||(x.item==='spec'&&x.u.spec==='rpg')))||(k==='tap'&&(mode==='rpg'||mode==='grenade')),
-   act:(k,x)=>k==='tap'&&(mode==='rpg'||mode==='grenade')&&(!!x.e||x.inMap),
-   done:()=>l1.relayDown||players.some(p=>p.rpgAim||(p.throwGo&&p.throwGo.kind!=='smoke'))||fromUs(rockets)||fromUs(nades),
-   text:'<b>The radio tower.</b> Select Hayes, tap the <b>RPG</b> on his card (it glows), then tap the ring under the tower.'},
+   need:(k,x)=>tutPick(k,x)||(k==='gear'&&(x.item==='nade'||(x.item==='spec'&&x.u.spec==='rpg')))||(k==='tap'&&(mode==='rpg'||mode==='grenade'))||(k==='tap'&&!x.u&&!mode&&(a=>!!a&&a.id==='c4-relay')(actAt(x.x,x.y))),
+   act:(k,x)=>k==='tap'&&((mode==='rpg'||mode==='grenade')&&(!!x.e||x.inMap)||!mode&&sel.some(alive)),
+   done:()=>l1.relayDown||players.some(p=>p.rpgAim||(p.throwGo&&p.throwGo.kind!=='smoke'))||fromUs(rockets)||fromUs(nades)||c4s.length>0||useGos.some(g=>g.a.id==='c4-relay'),
+   text:'<b>The radio tower.</b> Select a soldier and tap <b>PLANT C4</b> at the tower\'s foot: he sets it and runs clear. (Or Hayes\'s <b>RPG</b> from his card.)'},
 ];
 const tut={on:false,i:0,t0:0,said:new Set(),cam0:{x:0,z:0,zoom:1},tip:null,tipAt:-99,tipEnd:-99,ack:false,loose:false,off:0,nudgeT:-1e9,mk:null,campDone:false,skipped:false,hid:false};
 const L1_BEACH={x0:60,x1:440,y0:700,y1:860};   // the boot camp's ground: anyone beyond it, a guard down or alerted, and it's over

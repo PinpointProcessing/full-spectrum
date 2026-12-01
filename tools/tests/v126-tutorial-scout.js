@@ -29,7 +29,7 @@ const clearYard=()=>ev(()=>{for(const e of enemies)if(!e.dead)silentKill(e,playe
 /* ---------- A: with the tips, by real input ---------- */
 await ev(()=>startLevel1());await page.waitForTimeout(300);
 let r=await until('!heli&&tut.on',40);ok(r.ok,'the helicopter in and the tutorial on',r);
-r=await ev(()=>{const s=L1.scout;return{st:figState(s),dead:!!s.dead,downed:!!s.downed,crit:!!s.critical,w:s.weapon,acts:actsHere().map(a=>a.label),hint:(tut.i=TUT_STEPS.length,tut.campDone=true,l1Hint())};});
+r=await ev(()=>{const s=L1.scout;return{st:figState(s),dead:!!s.dead,downed:!!s.downed,crit:!!s.critical,w:s.weapon,acts:actsHere().filter(a=>a.id==='scout').map(a=>a.label),hint:(tut.i=TUT_STEPS.length,tut.campDone=true,l1Hint())};});
 ok(r.st==='downed'&&!r.dead&&r.crit&&r.w==='sniper','the scout lies by the hut alive, breathing hard, his rifle with him',r);
 ok(!r.acts.length,'no ring on him while the yard\'s guards are up',r.acts);
 await ev(()=>{for(const k of['seen','tkmove','tk','volmove','volley','yardmove','suppress','nade','contact','down'])tut.said.add(k);});
@@ -39,7 +39,7 @@ await page.click('#allBtn');await tapW(180,244);await tapW(180,244);await step(.
 r=await ev(()=>({sel:sel.length,tip:tut.tip&&tut.tip.k,going:players.filter(p=>p.path.length).length}));
 ok(r.sel===4&&r.tip!=='cp'&&r.going>=3,'ALL tapped into the medic ring by real taps: the checkpoint tip done',r);
 r=await until('tut.tip&&tut.tip.k==="scout"',12);
-const tipA=await ev(()=>({k:tut.tip&&tut.tip.k,text:$('#tut').textContent,shown:!$('#tut').hidden,mark:tut.tip&&tut.tip.mark&&tut.tip.mark.label,acts:actsHere().map(a=>a.label),words:!!l1.words,
+const tipA=await ev(()=>({k:tut.tip&&tut.tip.k,text:$('#tut').textContent,shown:!$('#tut').hidden,mark:tut.tip&&tut.tip.mark&&tut.tip.mark.label,acts:actsHere().filter(a=>a.id==='scout').map(a=>a.label),words:!!l1.words,
   near:Math.min(...players.map(p=>hyp(p.x-L1.scout.x,p.y-L1.scout.y)))|0}));
 ok(r.ok&&/still alive/.test(tipA.text)&&tipA.shown&&tipA.mark==='TAP HIM','the scout tip: he\'s still alive, tap him',tipA);
 ok(tipA.acts.includes('SCOUT · DYING')&&!tipA.words,'his ring reads SCOUT · DYING; nobody near him yet, no words',tipA);
@@ -52,7 +52,7 @@ ok(r.tip==='scout'&&r.nudge&&!r.paths.some((n,i)=>n&&!before[i]),'the tip holds 
 await clickCard('A2');
 r=await ev(()=>sel.map(u=>u.id));ok(r.length===1&&r[0]==='A2','Kowalski\'s card picks him alone',r);
 await tapW(360,262);
-r=await ev(()=>({go:useGos.map(g=>g.u.id+':'+g.a.id),tip:tut.tip&&tut.tip.k,label:actsHere().map(a=>a.label)}));
+r=await ev(()=>({go:useGos.map(g=>g.u.id+':'+g.a.id),tip:tut.tip&&tut.tip.k,label:actsHere().filter(a=>a.id==='scout').map(a=>a.label)}));
 ok(r.go.includes('A2:scout'),'a tap on the scout sends Kowalski to him',r);
 r=await until('!!l1.words',25);
 const W=await ev(()=>({u:l1.words&&l1.words.u.id,talk:talk.on,shown:!$('#talk').hidden,name:$('#talk .tk-name').textContent,q:talk.q.map(l=>(l.who.id)+': '+l.text),
@@ -80,7 +80,7 @@ r=await ev(()=>players.map(p=>p.path.length));
 ok(seen.length===5&&seen.every((s,i)=>(i===1?/A2/:/Scout/).test(s.n)),'five lines clicked through, his and Kowalski\'s, in order',seen);
 ok(!r.some((n,i)=>n&&!before[i]),'taps on the map while he talks gave nobody an order',r);
 const D=await ev(()=>({talk:talk.on,shown:!$('#talk').hidden,dead:!!L1.scout.dead,st:figState(L1.scout),gone:l1.scoutDead,banner:$('#banner').textContent,
-  said:callouts.some(c=>/He’s gone/.test(c.text)),work:players[1].work,acts:actsHere().map(a=>a.label),hint:l1Hint(),pan:camPan&&camPan.to,w:L1.scout.weapon}));
+  said:callouts.some(c=>/He’s gone/.test(c.text)),work:players[1].work,acts:actsHere().filter(a=>a.id==='scout').map(a=>a.label),hint:l1Hint(),pan:camPan&&camPan.to,w:L1.scout.weapon}));
 ok(!D.talk&&!D.shown&&D.dead&&D.st==='dead'&&D.gone,'the talk over, the scout dies',D);
 ok(/The scout is gone/.test(D.banner)&&D.said&&!D.work,'"The scout is gone" and Kowalski\'s "He\'s gone.", up off his knee',D);
 ok(D.acts.includes('SCOUT · TAKE SNIPER RIFLE')&&D.w==='sniper'&&/sniper rifle/.test(D.hint),'his rifle there to take, as before',D);
@@ -113,7 +113,7 @@ const P2=await open(b,`http://localhost:${PORT}/warehouse-yard.html?gfx=1`,{w:39
 await ev2(()=>{window.requestAnimationFrame=()=>0;Math.random=(x=>()=>(x=(x*16807)%2147483647)/2147483647)(91);startLevel1(true);tutStop();});
 // C: before the yard's guards are down, nothing beside him
 r=await ev2(()=>{const a=players[0];a.x=346;a.y=284;a.path=[];for(const e of enemies){e.eye={r:1,cone:.1};}for(let i=0;i<45;i++)update(1/30);
-  return{words:!!l1.words,talk:talk.on,acts:actsHere().map(x=>x.label),can:scoutCanTalk(),alerted:enemies.some(e=>e.alerted)};});
+  return{words:!!l1.words,talk:talk.on,acts:actsHere().filter(x=>x.id==='scout').map(x=>x.label),can:scoutCanTalk(),alerted:enemies.some(e=>e.alerted)};});
 ok(!r.words&&!r.talk&&!r.acts.length&&!r.can,'beside him with the yard\'s guards up: no words, no ring',r);
 // the tower already down: his line says so
 r=await ev2(()=>{l1.relayDown=true;const L=scoutLines(players[0]).map(l=>l.text);l1.relayDown=false;return L;});
@@ -129,7 +129,7 @@ r=await ev2(()=>({go:players[3].path.length>0,use:useGos.length}));ok(r.go&&!r.u
 r=await ev2(()=>{let n=0;while(!l1.words&&n<600){update(1/30);n++;}hud();return{words:!!l1.words,u:l1.words&&l1.words.u.id,t:n/30,d:hyp(players[3].x-L1.scout.x,players[3].y-L1.scout.y)|0,talk:talk.on};});
 ok(r.words&&r.u==='B2'&&r.talk&&r.d<=45,'walking up to him starts his last words, with Okafor',r);
 await p2.click('#talk .tk-skip');await p2.waitForTimeout(60);
-r=await ev2(()=>({talk:talk.on,dead:!!L1.scout.dead,acts:actsHere().map(a=>a.label),hint:l1Hint(),work:players[3].work}));
+r=await ev2(()=>({talk:talk.on,dead:!!L1.scout.dead,acts:actsHere().filter(a=>a.id==='scout').map(a=>a.label),hint:l1Hint(),work:players[3].work}));
 ok(!r.talk&&r.dead&&r.acts.includes('SCOUT · TAKE SNIPER RIFLE')&&/gone/.test(r.hint)&&!r.work,'Skip: he dies, his rifle there to take, the hint says so',r);
 // Try again in the middle of his words: all put back
 await ev2(()=>{startLevel1(true);tutStop();for(const e of enemies)if(!e.dead)silentKill(e,players[0]);const a=players[0];a.x=346;a.y=284;a.path=[];for(let i=0;i<10;i++)update(1/30);});

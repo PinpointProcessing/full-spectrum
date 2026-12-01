@@ -25,7 +25,7 @@ function setStatus(){
 function finish(){
   if(MAPID==='dd'){ddFinish();return;}   // (D-Day: dday.js)
   if(typeof tutStop==='function'&&MAPID==='l1')tutStop();
-  if(LEVEL===2){$('#endEyebrow').textContent='Mission failed';$('#endTitle').textContent='Squad lost';state='end';setStatus();$('#status').textContent='Lost';$('#endText').textContent='The squad went down. Try again: the hole in the fence on the west side is the quiet way in, and a Breach takes the control building.';$('#againBtn').textContent='Try Level 2 again';$('#retryBtn').hidden=true;$('#end').hidden=false;return;}   // (level2.js)
+  if(LEVEL===2){$('#endEyebrow').textContent='Mission failed';$('#endTitle').textContent='Squad lost';state='end';setStatus();$('#status').textContent='Lost';$('#endText').textContent='The squad went down. Try again: the hole in the fence on the west side is the quiet way in, and a Breach takes the control building.';$('#againBtn').textContent='Try Hollis Station again';$('#retryBtn').hidden=true;$('#end').hidden=false;return;}   // (level2.js)
   const win=players.some(alive)&&(wave.phase==='hq'?obj>=5:enemies.every(beaten));
   state='end';setStatus();$('#status').textContent=win?'Secured':'Lost';
   if(win){bigText('Mission complete!','complete');setTimeout(showAAR,2600);return;}   // then the after-action report, then the HQ
@@ -34,7 +34,7 @@ function finish(){
   $('#endEyebrow').textContent=win?'Mission complete':'Mission failed';
   $('#endTitle').textContent=win?'Warehouse secured':'Squad lost';
   if(LEVEL===4&&!win){$('#endTitle').textContent='Squad lost';$('#endText').textContent='The squad went down on the hill. Retry from the last save: the stairs are the quiet way up; the lift wakes the brood and brings their men to the bunker. Split the teams and one can stay hidden.';refreshSaveButtons();$('#end').hidden=false;return;}   // (level4.js)
-  if(LEVEL===1&&!win){$('#endText').textContent='The squad went down. Try again: keep to cover, and let the guards come to you.';$('#againBtn').textContent='Try the Tutorial again';$('#retryBtn').hidden=true;$('#end').hidden=false;return;}
+  if(LEVEL===1&&!win){$('#endText').textContent='The squad went down. Try again: keep to cover, and let the guards come to you.';$('#againBtn').textContent='Try Kilo Relay again';$('#retryBtn').hidden=true;$('#end').hidden=false;return;}
   $('#endText').textContent=win
     ?`Cleared in ${mm}:${ss}. ${downCount} time${downCount===1?'':'s'} a soldier went down, ${kia} killed in action.`
     :`The squad held out for ${mm}:${ss}. Try pinning one side of the room (hold your finger on an enemy to suppress him) while a fire team works around to the west window or the east door.`;

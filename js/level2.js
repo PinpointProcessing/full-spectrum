@@ -188,7 +188,7 @@ function startLevel2(again){   // from the between-missions screen (or "Try Leve
   reset();if(typeof applyLoadout==='function')applyLoadout();
   $('#intro').hidden=true;$('#end').hidden=true;$('#aar').hidden=true;
   enterLevel2();state='play';
-  if(again)banner('Level 2: shut the power station down, then out by the boat in the east.',3200);
+  if(again)banner('Power Supply · Hollis Station: shut the station down, then out by the boat in the east.',3200);
   else{l2.land={t:0};l2LandPose();banner('Coming in to the cove…',2400);}
   hud();
 }
@@ -205,7 +205,7 @@ function l2LandTick(dt){
   if(!l2LandPose())return;
   l2.land=null;
   players.forEach((p,i)=>{p.inBoat=false;p.elev=0;const st=L2_START[i]||L2_START[0],q={x:p.x,y:820},path=findPath(q.x,q.y,st[0],st[1]);p.path=[q,...(path||[{x:st[0],y:st[1]}])];p.lastOrder=simT;});
-  banner('Level 2: shut the power station down. Then out by the boat in the east.',3400);hud();
+  banner('Power Supply · Hollis Station: shut the station down. Then out by the boat in the east.',3400);hud();
 }
 
 /* ---------- the panel: lights out ---------- */

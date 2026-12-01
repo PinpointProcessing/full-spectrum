@@ -35,6 +35,6 @@ function reset(){
   shots=[];tracers=[];flashes=[];sparks=[];nades=[];booms=[];callouts=[];bubbles=[];decals=[];smokes=[];endAt=0;
   landing=null;if(dinghy)dinghy.position.set(DOCK.moor.x,.2,DOCK.moor.y);
   civs=[];volley=null;resetOffice();resetChatter();resetMonsters();   // (office.js, chatter.js, monsters.js)
-  resetWaves();resetHunt();resetOrders();resetLayers();setStatus();buildCards();
+  resetWaves();c4Reset();resetHunt();resetOrders();resetLayers();setStatus();buildCards();
 }
 function timeScale(){return paused?0:(preview||mode||(ptr&&ptr.kind==='draw')||tutSlow())?0.25:1;}   // (tutSlow: a tip of Level 1's tutorial waiting, level1.js)
