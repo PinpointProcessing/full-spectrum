@@ -11,7 +11,7 @@ const LOADOUT_KEY='warehouseYard.loadout.v1';
 const ARMORY={weapon:{m4s:9,rifle:9,hmg:1,shotgun:4,sniper:4},spec:{smoke:8,medkit:2,rpg:1,build:4}};   // (smoke for all eight since v121: the freed men are soldiers, base.js)
 const EQ_OPTS={weapon:['m4s','rifle','hmg','shotgun','sniper'],spec:['smoke','medkit','rpg','build']};
 const eqSpecs=id=>['smoke','medkit','rpg',...(classes[id]==='defender'?['build']:[])];   // (the build kit for a Defender: build.js)
-const eqWeapons=id=>[...(!classes[id]||classes[id]==='specops'?['m4s']:['rifle']),'hmg',...(classes[id]==='assault'?['shotgun']:[]),...(classes[id]==='recon'?['sniper']:[]),...(typeof labArmory==='function'?labArmory():[])];   // (and the upgraded guns brought back from the lab, one of each: lab.js)   // (the shotgun for Assault, the sniper rifle for Recon: classes.js)
+const eqWeapons=id=>['m4s','hmg','shotgun','sniper',...(typeof labArmory==='function'?labArmory():[])];   // (Bryan, after v126: "Everyone can have an M4 SD, or any weapon. Other weapons will/can be much more powerful but no available silencers": every gun for everyone, whatever his class; the armory's counts still hold)   // (and the upgraded guns brought back from the lab, one of each: lab.js)   // (the shotgun for Assault, the sniper rifle for Recon: classes.js)
 const DEFAULT_LOADOUT={A1:{weapon:'m4s',spec:'smoke'},A2:{weapon:'m4s',spec:'medkit'},B1:{weapon:'m4s',spec:'rpg'},B2:{weapon:'m4s',spec:'medkit'},A3:{weapon:'m4s',spec:'smoke'},A4:{weapon:'m4s',spec:'smoke'},B3:{weapon:'m4s',spec:'smoke'},B4:{weapon:'m4s',spec:'smoke'}};   // (the freed men's since v121: picked at the HQ's command center, base.js)
 let loadout=readLoadout(),EQ=null,eqNext=null;
 function readLoadout(){
