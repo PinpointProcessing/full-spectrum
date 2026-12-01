@@ -467,3 +467,7 @@ body.ddm .panel,body.ddm .bar>*{visibility:hidden!important}
 /* the ending on the train (depot.js): the battle HUD hidden */
 body.depcine .panel,body.depcine #cards,body.depcine #gaitBtn,body.depcine #obj,body.depcine #tl,body.depcine #hint,body.depcine #depDet,body.depcine #floors,body.depcine #speed,body.depcine #alert,body.depcine #alertLvl,body.depcine #fitBtn{visibility:hidden}
 body.depcine #banner,body.depcine #status{visibility:hidden}
+/* the start card's three targets (since v126) */
+.intro-ops{margin:6px 0 10px;padding-left:20px;display:grid;gap:6px;line-height:1.45}
+.intro-ops li::marker{color:var(--warn,#ffcf4a);font-weight:700}
+.intro-tip{opacity:.8;font-size:.95em}

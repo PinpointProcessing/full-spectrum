@@ -138,6 +138,7 @@ function bindHud(){
   $('#l2Btn').addEventListener('click',()=>showEquip(startLevel2,'Next: Level 2 · Lights Out'));   // (level2.js)
   $('#l1Btn').addEventListener('click',()=>startLevel1());
   $('#opsBtn').addEventListener('click',showOps);   // (the operations map: ops.js)
+  {const n=['comms','power','wh'].filter(k=>ops[k]).length;$('#opsBtn').textContent=n===0?'Start the mission':n<3?'Continue the mission':'Play it again';}   // (by the ledger: ops.js)
   // two starts (Bryan, after v116: "can we make a start in HQ after the battle, and starting the old radio tower mission as two
   // separate start points?"): Level 3's end, inside the Headquarters just after the Brood Mother's death (save.js's 'won',
   // fortress.js's hqAftermath: the fetch, the talk, the clean-up), and Level 4 from the finished Headquarters before the

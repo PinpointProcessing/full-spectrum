@@ -55,13 +55,29 @@ let aliveT=0;
 function markAlive(rdt){
   if((aliveT-=rdt)>0)return;aliveT=3;
   try{if(state!=='play'){sessionStorage.removeItem('wy.alive');return;}
+    sessionStorage.setItem('wy.what',aliveDetail());
     sessionStorage.setItem('wy.alive',MAPID==='l4'?`in Level 4, ${{SU:'the summit',ST:'the stairs',PL:'the plant'}[curFloor]||'the hill'}`:MAPID==='l1'?'at Kilo Relay':MAPID==='l2'?'at Hollis Station':MAPID==='in'?`inside the Bio Lab, ${{GF:'ground floor',B1:'basement','1F':'top floor'}[curFloor]||curFloor}`:`outside, objective ${Math.min(5,obj+1)}`);}catch(e){}
 }
 function crashNote(){
   try{const w=sessionStorage.getItem('wy.alive');if(!w)return;const n=$('#crashNote');
-    n.textContent=`The game restarted unexpectedly (you were ${w}). That usually means the phone ran low on memory. ${w==='at Kilo Relay'?'Kilo Relay starts again from the beach (Operation Nightfall on the start card).':w==='at Hollis Station'?'Hollis Station starts again from the cove (Operation Nightfall on the start card).':'Continue picks up at the last save.'}`;n.hidden=false;}catch(e){}
+    const hid=+sessionStorage.getItem('wy.hid')||0,what=sessionStorage.getItem('wy.what')||'',again=w==='at Kilo Relay'?'Kilo Relay starts again from the beach.':w==='at Hollis Station'?'Hollis Station starts again from the cove.':'Continue picks up at the last save.';
+    n.textContent=hid?`The phone closed the game while it was in the background (you were ${w}). ${again}`:`The game restarted unexpectedly (you were ${w}). That usually means the phone ran low on memory. ${again}`;
+    if(what){const sm=document.createElement('small');sm.textContent=`For the bug report: ${what}`;sm.style.cssText='display:block;margin-top:6px;opacity:.65;font-size:11px';n.appendChild(sm);}
+    try{localStorage.setItem('warehouseYard.lastRestart',JSON.stringify({w,what,hid:!!hid,at:Date.now()}));}catch(e){}
+    sessionStorage.removeItem('wy.hid');n.hidden=false;}catch(e){}
 }
 addEventListener('pagehide',()=>{try{sessionStorage.removeItem('wy.alive');}catch(e){}});
+// (after v126: Bryan's phone restarted the game at Kilo Relay and nothing here could reproduce it. A phone also closes a tab
+//  that sits in the background, which looks the same at boot; so a hidden page is noted, and a few details of the moment go
+//  with the note, small, so a screenshot of it says what was happening)
+addEventListener('visibilitychange',()=>{try{if(document.hidden)sessionStorage.setItem('wy.hid',String(Date.now()));else sessionStorage.removeItem('wy.hid');}catch(e){}});
+function aliveDetail(){
+  const d=[`${Math.round(simT-(typeof l1!=='undefined'&&MAPID==='l1'?l1.t0||0:0))}s`,`gfx ${typeof POST!=='undefined'?POST.tier:'?'}`];
+  if(MAPID==='l1'&&typeof tut!=='undefined'){if(tut.on)d.push(tut.tip?`tip ${tut.tip.k}`:`step ${tut.i+1}`);if(l1.words)d.push('scout talking');if(l1.relayDown)d.push('tower down');if(l1.exfil)d.push('boat');}
+  if(typeof talkActive==='function'&&talkActive())d.push('talk');if(typeof c4s!=='undefined'&&c4s.length)d.push('C4 set');if(contact)d.push('contact');
+  try{const m=renderer.info.memory;d.push(`${m.geometries}g ${m.textures}t`);}catch(e){}
+  return d.join(' · ');
+}
 
 /* ---------- boot ---------- */
 if(!initGL())$('#nogl').hidden=false;

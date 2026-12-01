@@ -87,9 +87,15 @@
 
 <div class="overlay" id="intro">
   <div class="card">
-    <div class="eyebrow">Operation Nightfall · the tutorial</div>
+    <div class="eyebrow">Squad tactics · a night raid</div>
     <h1>Warehouse Yard</h1>
-    <p>Three targets on one night. Knock out their <b>communications</b> so nobody can call for help, cut the <b>power</b> so they fight blind, then hit the <b>weapons warehouse</b>: blow up the missile production line, raid the lab below if you dare, and get out on the missile train.</p>
+    <p>You lead four special forces soldiers in two teams of two. Tonight's mission, <b>Operation Nightfall</b>, has three targets, one after another:</p>
+    <ol class="intro-ops">
+      <li><b>Communications.</b> Destroy their radio tower so they can't call for help. This first mission teaches you the controls.</li>
+      <li><b>Power supply.</b> Shut down their power station so the enemy base goes dark.</li>
+      <li><b>Weapons warehouse.</b> Blow up their missile production line, then escape on the train.</li>
+    </ol>
+    <p class="intro-tip">Stay hidden as long as you can. Your rifles are silenced, but every mission gets louder.</p>
     <details class="controls"><summary>Controls</summary>
     <ul>
       <li><b>Look around:</b> drag empty ground with one finger to move the map. Pinch with two to zoom.</li>
@@ -105,10 +111,11 @@
       <li><b>Grenade:</b> one per soldier. Tap the grenade on his card, then tap inside the circle.</li>
       <li><b>Fire:</b> tap an enemy and everyone selected fires on him. Anyone without a clear shot moves to get one. Silenced soldiers take a man who hasn't seen them together, on a count; tap a second one during the count and they split, one each.</li>
       <li><b>Jobs:</b> tap a downed teammate, a hostile who gave up, a door, the gun, the tower or anything with a ring and a word on it. The nearest soldier selected does it. With a team selected the others go with him and take cover round him; with one soldier selected he goes alone.</li>
-      <li><b>Special item:</b> each soldier also carries one (shown on his card): smoke (two), a medic kit, a silencer or an RPG. Smoke blocks sight both ways. A medic kit gets a downed man up, or heals a hurt one (or the man carrying it) to full: tap the kit, then him. A silencer keeps his shots quiet and wears out after six. In Level 2 every rifle is silenced, and you pick the items between missions. Ammo drops refill them.</li>
+      <li><b>Special item:</b> each soldier also carries one (shown on his card): smoke (two), a medic kit or an RPG. Smoke blocks sight both ways. A medic kit gets a downed man up, or heals a hurt one (or the man carrying it) to full: tap the kit, then him. Ammo drops refill them.</li>
+      <li><b>Silenced rifles:</b> everyone starts with an M4 SD. Its silencer wears out (the colour on his card goes green, yellow, red); once it breaks his shots are loud. Ammo drops fit a new one.</li>
       <li><b>Corners:</b> a soldier at the edge of a wall or container leans out to shoot or throw round it. While he's leaned out, the enemy can hit him too.</li>
-      <li><b>Doors:</b> inside the Bio Lab the offices have doors. Walk through one and he opens it quietly; tap a door to open it and look in; BREACH at a shut door kicks it in.</li>
-      <li><b>Classes:</b> soldiers keep levelling up; classes and new gear unlock once the radio tower is up at the HQ. Each class adds gear or a weapon, a bonus, and a skill (the third button on his card).</li>
+      <li><b>Doors:</b> walk through a door and he opens it quietly; tap a door to open it and look in; BREACH at a shut door kicks it in.</li>
+      <li><b>Classes:</b> soldiers level up as they fight. Classes open once all three targets are done. Each class adds gear or a weapon, a bonus, and a skill (the third button on his card).</li>
       <li><b>Defender:</b> tap his build kit, then a spot: a barricade (heavy cover you shoot over; tap it with him selected to pack it up and move it). Tap the kit again for a wall that blocks sight and shots.</li>
       <li><b>Downed men:</b> park a teammate next to him within a minute to revive him. After that only a medic kit, or carrying him to a medical box, will save him.</li>
     </ul>
@@ -119,7 +126,7 @@
     </div>
     </details>
     <p class="crash" id="crashNote" hidden></p>
-    <button class="go" id="opsBtn">Operation Nightfall</button>
+    <button class="go" id="opsBtn">Start the mission</button>
     <button class="go" id="l1Btn" hidden>Tutorial · The Radio Tower</button>
     <button class="go" id="l2Btn" hidden>Level 2 · Lights Out</button>
     <button class="go" id="continueBtn" hidden>Continue</button>

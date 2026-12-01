@@ -8,7 +8,7 @@ for(const[w,h]of[[390,760],[1280,720]]){const {page,errors}=await open(b,`http:/
   await ev(()=>{localStorage.setItem('warehouseYard.ops.v1','{}');location.reload();});await page.waitForTimeout(1200);
   await ev(()=>{window.requestAnimationFrame=()=>0;});
   const vis=await ev(()=>[...document.querySelectorAll('#intro button')].filter(b=>b.offsetParent).map(b=>b.textContent));
-  ok(vis[0]==='Operation Nightfall'&&!vis.some(t=>/Level 3|Level 4|HQ/.test(t)),`${w}x${h}: the intro card's buttons: ${vis.join(' | ')}`);
+  ok(vis[0]==='Start the mission'&&!vis.some(t=>/Level 3|Level 4|HQ/.test(t)),`${w}x${h}: the intro card's buttons: ${vis.join(' | ')}`);
   await page.click('#opsBtn');await page.waitForTimeout(300);
   const A=await ev(()=>({st:state,go:document.querySelector('#ops .go').textContent,pins:document.querySelectorAll('#ops .ops-pin').length,lock:opsState('wh')}));
   ok(A.st==='ops'&&/COMMUNICATIONS/.test(A.go)&&A.pins===3&&A.lock==='locked',`the map: ${A.go}, three pins, the depot ${A.lock}`);
