@@ -9,6 +9,8 @@ Combat demo for Bryan's next game after Ashvale: modern squad tactics (Full Spec
 - Visual target: close to Aliens: Dark Descent.
 
 ## The demo (warehouse-yard.html)
+**The rework, drafted and not built (Bryan, after v125):** "scrap everything passed the warehouse, you can keep the mechanics saved"; Levels 1, 2 and 3 become the tutorial, chosen from an operations map with three locations: Communications (Level 1's map) first, then Power Supply (Level 2's), then the Weapons Warehouse (Level 3's map south of the road kept, the data center and the fortress replaced by a missile production hall, a loading yard, a rail spur with a missile train and an armory: C4 on the line, then the armory, then escape). The plan, the readings and the questions: `docs/rework-draft.md`; pictures `docs/map-draft-K.jpg` and `docs/ops-map-draft-L.jpg`. What follows describes the game as it stands (v125).
+
 `warehouse-yard.html` is the page shell (markup only). Three.js r128 from cdnjs (global `THREE`) renders the 3D world; a 2D canvas overlay on top draws the HUD bits (hp bars, hit %, previews, tracers, rain). No build step: open the HTML directly or serve the folder statically.
 
 ### Code layout
