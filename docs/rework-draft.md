@@ -131,3 +131,19 @@ Numbers: about 27 guards (south 14 with the new canal pair, the sniper, north 12
 ## How it was made
 
 Four designers (stealth and systems, set pieces, story and secrets, tutorial flow) pitched ideas separately; a fifth merged the best into this plan with coordinates on Level 3's map. The level picture is drawn on the game's real Level 3 layout (the objects south of the road from the running game).
+
+## Bryan's answers (round 2) and the plan as it stands
+
+Bryan: "1) let's just make it one building. A weapons lab and production area. Steal classified intel (optional) which would have the secret journals we spoke about and the blow up the weapon production (primary). Lab is in an underground level, bright white rooms and thin hallways, security teams with shotguns, a couple of rooms have journals and a couple more have upgraded weapons (all upgraded weapons can have ranking and rarity colors). The train evacuation should be the way out. 3) the Lazarus notes can have a faint hint of creatures and zombies for later. 4) classes unlock after the tutorial. 5) after exiting with the train we see the units sitting and talking about the mission (maybe it can talk specifically about events the player chose to do) probably text bubbles are best for now, unless we can make the voices sound human. 6) After the conversation, a knock on the fridge happens. If the player completed the optional mission than they cautiously go to the door and open it with the door as cover, a zombie sprints out and runs towards the other units and is shot up and killed. The squad examine the body, and the mission ends. If the optional objective was not complete, the squad mate opens the door and a zombie jumps on the unit and bites him. The other squad mates kill the zombie and the bitten unit survives (but will turn on the next level)"
+
+Pictures: `docs/map-draft-K2.jpg` (the surface with one building) and `docs/lab-draft-M.jpg` (the lab underground).
+
+- **One building** on the far edge, the WEAPONS LAB & PRODUCTION: its ground floor the production floor (primary: two remote C4 charges, MOTORS and WARHEADS, set off when you choose) and the stores and loading bay with the lift and stairs down.
+- **The lab, underground (optional):** bright white rooms, thin halls, its own backup lights (the dark doesn't help down here), security in pairs with shotguns. The ARCHIVE holds the classified intel drive (the optional objective). Journals in Dr Brandt's office, the test chamber (a cell with claw marks) and cold storage (the LAZARUS log, racks of CX-9). Upgraded weapons in the armory cage and the test range.
+- **Upgraded weapons** carry a rarity colour (common grey, uncommon green, rare blue, epic purple, legendary gold) and a rank; e.g. M4 SD Mk II (rare), a suppressed shotgun (epic), a scoped marksman rifle (legendary). Kept in the armory between missions.
+- **LAZARUS:** CX-9 keeps wounded soldiers fighting; the journals hint at more: "subject 11 still has a pulse three hours after", scratching from the cell, "keep them cold".
+- **Out by the train**, the only way out.
+- **On the train (the ending):** the squad sits on the flatcar and talks in text bubbles about what this player did (the intel taken or not, who went down, whether the base was alerted, the warehouse taken quietly or loud, the lab's finds). Then three knocks from the refrigerated car.
+  - Intel taken: they know what might be in there. Two take cover either side, one opens the door using it as cover; a zombie sprints out at the others and is shot down. They look over the body ("That's one of their test subjects."). Mission complete.
+  - Intel not taken: a squad mate opens the door without a thought; a zombie leaps on him and bites. The others kill it; he lives, marked BITTEN on his card and in the roster (he turns on the next level).
+- **Classes** unlock once the tutorial (all three levels) is done.
