@@ -781,7 +781,7 @@ function syncUnits(t){
     if(m.spot)m.spot.intensity=lying||cr?0:MAPID==='tun'||l4In()?4.4:2.6;   // no torch while lying or crawling (brighter in the pitch-black tunnel: tunnel.js)
     if(m.beam)m.beam.visible=!(lying||cr);
   }
-  for(const s of extraFigs)if(s.m&&s.m.g.parent){s.m.g.position.set(s.x,0,s.y);s.m.g.rotation.y=-s.ang;figAnimate(s,s.m);}   // (Level 1's wounded scout)
+  for(const s of extraFigs)if(s.m&&s.m.g.parent){s.m.g.position.set(s.x,s.elev||0,s.y);s.m.g.rotation.y=-s.ang;figAnimate(s,s.m);}   // (Level 1's wounded scout)
 }
 function lampLights(now){   // hand the pooled lights to the lamps nearest the view's centre
   const by=lamps.filter(L=>!L.floor||L.floor===curFloor).map(L=>({L,d:hyp(L.x-camT.x,L.y-camT.z)})).sort((a,b)=>a.d-b.d),edge=by[LAMP_POOL]?by[LAMP_POOL].d:1e9;

@@ -489,7 +489,7 @@ function updateObjUI(flash){
   if(MAPID==='dd'){ddObjUI(el);return;}   // (dday.js)
   if(MAPID==='l4'&&typeof l4ObjUI==='function'&&L4){l4ObjUI(el);return;}   // (level4.js)
   if(MAPID==='l2'){el.querySelector('b').textContent='Power Supply';el.querySelector('span').textContent=l2.exfil?'Get to the boat (the bay, east)':l2.powerDown?'Lights out':'Shut down the power station';el.querySelector('ol').innerHTML='';el.hidden=state!=='play';return;}   // (level2.js)
-  if(MAPID==='l1'){el.querySelector('b').textContent='Communications';el.querySelector('span').textContent=l1.exfil?'Back to the boat (the beach)':l1.relayDown?'Radio tower down':l1.yardClear?'Bring down the radio tower':'Knock out the radio tower (north)';el.querySelector('ol').innerHTML='';el.hidden=state!=='play';return;}
+  if(MAPID==='l1'){el.querySelector('b').textContent='Communications';el.querySelector('span').textContent=l1.exfil?'To the helicopter (by the tower)':l1.relayDown?'Radio tower down':l1.yardClear?'Bring down the radio tower':'Knock out the radio tower (north)';el.querySelector('ol').innerHTML='';el.hidden=state!=='play';return;}
   if(DEPOT&&LEVEL===3&&(MAPID==='out'||MAPID==='in')){depObjUI(el);return;}   // (Depot 9: depot.js)
   if(typeof road!=='undefined'&&road&&road.talked){const txt=obj>=9?'Radio control at the HQ (coming next)':'Level 4 · The old radio tower: power it on. Through the tunnel down the road (east)';   // (road.js)
     el.querySelector('b').textContent=obj>=9?'Next':'Next mission';el.querySelector('span').textContent=txt;el.querySelector('ol').innerHTML='';el.classList.add('nm');if(nmMin)el.classList.add('min');el.classList.remove('open');
@@ -536,7 +536,7 @@ function drawLastFoes(now){
 let objPingT=-1e9;
 function objTarget(){
   if(state!=='play')return null;
-  if(MAPID==='l1'&&typeof L1!=='undefined'&&L1&&L1.relay)return l1.relayDown?(l1.exfil?{x:(L1_BOAT.x0+L1_BOAT.x1)/2,y:(L1_BOAT.y0+L1_BOAT.y1)/2,n:'BOAT'}:null):{x:L1.relay.x+L1.relay.w/2,y:L1.relay.y+L1.relay.h/2,n:'RADIO TOWER'};
+  if(MAPID==='l1'&&typeof L1!=='undefined'&&L1&&L1.relay)return l1.relayDown?(l1.exfil?{x:(L1_LZ.x0+L1_LZ.x1)/2,y:(L1_LZ.y0+L1_LZ.y1)/2,n:'HELICOPTER'}:null):{x:L1.relay.x+L1.relay.w/2,y:L1.relay.y+L1.relay.h/2,n:'RADIO TOWER'};
   if(depOn())return depTarget();   // (depot.js)
   if(MAPID==='l2'&&typeof l2!=='undefined')return l2.powerDown?{x:(L2_BOAT.x0+L2_BOAT.x1)/2,y:(L2_BOAT.y0+L2_BOAT.y1)/2,n:'BOAT'}:{x:512,y:96,n:'POWER PANEL'};
   if(MAPID!=='out'||LEVEL!==3)return null;

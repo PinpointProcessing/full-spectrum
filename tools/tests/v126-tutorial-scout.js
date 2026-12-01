@@ -30,7 +30,7 @@ const clearYard=()=>ev(()=>{for(const e of enemies)if(!e.dead)silentKill(e,playe
 await ev(()=>startLevel1());await page.waitForTimeout(300);
 let r=await until('!heli&&tut.on',40);ok(r.ok,'the helicopter in and the tutorial on',r);
 r=await ev(()=>{const s=L1.scout;return{st:figState(s),dead:!!s.dead,downed:!!s.downed,crit:!!s.critical,w:s.weapon,acts:actsHere().filter(a=>a.id==='scout').map(a=>a.label),hint:(tut.i=TUT_STEPS.length,tut.campDone=true,l1Hint())};});
-ok(r.st==='downed'&&!r.dead&&r.crit&&r.w==='sniper','the scout lies by the hut alive, breathing hard, his rifle with him',r);
+r.rifle=await ev(()=>!!(L1.rifle&&L1.rifle.parent));ok(r.st==='boat'&&!r.dead&&r.rifle&&!r.w,'the scout sits in the hut on a chair, alive, his rifle leaning by the door',r);
 ok(!r.acts.length,'no ring on him while the yard\'s guards are up',r.acts);
 await ev(()=>{for(const k of['seen','tkmove','tk','volmove','volley','yardmove','suppress','nade','contact','down'])tut.said.add(k);});
 await clearYard();
@@ -49,23 +49,24 @@ await tapW(560,250);
 r=await ev(()=>({paths:players.map(p=>p.path.length),nudge:tut.nudgeT>0,tip:tut.tip&&tut.tip.k}));
 ok(r.tip==='scout'&&r.nudge&&!r.paths.some((n,i)=>n&&!before[i]),'the tip holds back a tap on open ground ("Do this first")',r);
 // one man: Kowalski's card, then a tap on the scout
+const L1S0=await ev(()=>({...L1_SCOUT})),L1R0=await ev(()=>({...L1_RIFLE}));
 await clickCard('A2');
 r=await ev(()=>sel.map(u=>u.id));ok(r.length===1&&r[0]==='A2','Kowalski\'s card picks him alone',r);
-await tapW(360,262);
+await tapW(L1S0.x,L1S0.y);
 r=await ev(()=>({go:useGos.map(g=>g.u.id+':'+g.a.id),tip:tut.tip&&tut.tip.k,label:actsHere().filter(a=>a.id==='scout').map(a=>a.label)}));
 ok(r.go.includes('A2:scout'),'a tap on the scout sends Kowalski to him',r);
 r=await until('!!l1.words',25);
 const W=await ev(()=>({u:l1.words&&l1.words.u.id,talk:talk.on,shown:!$('#talk').hidden,name:$('#talk .tk-name').textContent,q:talk.q.map(l=>(l.who.id)+': '+l.text),
   tip:tut.tip&&tut.tip.k,bubble:!$('#tut').hidden,pan:camPan&&camPan.to,d:hyp(players[1].x-L1.scout.x,players[1].y-L1.scout.y)|0}));
 ok(r.ok&&W.u==='A2'&&W.talk&&W.shown&&/Scout/.test(W.name),'Kowalski gets to him: the talk panel opens with the scout speaking',W);
-ok(W.q.length===5&&W.q[1].startsWith('A2:')&&/radio tower/i.test(W.q[2])&&/Take my rifle/.test(W.q[3])&&/There is a real evil out there\.$/.test(W.q[4]),'his last words: the radio tower, his rifle, and "There is a real evil out there."',W.q);
-ok(W.pan&&Math.abs(W.pan.x-360)<1&&Math.abs(W.pan.z-286)<1,'the camera closes in on him',W.pan);
+ok(W.q.length===5&&W.q[1].startsWith('A2:')&&/radio tower/i.test(W.q[2])&&/Grab my rifle/.test(W.q[3])&&/There is a real evil out there\.$/.test(W.q[4]),'his last words: the radio tower, his rifle, and "There is a real evil out there."',W.q);
+ok(W.pan&&Math.abs(W.pan.x-L1S0.x)<1&&Math.abs(W.pan.z-(L1S0.y+24))<1,'the camera closes in on him',W.pan);
 r=await until('!players[1].path.length',10);
 r=await ev(()=>({st:figState(players[1]),d:hyp(players[1].x-L1.scout.x,players[1].y-L1.scout.y)|0,tip:tut.tip&&tut.tip.k,scout:figState(L1.scout),hint:l1Hint()}));
 ok(r.st==='kneelwork'&&r.d<26,'Kowalski kneels at his side',r);
 await step(6);
 r=await ev(()=>({tip:tut.tip&&tut.tip.k,talk:talk.on,scout:figState(L1.scout),hint:l1Hint(),slow:tutSlow()}));
-ok(!r.tip&&r.talk&&r.scout==='downed'&&r.hint===''&&!r.slow,'six seconds on: no tip over his words, no hint, full speed, he\'s still with them',r);
+ok(!r.tip&&r.talk&&r.scout==='boat'&&r.hint===''&&!r.slow,'six seconds on: no tip over his words, no hint, full speed, he\'s still with them',r);
 // a picture of it (for the eye: not checked)
 await ev(()=>{camPan=null;camT={x:360,z:286};zoom=frameZoom(150,110);clampCam();updateCamera();render(.03,simT);drawOverlay(.03,simT);hud();});await page.waitForTimeout(400);await ev(()=>{render(.03,simT);drawOverlay(.03,simT);});
 if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,'scout-talk.png')});
@@ -80,18 +81,18 @@ r=await ev(()=>players.map(p=>p.path.length));
 ok(seen.length===5&&seen.every((s,i)=>(i===1?/A2/:/Scout/).test(s.n)),'five lines clicked through, his and Kowalski\'s, in order',seen);
 ok(!r.some((n,i)=>n&&!before[i]),'taps on the map while he talks gave nobody an order',r);
 const D=await ev(()=>({talk:talk.on,shown:!$('#talk').hidden,dead:!!L1.scout.dead,st:figState(L1.scout),gone:l1.scoutDead,banner:$('#banner').textContent,
-  said:callouts.some(c=>/He’s gone/.test(c.text)),work:players[1].work,acts:actsHere().filter(a=>a.id==='scout').map(a=>a.label),hint:l1Hint(),pan:camPan&&camPan.to,w:L1.scout.weapon}));
-ok(!D.talk&&!D.shown&&D.dead&&D.st==='dead'&&D.gone,'the talk over, the scout dies',D);
+  said:callouts.some(c=>/He’s gone/.test(c.text)),work:players[1].work,acts:actsHere().filter(a=>a.id==='scout'||a.id==='rifle').map(a=>a.label),hint:l1Hint(),pan:camPan&&camPan.to,w:!!(L1.rifle&&L1.rifle.parent)}));
+ok(!D.talk&&!D.shown&&D.dead&&D.st==='boat'&&D.gone,'the talk over, the scout dies in his chair',D);
 ok(/The scout is gone/.test(D.banner)&&D.said&&!D.work,'"The scout is gone" and Kowalski\'s "He\'s gone.", up off his knee',D);
-ok(D.acts.includes('SCOUT · TAKE SNIPER RIFLE')&&D.w==='sniper'&&/sniper rifle/.test(D.hint),'his rifle there to take, as before',D);
+ok(D.acts.includes('SNIPER RIFLE · TAKE IT')&&D.w&&/sniper rifle/.test(D.hint),'his rifle there to take, by the door',D);
 ok(D.pan&&Math.abs(D.pan.x-360)>1,'the camera goes back to where it was',D.pan);
 r=await until('tut.tip&&tut.tip.k==="rifle"',5);
 r=await ev(()=>({k:tut.tip&&tut.tip.k,text:$('#tut').textContent,mark:tut.tip&&tut.tip.mark&&tut.tip.mark.label}));
 ok(r.k==='rifle'&&/sniper rifle/.test(r.text)&&r.mark==='TAKE HIS RIFLE','the rifle tip',r);
-await page.click('.tab[data-team="A"]');await tapW(360,262);
+await page.click('.tab[data-team="A"]');await tapW(L1R0.x,L1R0.y);
 r=await until('l1.scoutUp',10);
 r=await ev(()=>({up:l1.scoutUp,k2:players[1].weapon,k2b:players[1].weapon2,sw:L1.scout.weapon,banner:$('#banner').textContent}));
-ok(r.up&&r.k2==='sniper'&&r.k2b&&!r.sw&&/sniper rifle/.test(r.banner),'Alpha selected, the scout tapped: Kowalski takes the rifle, his own on his back',r);
+ok(r.up&&r.k2==='sniper'&&r.k2b&&!r.sw&&/sniper rifle/.test(r.banner),'Alpha selected, the rifle tapped: Kowalski takes it, his own on his back',r);
 // on to the tower and the boat (the level still winnable)
 r=await until('tut.tip&&tut.tip.k==="rpg"',6);ok(r.ok,'the RPG tip',r);
 await page.click('.tab[data-team="B"]');
@@ -100,11 +101,11 @@ r=await ev(()=>mode);ok(r==='rpg','Hayes\'s RPG readied from his card',r);
 await tapW(480,190);
 r=await until('l1.relayDown',40);ok(r.ok,'the radio tower down',r);
 await page.waitForTimeout(2600);   // (l1Exfil on a real-time timeout)
-r=await ev(()=>l1.exfil);ok(r,'back to the boat');
-await ev(()=>{camT={x:170,z:800};clampCam();updateCamera();});
+r=await ev(()=>({ex:l1.exfil,pick:!!l1.pick,g:gatherZone().filter(g=>g.key==='boat').map(g=>g.title)}));ok(r.ex&&r.pick&&r.g[0]==='HELICOPTER','the helicopter comes to the landing zone by the tower',r);
+await ev(()=>{camT={x:600,z:200};clampCam();updateCamera();});
 await page.click('#allBtn').catch(()=>{});
-await tapW(150,842);
-r=await until('l1.won',60);ok(r.ok,'everyone into the boat: Mission complete',r);
+await tapW(560,200);
+r=await until('l1.won',60);ok(r.ok,'everyone to the landing zone and aboard: Mission complete',r);
 ok(!errors.length,'no page errors (A)',errors.slice(0,3));
 await page.close();
 
@@ -120,22 +121,22 @@ r=await ev2(()=>{l1.relayDown=true;const L=scoutLines(players[0]).map(l=>l.text)
 ok(/you got it/.test(r[2])&&/real evil/.test(r[4]),'with the tower already down he says so',r);
 // B: the guards down; a man walked up beside him (a move, not a tap on him) starts it
 await ev2(()=>{for(const e of enemies)if(!e.dead)silentKill(e,players[0]);players.forEach((p,i)=>{const s=[[200,340],[226,344],[250,338],[214,366]][i];p.x=s[0];p.y=s[1];p.path=[];});for(let i=0;i<90;i++)update(1/30);hud();});
-const tap2=async(x,y)=>{const p=await ev2(([x,y])=>{camT={x:300,z:300};clampCam();updateCamera();const[sx,sy]=toS(x,y);const r=ov.getBoundingClientRect();return[r.left+sx,r.top+sy];},[x,y]);await p2.mouse.click(p[0],p[1]);await p2.waitForTimeout(60);};
+const tap2=async(x,y)=>{const p=await ev2(([x,y])=>{camT={x:370,z:240};zoom=3;clampCam();updateCamera();const[sx,sy]=toS(x,y);const r=ov.getBoundingClientRect();return[r.left+sx,r.top+sy];},[x,y]);await p2.mouse.click(p[0],p[1]);await p2.waitForTimeout(60);};
 await p2.click('.tab[data-team="B"]');const c2=await p2.evaluateHandle(()=>cardOf('B2'));await c2.asElement().click();await p2.waitForTimeout(60);
 r=await ev2(()=>({sel:sel.map(u=>u.id),words:!!l1.words,hint:l1Hint()}));
 ok(r.sel.join()==='B2'&&!r.words&&/still alive/.test(r.hint),'tips off: Okafor alone; the hint says the scout\'s still alive',r);
-await tap2(326,272);
+await tap2(352,215);
 r=await ev2(()=>({go:players[3].path.length>0,use:useGos.length}));ok(r.go&&!r.use,'a tap beside him (not on him) moves Okafor there',r);
 r=await ev2(()=>{let n=0;while(!l1.words&&n<600){update(1/30);n++;}hud();return{words:!!l1.words,u:l1.words&&l1.words.u.id,t:n/30,d:hyp(players[3].x-L1.scout.x,players[3].y-L1.scout.y)|0,talk:talk.on};});
 ok(r.words&&r.u==='B2'&&r.talk&&r.d<=45,'walking up to him starts his last words, with Okafor',r);
 await p2.click('#talk .tk-skip');await p2.waitForTimeout(60);
-r=await ev2(()=>({talk:talk.on,dead:!!L1.scout.dead,acts:actsHere().filter(a=>a.id==='scout').map(a=>a.label),hint:l1Hint(),work:players[3].work}));
-ok(!r.talk&&r.dead&&r.acts.includes('SCOUT · TAKE SNIPER RIFLE')&&/gone/.test(r.hint)&&!r.work,'Skip: he dies, his rifle there to take, the hint says so',r);
+r=await ev2(()=>({talk:talk.on,dead:!!L1.scout.dead,acts:actsHere().filter(a=>a.id==='scout'||a.id==='rifle').map(a=>a.label),hint:l1Hint(),work:players[3].work}));
+ok(!r.talk&&r.dead&&r.acts.includes('SNIPER RIFLE · TAKE IT')&&/gone/.test(r.hint)&&!r.work,'Skip: he dies, his rifle there to take, the hint says so',r);
 // Try again in the middle of his words: all put back
-await ev2(()=>{startLevel1(true);tutStop();for(const e of enemies)if(!e.dead)silentKill(e,players[0]);const a=players[0];a.x=346;a.y=284;a.path=[];for(let i=0;i<10;i++)update(1/30);});
+await ev2(()=>{startLevel1(true);tutStop();for(const e of enemies)if(!e.dead)silentKill(e,players[0]);const a=players[0];a.x=360;a.y=214;a.path=[];for(let i=0;i<10;i++)update(1/30);});
 r=await ev2(()=>({words:!!l1.words,talk:talk.on}));ok(r.words&&r.talk,'a man beside him once the guards are down: the words start',r);
 r=await ev2(()=>{const u=l1.words.u;startLevel1(true);return{talk:talk.on,shown:!$('#talk').hidden,words:!!l1.words,scout:figState(L1.scout),acts:actsHere().length};});
-ok(!r.talk&&!r.shown&&!r.words&&r.scout==='downed','Try again mid-talk: the panel gone, the scout dying again',r);
+ok(!r.talk&&!r.shown&&!r.words&&r.scout==='boat','Try again mid-talk: the panel gone, the scout dying again',r);
 ok(!P2.errors.length,'no page errors (B, C)',P2.errors.slice(0,3));
 }catch(e){console.log('FAIL exception',e&&e.stack||e);fails++;}
 await b.close();srv.close();

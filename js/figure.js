@@ -323,6 +323,7 @@ const smooth=x=>x*x*(3-2*x),TAU2=Math.PI*2;
 
 // what he's doing, for the pose
 function figState(u){
+  if(u.chair)return'boat';   // (seated on a chair, alive or not: Level 1's scout, level1.js)
   if(u.carriedBy)return'carried';
   if(u.dead)return'dead';
   if(u.downed)return'downed';

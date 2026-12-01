@@ -16,7 +16,7 @@ const L1B={x0:0,x1:720,y0:120,y1:900};   // the map (inside the shared frame; vo
 const L1E={aim:.15,dmgIn:1.6,eye:{r:210,cone:1}};   // its guards: on top of ENEMY_AIM; damage taken ×1.6 (about 60 HP); eyes 21 m, ±57°
 const L1_START=[[170,818],[198,814],[180,840],[208,838]];   // A1, A2, B1, B2 on the beach
 const L1_REST=[{k:'med',x:180,y:244},{k:'sup',x:590,y:236}];   // the checkpoint by the relay hut, once the yard is clear
-const L1_SCOUT={x:360,y:262};
+const L1_SCOUT={x:392,y:212},L1_RIFLE={x:402,y:232};   // (since v126, Bryan: the scout "inside the building on a chair battered and bruised with blood on the ground... it can be leaning against the wall nearby the exit": his chair in the hut's east half, facing the door; his rifle against the south wall just east of the door)
 const SCOUT_NEAR=45;   // one of ours this close to the dying scout, with a line to him, and he speaks (4.5 m)
 const L1_DONE_KEY='warehouseYard.l1done';
 const L1S=1.5;   // ground texture: px per unit
@@ -84,8 +84,14 @@ function paintL1Ground(g){
   g.save();g.beginPath();g.rect(290,606,80,8);g.clip();g.fillStyle='rgba(228,182,40,.8)';for(let x=280;x<380;x+=10){g.beginPath();g.moveTo(x,614);g.lineTo(x+5,614);g.lineTo(x+14,606);g.lineTo(x+9,606);g.fill();}g.restore();
   // puddles catching the lamplight
   for(let i=0;i<24;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-140),rx=8+r()*26,ry=5+r()*12;puddle(g,'col',x,y,rx,ry,r()*3);}
+  l1Blood(g);   // (the scout's, in the hut: since v126)
 }
 // how rough each bit of Level 1's ground is: the same puddles as the colour picture (same seed and order), mirror-smooth
+function l1Blood(g){   // a pool under the scout's chair, dark and wet, and drips toward the door where they dragged him in
+  const r=rng(77),pool=(x,y,rad,a)=>{for(let k=0;k<5;k++){const ox=(r()-.5)*rad*.6,oy=(r()-.5)*rad*.6,rr=rad*(.5+r()*.5),gr=g.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,rr);gr.addColorStop(0,`rgba(72,6,6,${a})`);gr.addColorStop(.7,`rgba(52,4,4,${a*.8})`);gr.addColorStop(1,'rgba(40,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x+ox,y+oy,rr,0,7);g.fill();}};
+  pool(L1_SCOUT.x+2,L1_SCOUT.y,11,.85);pool(L1_SCOUT.x-8,L1_SCOUT.y+8,5,.6);
+  for(let k=0;k<9;k++){const t=k/8,x=L1_SCOUT.x+(360-L1_SCOUT.x)*t+(r()-.5)*4,y=L1_SCOUT.y+(262-L1_SCOUT.y)*t+(r()-.5)*4;pool(x,y,1.6+r()*1.6,.7);}
+}
 function paintL1Rough(q){
   const w=L1B.x1-L1B.x0,h=L1B.y1-L1B.y0,X=L1B.x0,Y=L1B.y0;q.setTransform(1,0,0,1,-X,-Y);
   q.fillStyle='rgb(186,186,186)';q.fillRect(X,Y,w,h);
@@ -126,8 +132,18 @@ function buildLevel1(){
     // the scout, dying by the hut's door (a soldier's model, no torch; Bryan, after v125: "the scout is alive, dying: his last
     // words are to take out the radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to
     // take."): down, his breath laboured (critical, figure.js), until one of ours gets to him (scoutTalk)
-    const s={side:'P',team:'B',id:'SC',name:'Scout',x:L1_SCOUT.x,y:L1_SCOUT.y,ang:.4,path:[],downed:true,critical:true,hp:5,weapon:'sniper'};makeSoldier(s);
-    for(const k of['spot','beam'])if(s.m[k]&&s.m[k].parent)s.m[k].parent.remove(s.m[k]);s.m.ring.material.color.set(0xe8e8e8);
+    const s={side:'P',team:'B',id:'SC',name:'Scout',x:L1_SCOUT.x,y:L1_SCOUT.y,ang:2.35,path:[],chair:true,elev:2.6,hp:5,weapon:null};makeSoldier(s);   // (on a chair: figure.js's seated pose, u.chair)
+    {const U=s.m.fig&&s.m.fig.mat&&s.m.fig.mat.userData.U;if(U)U.uSkin.value.lerp(new T.Color(0x6a2a24).convertSRGBToLinear(),.4);}   // battered: his skin bruised and bloodied
+    {const wd=new T.MeshStandardMaterial({color:0x3a2c22,roughness:.85}),mt=new T.MeshStandardMaterial({color:0x2a2e32,roughness:.5,metalness:.6}),cx=L1_SCOUT.x+2,cz=L1_SCOUT.y-2;   // the chair he's tied to
+     const ch=new T.Group();ch.position.set(cx,0,cz);ch.rotation.y=-2.35+Math.PI/2;sc.add(ch);
+     const bx=(w,h,d,m,x,y,z)=>{const b=new T.Mesh(new T.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=true;ch.add(b);return b;};
+     bx(7,.8,7,wd,0,4.2,0);bx(7,7,.8,wd,0,8,-3.3);for(const[x,z]of[[-3,-3],[3,-3],[-3,3],[3,3]])bx(.7,4.2,.7,mt,x,2.1,z);
+     for(const z of[-1.5,1.5])bx(7.4,.25,.25,new T.MeshStandardMaterial({color:0x8a7a5a,roughness:.9}),0,6+z,-2.9);}   // (rope round the back)
+    {const rg=new T.Group(),mt=new T.MeshStandardMaterial({color:0x1d2023,roughness:.45,metalness:.6}),wd=new T.MeshStandardMaterial({color:0x4a3624,roughness:.8});   // his sniper rifle, leaning on the wall by the door
+     const b=(w,h,d,m,y)=>{const q=new T.Mesh(new T.BoxGeometry(w,h,d),m);q.position.y=y;q.castShadow=true;rg.add(q);};
+     b(1,8,1.6,wd,4);b(.5,9,.5,mt,12.5);b(1.2,4,1.2,mt,9);const sc2=new T.Mesh(new T.CylinderGeometry(.6,.6,4,8),mt);sc2.position.set(0,10,1.2);rg.add(sc2);
+     rg.position.set(L1_RIFLE.x,0,L1_RIFLE.y+5);rg.rotation.x=-.22;sc.add(rg);L1.rifle=rg;}
+    for(const k of['spot','beam'])if(s.m[k]&&s.m[k].parent)s.m[k].parent.remove(s.m[k]);s.m.ring.visible=false;
     s.m.g.position.set(s.x,0,s.y);s.m.g.rotation.y=-s.ang;L1.scout=s;extraFigs.length=0;extraFigs.push(s);   // (figure.js animates him)
     // the lights: a dark night like Level 2's, the lamps sharing a pool of six, two for muzzle flashes, one for blasts
     const hemi1=new T.HemisphereLight(0x5a6e96,0x140f0b,.17);hemi1.userData.base=.17;sc.add(hemi1);
@@ -152,7 +168,7 @@ function spawnL1(){
 }
 
 /* ---------- in and out ---------- */
-function resetL1(){Object.assign(l1,{yardClear:false,words:null,scoutDead:false,diedT:-99,scoutUp:false,relayHP:100,relayDown:false,won:false,exfil:false,away:null,t0:simT});leaveHeli();}
+function resetL1(){Object.assign(l1,{yardClear:false,words:null,scoutDead:false,diedT:-99,scoutUp:false,relayHP:100,relayDown:false,won:false,exfil:false,away:null,pick:null,t0:simT});leaveHeli();}
 // Level 1 in play: the big map stashed, Level 1's built fresh (a clean ground, the relay standing, the scout dying)
 function enterLevel1(){
   buildLevel1();
@@ -229,7 +245,7 @@ function pilotSay(key,text,anyway){   // the pilot over the radio (his voice: so
   if(d&&typeof squelch==='function'){squelch(0);setTimeout(()=>squelch(0),(d+.1)*1000);}
   banner(`Pilot: \u201c${text}\u201d`,Math.max(2400,(d||1.8)*1000+700));return true;
 }
-function leaveHeli(){if(heli&&heli.m&&heli.m.parent)heli.m.parent.remove(heli.m);heli=null;for(const p of players)p.inHeli=false;}   // (leaving Level 1, or starting it again)
+function leaveHeli(){if(heli&&heli.m&&heli.m.parent)heli.m.parent.remove(heli.m);heli=null;if(typeof l1!=='undefined'&&l1.pick&&l1.pick.m&&l1.pick.m.parent)l1.pick.m.parent.remove(l1.pick.m);for(const p of players)p.inHeli=false;}   // (leaving Level 1, or starting it again)
 
 /* ---------- the scout, the checkpoint, the relay ---------- */
 function l1Acts(){
@@ -238,9 +254,10 @@ function l1Acts(){
   //  tip that comes next is the rocket at the tower, with nothing else allowed meanwhile; the yard's clear by then anyway)
   // One thing to use, in two turns: while he's dying, a tap sends a man to him (SCOUT · DYING, once the yard's guards are down);
   // once he's gone, his rifle (SCOUT · TAKE SNIPER RIFLE, as in v125). The id stays 'scout' for both (the tips ask for it).
-  ACTS.push({id:'scout',map:'l1',x:L1_SCOUT.x,y:L1_SCOUT.y,r:16,standY:16,solo:true,
-    get secs(){return scoutDying()?.3:1.5;},get label(){return scoutDying()?'SCOUT \u00b7 DYING':'SCOUT \u00b7 TAKE SNIPER RIFLE';},
-    avail:()=>scoutDying()?scoutCanTalk()&&!l1.words:!l1.scoutUp,act:u=>{if(scoutDying())scoutTalk(u);else scoutUp(u);}});
+  ACTS.push({id:'scout',map:'l1',x:L1_SCOUT.x,y:L1_SCOUT.y,r:16,standY:16,solo:true,secs:.3,label:'SCOUT \u00b7 DYING',
+    avail:()=>scoutDying()&&scoutCanTalk()&&!l1.words,act:u=>scoutTalk(u)});
+  ACTS.push({id:'rifle',map:'l1',x:L1_RIFLE.x,y:L1_RIFLE.y,r:14,secs:1.5,solo:true,label:'SNIPER RIFLE \u00b7 TAKE IT',
+    avail:()=>!l1.scoutUp&&!l1.words,act:u=>scoutUp(u)});
   // C4 at the tower's foot (the rework: Kilo Relay teaches the charge the depot's production line needs; c4.js). Its blast
   // brings the tower down through l1Blast like a rocket's; the RPG and grenades still do it too.
   const R=L1.relay;if(R)c4Site({id:'c4-relay',map:'l1',x:R.x+R.w/2,y:R.y+R.h+10,r:16,label:'TOWER \u00b7 PLANT C4',avail:()=>!l1.relayDown});
@@ -265,7 +282,7 @@ function scoutLines(u){
     {who:S,text:'You came\u2026 Too late for me, I think.'},
     {who:u,to:S,text:'Easy. Stay with me. We\u2019ll get you out of here.'},
     l1.relayDown?{who:S,text:'The tower\u2026 you got it. Good.'}:{who:S,text:'No. Listen. The radio tower, by the hut. Take it out. Everything they\u2019ve got goes through it.'},
-    {who:S,text:'Take my rifle. You\u2019ll need it.'},
+    {who:S,text:'Grab my rifle. It\u2019s by the door. You\u2019ll need it.'},
     {who:S,text:'And be careful\u2026 There is a real evil out there.'},
   ];
 }
@@ -285,11 +302,11 @@ function scoutDies(){   // (the talk's end, or its Skip)
   s.dead=true;s.downed=false;s.critical=false;s.hp=0;l1.scoutDead=true;l1.diedT=simT;
   const u=W&&W.u;if(u){u.work=null;if(alive(u))callouts.push({x:u.x,y:u.y,t:0,dur:2.6,text:'He\u2019s gone.',col:'#dfe6ea',small:true});}
   if(W&&MAPID==='l1'&&state==='play')camPan={from:{x:camT.x,z:camT.z,zoom},to:W.cam,t:0,dur:1.2};   // (back to the view before)
-  banner('The scout is gone. His sniper rifle is by him: select a soldier and tap him to take it.',3400);hud();
+  banner('The scout is gone. His sniper rifle leans by the door: select a soldier and tap it to take it.',3400);hud();
 }
 function scoutUp(u){   // (the name kept: l1.scoutUp is "his rifle's been taken")
   l1.scoutUp=true;const s=L1.scout;
-  if(s&&s.m&&s.weapon){s.weapon=null;if(typeof figRefresh==='function')figRefresh(s);}
+  if(L1&&L1.rifle&&L1.rifle.parent)L1.rifle.parent.remove(L1.rifle);   // (off the wall)
   if(u){if(u.weapon!=='sniper'){u.weapon2=u.weapon||'rifle';u.weapon='sniper';if(u.m)figRefresh(u);}callout(u,'Sniper rifle',C.good);buildCards();}   // (his own gun on his back: the card's SWAP tag, as with the tower's)
   banner(`${u?u.name+' has':'You have'} the scout's sniper rifle. Now bring down the radio tower: Hayes's RPG.`,3200);hud();
 }
@@ -312,32 +329,40 @@ function relayDown(){
    now"): back to the boat on the beach; once everyone who's alive is in its ring (a man who's down carried in), they push
    off, the boat heads out over the river, and the mission's complete. ---------- */
 const L1_BOAT={x0:110,x1:240,y0:804,y1:858};
+// (since v126, Bryan: "the first level should have an easier way to exit near the communication tower": no walk back to the beach.
+//  With the tower down the helicopter that dropped them comes back to a landing zone beside it, L1_LZ, north-east of the mast;
+//  it's a way through like the boat was (interior.js's boatExit): a tap sends everyone, and once all who are alive are in it
+//  (anyone down carried in) they climb aboard, it lifts away north, and the mission's complete. The boat stays on the beach.)
+const L1_LZ={x0:520,x1:690,y0:132,y1:212},LZ_HOVER={x:605,y:168,h:26};
 function l1Exfil(){
   if(l1.exfil||l1.won||state!=='play'||MAPID!=='l1')return;l1.exfil=true;updateObjUI();
   const r=players.find(p=>p.id==='A1'&&alive(p)&&!p.joined)||players.find(alive);
-  const d=r&&typeof voiceClip==='function'?voiceClip(r.id,'boatgo_1',{radio:true}):0;if(d&&typeof squelch==='function'){squelch(0);setTimeout(()=>squelch(0),(d+.1)*1000);}
-  if(r)callouts.push({x:r.x,y:r.y,t:0,dur:3,text:'Tower\u2019s down. Everyone back to the boat.',col:'#dfe6ea',small:true});
-  banner('Back to the boat on the beach.',2600);hud();
+  if(r)callouts.push({x:r.x,y:r.y,t:0,dur:3,text:'Tower\u2019s down. Get to the LZ, the bird\u2019s coming.',col:'#dfe6ea',small:true});
+  pilotSay('heli_back','On my way. Landing zone east of the tower. Thirty seconds.',true);
+  const m=makeHeli();if(m.parent)m.parent.remove(m);L1.scene.add(m);l1.pick={t:0,m,ph:'in'};
+  hud();
 }
 const boatNeed=()=>players.filter(p=>!p.dead);
-const boatIn=p=>p.x>=L1_BOAT.x0&&p.x<=L1_BOAT.x1&&p.y>=L1_BOAT.y0&&p.y<=L1_BOAT.y1;
+const boatIn=p=>p.x>=L1_LZ.x0&&p.x<=L1_LZ.x1&&p.y>=L1_LZ.y0&&p.y<=L1_LZ.y1;
+function lzPose(P,x,y,h,yaw,pitch,dt){const m=P.m,ud=m.userData;m.position.set(x,h,y);m.rotation.set(0,0,0);m.rotateY(yaw);m.rotateX(pitch||0);
+  ud.rotor.rotation.y+=dt*15;ud.tr.rotation.x+=dt*42;ud.strobe.visible=Math.sin(simT*9)>.85;ud.beacon.visible=Math.sin(simT*5)>.2;ud.lamp.intensity=3;}
 function exfilTick(dt){
-  if(!l1.exfil||l1.won)return;
-  if(l1.away!=null){   // pushing off: the boat heads out over the river with them in it
-    l1.away+=dt;const B=L1.boat,k=Math.min(1,l1.away/3.2),e=k*k,bx=138,by=858+e*190;
-    if(B){B.position.set(bx,.2,by);B.rotation.y=Math.PI;B.rotation.z=Math.sin(simT*1.7)*.035;}
-    players.filter(p=>!p.dead).forEach((p,i)=>{const s=LAND_SEATS[i%4];p.x=bx-s[0];p.y=by-s[1];p.path=[];p.ang=Math.PI/2;});
-    if(l1.away>=1.4&&!l1.won)l1Win();return;
-  }
-  const need=boatNeed();if(!need.length)return;
-  if(need.every(boatIn)&&need.every(p=>!p.downed||p.carriedBy||boatIn(p))){   // all aboard: push off
-    l1.away=0;tutStop();sel=[];cardGroup=[];preview=null;mode=null;
-    for(const p of need){if(p.carry){const c=p.carry;c.carriedBy=null;p.carry=null;}Object.assign(p,{inBoat:true,path:[],supT:null,focus:null,silent:null,elev:1.2});}
-    bigText('Pushing off','clear');hud();
-  }
+  if(!l1.exfil||l1.won)return;const P=l1.pick;if(!P)return;P.t+=dt;const H=LZ_HOVER,A={x:860,y:-60,h:120};
+  if(P.ph==='in'){const k=Math.min(1,P.t/6),e=1-Math.pow(1-k,2.2);lzPose(P,A.x+(H.x-A.x)*e,A.y+(H.y-A.y)*e,A.h+(H.h-A.h)*e,Math.atan2(H.x-A.x,H.y-A.y),k<.8?.12:-.1,dt);if(k>=1){P.ph='wait';P.t=0;}}
+  else if(P.ph==='wait'){lzPose(P,H.x+Math.sin(simT*1.3)*1.2,H.y+Math.cos(simT*1.1)*1,H.h+Math.sin(simT*2)*.6,Math.atan2(H.x-A.x,H.y-A.y),0,dt);
+    const need=boatNeed();
+    if(need.length&&need.every(boatIn)&&need.every(p=>!p.downed||p.carriedBy||boatIn(p))){   // all at the LZ: aboard
+      P.ph='board';P.t=0;tutStop();sel=[];cardGroup=[];preview=null;mode=null;l1.away=0;
+      for(const p of need){if(p.carry){const c=p.carry;c.carriedBy=null;p.carry=null;}Object.assign(p,{path:[],supT:null,focus:null,silent:null});}
+      bigText('Everyone aboard','clear');hud();}}
+  else if(P.ph==='board'){lzPose(P,H.x,H.y,H.h,Math.atan2(H.x-A.x,H.y-A.y),0,dt);
+    const need=boatNeed(),n=Math.min(need.length,Math.floor(P.t/.35)+1);need.slice(0,n).forEach(p=>{p.inHeli=true;p.x=H.x;p.y=H.y;});
+    if(P.t>need.length*.35+.6){P.ph='out';P.t=0;}}
+  else if(P.ph==='out'){const k=Math.min(1,P.t/4),e=k*k;lzPose(P,H.x+e*80,H.y-e*700,H.h+e*170,Math.PI,.14,dt);for(const p of boatNeed()){p.x=H.x;p.y=H.y;}
+    if(P.t>=1.6&&!l1.won)l1Win();}
 }
 function l1Win(){
-  if(l1.won||state!=='play'||MAPID!=='l1')return;l1.won=true;tutStop();if(typeof setLoop==='function'&&AC)setLoop('boat',0,null,null);
+  if(l1.won||state!=='play'||MAPID!=='l1')return;l1.won=true;tutStop();
   try{localStorage.setItem(L1_DONE_KEY,'1');}catch(e){}
   if(typeof opsDone==='function')opsDone('comms');   // (Communications down: ops.js)
   state='end';setStatus();bigText('Mission complete!','complete');setTimeout(showAAR,2600);
@@ -360,9 +385,9 @@ function l1Tick(dt){
 }
 function l1Hint(){
   if(tutStep())return '';   // (the boot camp's box says it)
-  if(l1.relayDown)return l1.exfil?'Back to the boat on the beach: tap its arrows and everyone goes. Carry anyone who\'s down.':'Radio tower down.';
+  if(l1.relayDown)return l1.exfil?'To the helicopter at the landing zone east of the tower: tap its arrows and everyone goes. Carry anyone who\'s down.':'Radio tower down.';
   if(!L1.yard.every(beaten))return L1.fence.every(beaten)?(L1.gate.every(beaten)?'Clear the yard: get into cover first, then fire. The ambush gives you an edge.':'Two guards at the gate: Alpha\'s silencers can drop them together. Select Alpha and tap each one.'):'One guard by the shed has his back to you: select one soldier and tap him to take him down.';
-  if(!l1.scoutUp){if(l1.words)return '';return scoutDying()?'The scout by the hut is still alive, barely. Select a soldier and tap him, or go up to him.':'The scout\'s gone. His sniper rifle is by the hut: select a soldier and tap him to take it.';}
+  if(!l1.scoutUp){if(l1.words)return '';return scoutDying()?'The scout is in the hut by the tower, tied to a chair, still alive. Select a soldier and tap him, or go in to him.':'The scout\'s gone. His sniper rifle leans by the hut\'s door: select a soldier and tap it to take it.';}
   return 'Bring down the radio tower east of the hut: select a soldier and tap PLANT C4 at its foot, then keep clear. Or Hayes\'s RPG, or a grenade close to it.';
 }
 
@@ -500,9 +525,9 @@ const TUT_TIPS=[
    need:(k,x)=>tutPick(k,x)||(k==='tap'&&!x.u&&(a=>!!a&&a.id==='scout')(actAt(x.x,x.y))),act:(k,x)=>k==='tap'&&!x.u&&sel.some(alive),done:()=>!!l1.words||!scoutDying()||useGos.some(g=>g.a.id==='scout'),
    text:'<b>The scout.</b> He\'s still alive, barely. Select a soldier and tap him to go to him.'},
   {k:'rifle',when:()=>l1.scoutDead&&!l1.scoutUp&&!talkActive()&&simT-l1.diedT>1.2,still:()=>!l1.scoutUp&&players.some(p=>alive(p)&&!p.downed),
-   mark:{x:L1_SCOUT.x,y:L1_SCOUT.y,r:18,label:'TAKE HIS RIFLE'},
-   need:(k,x)=>tutPick(k,x)||(k==='tap'&&!x.u&&(a=>!!a&&a.id==='scout')(actAt(x.x,x.y))),act:(k,x)=>k==='tap'&&!x.u&&sel.some(alive),done:()=>l1.scoutUp||useGos.some(g=>g.a.id==='scout'),
-   text:'<b>His rifle.</b> Select a soldier and tap the scout to take his sniper rifle (swap back on the soldier\'s card).'},
+   mark:{x:L1_RIFLE.x,y:L1_RIFLE.y,r:16,label:'TAKE HIS RIFLE'},
+   need:(k,x)=>tutPick(k,x)||(k==='tap'&&!x.u&&(a=>!!a&&a.id==='rifle')(actAt(x.x,x.y))),act:(k,x)=>k==='tap'&&!x.u&&sel.some(alive),done:()=>l1.scoutUp||useGos.some(g=>g.a.id==='rifle'),
+   text:'<b>His rifle.</b> His sniper rifle leans against the wall by the door. Select a soldier and tap it to take it (swap back on the soldier\'s card).'},
   // the radio tower (Bryan: say "Radio Tower - RPG", light the RPG up in the team's colour, a ring under the tower)
   {k:'rpg',when:()=>l1.scoutUp&&!l1.relayDown&&blastLeft(),still:()=>!l1.relayDown&&blastLeft(),modes:['rpg','grenade'],
    mark:()=>{const R=L1.relay;return{x:R.x+R.w/2,y:R.y+R.h/2,r:30,label:mode==='rpg'||mode==='grenade'?'TAP HERE':'TARGET',col:'#ff8a6a'};},

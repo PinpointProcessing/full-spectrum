@@ -427,7 +427,7 @@ const gatherZones=()=>gatherZone();
 // the boats out of Levels 1 and 2 (level1.js's and level2.js's exfilTick push off once everyone's aboard)
 function boatExit(){
   const mk=(z,need,isIn,at,dir)=>({key:'boat',z,ready:need.length>0&&need.every(isIn),auto:'boat',title:'BOAT',at,dir,need:need.filter(alive),why:need.some(p=>p.downed&&!p.carriedBy&&!isIn(p))?'CARRY THE WOUNDED':null,fn:null});
-  if(MAPID==='l1'&&typeof l1!=='undefined'&&l1&&l1.exfil&&l1.away==null&&!l1.won)return mk(L1_BOAT,boatNeed(),boatIn,{x:150,y:842},Math.PI/2);
+  if(MAPID==='l1'&&typeof l1!=='undefined'&&l1&&l1.exfil&&l1.away==null&&!l1.won){const g=mk(L1_LZ,boatNeed(),boatIn,{x:560,y:200},-Math.PI/2);g.title='HELICOPTER';return g;}   // (Level 1's way out since v126: the landing zone by the tower)
   if(MAPID==='l2'&&typeof l2!=='undefined'&&l2&&l2.exfil&&l2.away==null&&!l2.won)return mk(L2_BOAT,l2BoatNeed(),l2BoatIn,{x:878,y:730},0);
   return null;
 }
