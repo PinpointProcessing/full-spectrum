@@ -7,7 +7,8 @@
    2 the shed: one guard with his back to the beach (a takedown)
    3 the gate: two guards looking away from each other (Alpha's silencers: both take one, then the other)
    4 the yard: four guards round a fire barrel and the sandbags, who fight once they find you (a forgiving firefight)
-   5 the relay hut: a wounded scout to bring round; clearing the yard makes a checkpoint there (a medic station, an ammo drop)
+   5 the relay hut: a scout dying by its door, his last words and then his sniper rifle to take; clearing the yard makes a
+     checkpoint there (a medic station, an ammo drop)
    6 the radio relay, a mast beside the hut: a rocket or a grenade close to it brings it down. Mission complete, then Level 2.
    Its guards aim worse, go down faster and see less far (L1E), and have no radio, grenades, dogs or reinforcements. */
 let LEVEL=3,L1=null;   // 1 the radio tower, 2 Lights Out (level2.js), 3 the data center
@@ -16,6 +17,7 @@ const L1E={aim:.15,dmgIn:1.6,eye:{r:210,cone:1}};   // its guards: on top of ENE
 const L1_START=[[170,818],[198,814],[180,840],[208,838]];   // A1, A2, B1, B2 on the beach
 const L1_REST=[{k:'med',x:180,y:244},{k:'sup',x:590,y:236}];   // the checkpoint by the relay hut, once the yard is clear
 const L1_SCOUT={x:360,y:262};
+const SCOUT_NEAR=45;   // one of ours this close to the dying scout, with a line to him, and he speaks (4.5 m)
 const L1_DONE_KEY='warehouseYard.l1done';
 const L1S=1.5;   // ground texture: px per unit
 const L1_LAMPS=[
@@ -25,7 +27,7 @@ const L1_LAMPS=[
   {x:120,y:432,h:36,c:0xffa860,i:2.4,d:280,pole:1},{x:646,y:330,h:36,c:0xffa860,i:2.4,d:280,pole:1},   // the yard
   {x:360,y:254,h:20,c:0xffd9a8,i:2,d:180},            // over the hut's door
 ];
-const l1={};   // the run: {yardClear,scoutUp,relayHP,relayDown,won,t0}
+const l1={};   // the run: {yardClear,words,scoutDead,diedT,scoutUp,relayHP,relayDown,won,t0}
 const l1Done=()=>{try{return localStorage.getItem(L1_DONE_KEY)==='1';}catch(e){return false;}};
 
 /* ---------- the map ---------- */
@@ -121,8 +123,10 @@ function buildLevel1(){
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(138,.1,858);d.rotation.y=.4;d.rotation.z=.05;L1.boat=d;   // pulled up on the beach: the way out (l1Exfil)
     const poleM=new T.MeshStandardMaterial({color:0x1d2124,roughness:.6,metalness:.6});
     for(const L of L1.lamps){const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);}
-    // the scout, dead by the hut's door (a soldier's model, no torch; Bryan, after v124: not revived, his sniper rifle for the taking)
-    const s={side:'P',team:'B',id:'SC',name:'Scout',x:L1_SCOUT.x,y:L1_SCOUT.y,ang:.4,path:[],dead:true,hp:0,weapon:'sniper'};makeSoldier(s);
+    // the scout, dying by the hut's door (a soldier's model, no torch; Bryan, after v125: "the scout is alive, dying: his last
+    // words are to take out the radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to
+    // take."): down, his breath laboured (critical, figure.js), until one of ours gets to him (scoutTalk)
+    const s={side:'P',team:'B',id:'SC',name:'Scout',x:L1_SCOUT.x,y:L1_SCOUT.y,ang:.4,path:[],downed:true,critical:true,hp:5,weapon:'sniper'};makeSoldier(s);
     for(const k of['spot','beam'])if(s.m[k]&&s.m[k].parent)s.m[k].parent.remove(s.m[k]);s.m.ring.material.color.set(0xe8e8e8);
     s.m.g.position.set(s.x,0,s.y);s.m.g.rotation.y=-s.ang;L1.scout=s;extraFigs.length=0;extraFigs.push(s);   // (figure.js animates him)
     // the lights: a dark night like Level 2's, the lamps sharing a pool of six, two for muzzle flashes, one for blasts
@@ -148,8 +152,8 @@ function spawnL1(){
 }
 
 /* ---------- in and out ---------- */
-function resetL1(){Object.assign(l1,{yardClear:false,scoutUp:false,relayHP:100,relayDown:false,won:false,exfil:false,away:null,t0:simT});leaveHeli();}
-// Level 1 in play: the big map stashed, Level 1's built fresh (a clean ground, the relay standing, the scout down)
+function resetL1(){Object.assign(l1,{yardClear:false,words:null,scoutDead:false,diedT:-99,scoutUp:false,relayHP:100,relayDown:false,won:false,exfil:false,away:null,t0:simT});leaveHeli();}
+// Level 1 in play: the big map stashed, Level 1's built fresh (a clean ground, the relay standing, the scout dying)
 function enterLevel1(){
   buildLevel1();
   stashOut(players);
@@ -166,7 +170,7 @@ function enterLevel1(){
 }
 // back to the big map at once (a new game, Level 2 after this one, or Run it again)
 function leaveLevel1Now(){
-  if(MAPID!=='l1')return;const out=STASH.out;tut.on=false;extraFigs.length=0;leaveHeli();for(const p of players)p.inBoat=false;tut.tip=null;for(const el of document.querySelectorAll('.tutGlow'))el.classList.remove('tutGlow');
+  if(MAPID!=='l1')return;const out=STASH.out;tut.on=false;if(l1.words){if(l1.words.u)l1.words.u.work=null;talkStop();l1.words=null;}extraFigs.length=0;leaveHeli();for(const p of players)p.inBoat=false;tut.tip=null;for(const el of document.querySelectorAll('.tutGlow'))el.classList.remove('tutGlow');   // (l1.words: the scout's last words cut short)
   for(const u of units)if(u.side!=='P'&&u.m&&u.m.g.parent)u.m.g.parent.remove(u.m.g);
   useMap(out);({tankFires,rockets,charges}=out.fx);MAPID='out';
   for(const p of players){p.offMap=false;moveMesh(p,out.scene);}
@@ -232,7 +236,53 @@ function l1Acts(){
   for(let i=ACTS.length-1;i>=0;i--)if(ACTS[i].map==='l1')ACTS.splice(i,1);
   // (solo: one man goes even with the team selected, combat.js's escort: the hut is inside the radio tower's blast, and the
   //  tip that comes next is the rocket at the tower, with nothing else allowed meanwhile; the yard's clear by then anyway)
-  ACTS.push({id:'scout',map:'l1',x:L1_SCOUT.x,y:L1_SCOUT.y,r:16,standY:16,secs:1.5,solo:true,label:'SCOUT · TAKE SNIPER RIFLE',avail:()=>!l1.scoutUp,act:u=>scoutUp(u)});
+  // One thing to use, in two turns: while he's dying, a tap sends a man to him (SCOUT · DYING, once the yard's guards are down);
+  // once he's gone, his rifle (SCOUT · TAKE SNIPER RIFLE, as in v125). The id stays 'scout' for both (the tips ask for it).
+  ACTS.push({id:'scout',map:'l1',x:L1_SCOUT.x,y:L1_SCOUT.y,r:16,standY:16,solo:true,
+    get secs(){return scoutDying()?.3:1.5;},get label(){return scoutDying()?'SCOUT \u00b7 DYING':'SCOUT \u00b7 TAKE SNIPER RIFLE';},
+    avail:()=>scoutDying()?scoutCanTalk()&&!l1.words:!l1.scoutUp,act:u=>{if(scoutDying())scoutTalk(u);else scoutUp(u);}});
+}
+/* ---------- the scout's last words (Bryan, after v125: "Tutorial: the scout is alive, dying: his last words are to take out the
+   radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to take.") ----------
+   He lies by the hut's door, breathing hard. Once the yard's guards are down and nobody alerted is left, the first of ours to
+   get to him (sent by a tap on him, or just coming within SCOUT_NEAR with a line to him) goes to his side and kneels, the camera
+   closes in, and he speaks in story.js's talk panel (words only until they're voiced: tools/voices). Then he dies, the camera
+   goes back, and his sniper rifle is there to take as before (scoutUp). No orders meanwhile: the panel takes every tap on the
+   map. */
+const scoutDying=()=>!!L1&&!!L1.scout&&!L1.scout.dead;
+const scoutCanTalk=()=>!!L1&&L1.yard.every(beaten)&&!enemies.some(e=>e.alerted&&!beaten(e));   // (nobody left to hurt them while he talks)
+function scoutFinder(){   // one of ours up and close enough to him, with a line to him: the nearest
+  const s=L1.scout;let best=null,bd=SCOUT_NEAR;
+  for(const p of players){if(!alive(p)||p.carry||p.inBoat||p.inHeli||p.offMap)continue;const d=hyp(p.x-s.x,p.y-s.y);if(d<bd&&los(p.x,p.y,s.x,s.y,true)){bd=d;best=p;}}
+  return best;
+}
+function scoutLines(u){
+  const S=L1.scout;
+  return[
+    {who:S,text:'You came\u2026 Too late for me, I think.'},
+    {who:u,to:S,text:'Easy. Stay with me. We\u2019ll get you out of here.'},
+    l1.relayDown?{who:S,text:'The tower\u2026 you got it. Good.'}:{who:S,text:'No. Listen. The radio tower, by the hut. Take it out. Everything they\u2019ve got goes through it.'},
+    {who:S,text:'Take my rifle. You\u2019ll need it.'},
+    {who:S,text:'And be careful\u2026 There is a real evil out there.'},
+  ];
+}
+function scoutTalk(u){
+  const s=L1.scout;if(!scoutDying()||l1.words||talkActive())return;
+  l1.words={u,cam:{x:camT.x,z:camT.z,zoom}};
+  if(u){   // he goes to the scout's side and kneels there (and stays: no going back to the others mid-word, combat.js's ret)
+    const sp=openSpot(s.x+12,s.y+14,players.filter(p=>p!==u&&!p.dead).map(destOf))||{x:s.x+12,y:s.y+14};
+    u.path=hyp(u.x-sp.x,u.y-sp.y)>8?findPath(u.x,u.y,sp.x,sp.y)||[]:[];u.lastOrder=simT;u.ret=null;u.work='kneel';u.focus=null;u.supT=null;
+    useGos=useGos.filter(g=>g.u!==u);
+  }
+  camPan={from:{x:camT.x,z:camT.z,zoom},to:{x:s.x,z:s.y+24,zoom:frameZoom(150,110)},t:0,dur:1.2};   // (close on them: the panel covers the bottom of the map)
+  talkStart(scoutLines(u),scoutDies);
+}
+function scoutDies(){   // (the talk's end, or its Skip)
+  const W=l1.words,s=L1&&L1.scout;l1.words=null;if(!s||s.dead)return;
+  s.dead=true;s.downed=false;s.critical=false;s.hp=0;l1.scoutDead=true;l1.diedT=simT;
+  const u=W&&W.u;if(u){u.work=null;if(alive(u))callouts.push({x:u.x,y:u.y,t:0,dur:2.6,text:'He\u2019s gone.',col:'#dfe6ea',small:true});}
+  if(W&&MAPID==='l1'&&state==='play')camPan={from:{x:camT.x,z:camT.z,zoom},to:W.cam,t:0,dur:1.2};   // (back to the view before)
+  banner('The scout is gone. His sniper rifle is by him: select a soldier and tap him to take it.',3400);hud();
 }
 function scoutUp(u){   // (the name kept: l1.scoutUp is "his rifle's been taken")
   l1.scoutUp=true;const s=L1.scout;
@@ -297,6 +347,8 @@ function l1Threat(){   // before anyone's seen: where previews judge cover from
 function l1Tick(dt){
   if(MAPID!=='l1'||!L1)return;
   stationTick(dt);useTick(dt);tutTickL1(dt);heliTick(dt);exfilTick(dt);   // the medic station and ammo drop; the scout (interior.js's things to use); the tutorial; the helicopter in, the boat out
+  if(scoutDying()&&!l1.words&&state==='play'&&scoutCanTalk()&&!talkActive()){   // one of ours gets to the dying scout: his last words (not over a tip that's asking for something else)
+    const L=tutLock();if(!L||L.k==='scout'){const u=scoutFinder();if(u)scoutTalk(u);}}
   if(L1.relay&&L1.relay.light)L1.relay.light.visible=!l1.relayDown&&Math.sin(simT*4)>0;   // the mast's warning light blinks
   if(!l1.yardClear&&L1.yard.every(beaten)&&simT-lastNoiseT>2){   // the yard clear: a checkpoint by the relay hut
     l1.yardClear=true;addZones(L1_REST);bigText('Checkpoint','clear');
@@ -307,7 +359,7 @@ function l1Hint(){
   if(tutStep())return '';   // (the boot camp's box says it)
   if(l1.relayDown)return l1.exfil?'Back to the boat on the beach: tap its arrows and everyone goes. Carry anyone who\'s down.':'Radio tower down.';
   if(!L1.yard.every(beaten))return L1.fence.every(beaten)?(L1.gate.every(beaten)?'Clear the yard: get into cover first, then fire. The ambush gives you an edge.':'Two guards at the gate: Alpha\'s silencers can drop them together. Select Alpha and tap each one.'):'One guard by the shed has his back to you: select one soldier and tap him to take him down.';
-  if(!l1.scoutUp)return 'The scout didn\'t make it. His sniper rifle is by the hut: select a soldier and tap him to take it.';
+  if(!l1.scoutUp){if(l1.words)return '';return scoutDying()?'The scout by the hut is still alive, barely. Select a soldier and tap him, or go up to him.':'The scout\'s gone. His sniper rifle is by the hut: select a soldier and tap him to take it.';}
   return 'Bring down the radio tower east of the hut: Hayes\'s RPG (on his card) at the ring under it, or a grenade close to it.';
 }
 
@@ -439,10 +491,15 @@ const TUT_TIPS=[
   {k:'cp',when:()=>l1.yardClear,need:(k,x)=>tutPick(k,x)||(k==='tap'&&!x.u&&!x.e&&!!(zoneAt(x.tx,x.ty)||zoneAt(x.x,x.y))),
    done:()=>players.some(p=>alive(p)&&!p.downed&&(zoneAt(p.x,p.y)||(p.path.length&&zoneAt(p.path[p.path.length-1].x,p.path[p.path.length-1].y)))),
    text:'<b>Checkpoint.</b> Stand in the green ring to heal, the orange ring to refill grenades and gear. Select your men and tap inside one.'},
-  {k:'scout',when:()=>l1.yardClear&&!l1.scoutUp&&tut.said.has('cp')&&simT-tut.tipAt>6,still:()=>!l1.scoutUp&&players.some(p=>alive(p)&&!p.downed),
+  // the scout: alive, just, by the hut (a man sent to him, or one who walks up, hears his last words); then his rifle
+  {k:'scout',when:()=>l1.yardClear&&scoutDying()&&!l1.words&&scoutCanTalk()&&tut.said.has('cp')&&simT-tut.tipAt>6,still:()=>scoutDying()&&!l1.words&&players.some(p=>alive(p)&&!p.downed),
+   mark:{x:L1_SCOUT.x,y:L1_SCOUT.y,r:18,label:'TAP HIM'},
+   need:(k,x)=>tutPick(k,x)||(k==='tap'&&!x.u&&(a=>!!a&&a.id==='scout')(actAt(x.x,x.y))),act:(k,x)=>k==='tap'&&!x.u&&sel.some(alive),done:()=>!!l1.words||!scoutDying()||useGos.some(g=>g.a.id==='scout'),
+   text:'<b>The scout.</b> He\'s still alive, barely. Select a soldier and tap him to go to him.'},
+  {k:'rifle',when:()=>l1.scoutDead&&!l1.scoutUp&&!talkActive()&&simT-l1.diedT>1.2,still:()=>!l1.scoutUp&&players.some(p=>alive(p)&&!p.downed),
    mark:{x:L1_SCOUT.x,y:L1_SCOUT.y,r:18,label:'TAKE HIS RIFLE'},
    need:(k,x)=>tutPick(k,x)||(k==='tap'&&!x.u&&(a=>!!a&&a.id==='scout')(actAt(x.x,x.y))),act:(k,x)=>k==='tap'&&!x.u&&sel.some(alive),done:()=>l1.scoutUp||useGos.some(g=>g.a.id==='scout'),
-   text:'<b>The scout.</b> He didn\'t make it. Select a soldier and tap him to take his sniper rifle (swap back on the soldier\'s card).'},
+   text:'<b>His rifle.</b> Select a soldier and tap the scout to take his sniper rifle (swap back on the soldier\'s card).'},
   // the radio tower (Bryan: say "Radio Tower - RPG", light the RPG up in the team's colour, a ring under the tower)
   {k:'rpg',when:()=>l1.scoutUp&&!l1.relayDown&&blastLeft(),still:()=>!l1.relayDown&&blastLeft(),modes:['rpg','grenade'],
    mark:()=>{const R=L1.relay;return{x:R.x+R.w/2,y:R.y+R.h/2,r:30,label:mode==='rpg'||mode==='grenade'?'TAP HERE':'TARGET',col:'#ff8a6a'};},
@@ -528,5 +585,6 @@ function tutTickL1(dt){
     if(t.still&&!t.still()){if((tut.off+=dt)>.6)tutEnd();}else tut.off=0;
     return;
   }
+  if(talkActive())return;   // (none over the scout's last words)
   for(const t of TUT_TIPS)if(!tut.said.has(t.k)&&simT-tut.tipEnd>=(t.gap??2.5)&&t.when()){tutBegin(t);break;}   // (a breather between them; a step's second half comes straight after its first)
 }
