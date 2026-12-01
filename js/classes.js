@@ -26,7 +26,8 @@ const isCls=(u,k)=>classOf(u)===k;
 // Bryan, after v100: "allow level ups but no new equipment until the Radio Tower is built": soldiers keep levelling up, but
 // nobody picks a class until radio control is up at the HQ (after Level 4: coming next); the report and the boat screen say
 // so (classLocked). A class picked before stays. classesOpen() is the one switch for when it's built.
-const classesOpen=()=>typeof hqOpen==='function'&&hqOpen();   // (since v121, Bryan, after v120: "I don't think class selection should happen until the HQ": classes open once the Headquarters is the squad's, and are picked only there, at the command center, base.js)
+const classesOpen=()=>(typeof ops!=='undefined'&&ops.wh)||(typeof hqOpen==='function'&&hqOpen());   // (since the rework, Bryan: "classes unlock after the tutorial": Operation Nightfall done, ops.js)
+   // (since v121, Bryan, after v120: "I don't think class selection should happen until the HQ": classes open once the Headquarters is the squad's, and are picked only there, at the command center, base.js)
 const canPromote=p=>classesOpen()&&MAPID==='hq'&&!!p&&(!p.joined||p.kitted)&&!classes[p.id]&&(p.level||1)>=CLASS_LEVEL;
 const classLocked=p=>!classesOpen()&&!!p&&!classes[p.id]&&(p.level||1)>=CLASS_LEVEL;   // at the level for one, waiting on the radio tower
 const classTaken=(k,but)=>k==='captain'&&Object.entries(classes).some(([id,c])=>c==='captain'&&id!==but);

@@ -135,6 +135,7 @@ function bindHud(){
   $('#startBtn').addEventListener('click',()=>showEquip(startLevel3,'Next: Level 3 · The Bio Lab'));   // the loadout first (equip.js)
   $('#l2Btn').addEventListener('click',()=>showEquip(startLevel2,'Next: Level 2 · Lights Out'));   // (level2.js)
   $('#l1Btn').addEventListener('click',()=>startLevel1());
+  $('#opsBtn').addEventListener('click',showOps);   // (the operations map: ops.js)
   // two starts (Bryan, after v116: "can we make a start in HQ after the battle, and starting the old radio tower mission as two
   // separate start points?"): Level 3's end, inside the Headquarters just after the Brood Mother's death (save.js's 'won',
   // fortress.js's hqAftermath: the fetch, the talk, the clean-up), and Level 4 from the finished Headquarters before the
@@ -149,7 +150,7 @@ function bindHud(){
     if(MAPID==='l1')tutTap();else $('#tut').hidden=true;   // (outside Level 1 it's the checkpoint's tour: hq.js)
   });
   $('#tutPin').addEventListener('click',()=>{tut.hid=false;tutShow();});
-  $('#aarBtn').addEventListener('click',()=>{$('#aar').hidden=true;if(LEVEL===1){showEquip(startLevel2,'Next: Level 2 · Lights Out');return;}if(LEVEL===2){showEquip(startLevel3,'Next: Level 3 · The Bio Lab');return;}const wasL4=LEVEL===4;if(LEVEL===4)LEVEL=3;state='play';endAt=0;updateObjUI();hud();if(wasL4&&typeof radioTalk==='function')setTimeout(()=>{if(state==='play')radioTalk();},700);});   // (after Level 4's: back on the road east, at the bridge: level4.js)   // after Level 1's report: the squad at sea and the loadout (equip.js), then Level 2   // after Level 1's report: on to Level 2   // the one report comes at the end of the mission
+  $('#aarBtn').addEventListener('click',()=>{$('#aar').hidden=true;if(LEVEL===1||LEVEL===2||(LEVEL===3&&ops.wh)){showOps();return;}const wasL4=LEVEL===4;if(LEVEL===4)LEVEL=3;state='play';endAt=0;updateObjUI();hud();if(wasL4&&typeof radioTalk==='function')setTimeout(()=>{if(state==='play')radioTalk();},700);});   // (after Level 4's: back on the road east, at the bridge: level4.js)   // after Level 1's report: the squad at sea and the loadout (equip.js), then Level 2   // after Level 1's report: on to Level 2   // the one report comes at the end of the mission
   $('#hqBtn').addEventListener('click',hqGotIt);
   {const ob=$('#obj'),tg=()=>{objPingT=performance.now();if(ob.classList.contains('nm')){if(ob.classList.contains('min'))objNMShow();else objNMHide();return;}   // (the next mission: open it, or close it: mission.js)
     ob.classList.toggle('open');ob.setAttribute('aria-expanded',ob.classList.contains('open'));};ob.addEventListener('click',tg);ob.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg();}});}

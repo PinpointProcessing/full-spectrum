@@ -286,6 +286,7 @@ function exfilTick(dt){
 function l1Win(){
   if(l1.won||state!=='play'||MAPID!=='l1')return;l1.won=true;tutStop();if(typeof setLoop==='function'&&AC)setLoop('boat',0,null,null);
   try{localStorage.setItem(L1_DONE_KEY,'1');}catch(e){}
+  if(typeof opsDone==='function')opsDone('comms');   // (Communications down: ops.js)
   state='end';setStatus();bigText('Mission complete!','complete');setTimeout(showAAR,2600);
 }
 function l1Threat(){   // before anyone's seen: where previews judge cover from

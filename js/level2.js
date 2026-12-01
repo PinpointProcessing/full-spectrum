@@ -252,6 +252,7 @@ function l2ExfilTick(dt){
 function l2Win(){
   if(l2.won||state!=='play'||MAPID!=='l2')return;l2.won=true;
   try{localStorage.setItem(L2_DONE_KEY,'1');}catch(e){}
+  if(typeof opsDone==='function')opsDone('power');   // (the power down: ops.js)
   state='end';setStatus();bigText('Mission complete!','complete');setTimeout(showAAR,2600);
 }
 const l2Done=()=>{try{return localStorage.getItem(L2_DONE_KEY)==='1';}catch(e){return false;}};

@@ -86,9 +86,9 @@
 
 <div class="overlay" id="intro">
   <div class="card">
-    <div class="eyebrow">Night op · four missions</div>
+    <div class="eyebrow">Operation Nightfall · the tutorial</div>
     <h1>Warehouse Yard</h1>
-    <p><b>The Tutorial</b> teaches you the squad on a small raid: knock out an enemy radio tower. <b>Level 2</b>: cut the power station that lights the Bio Lab. <b>Level 3</b> is the big one: get into the Bio Lab across the canal and bring out the scientists. <b>Level 4</b>: down the road east and up through the hill to the old radio tower, for the parts the HQ's radio needs.</p>
+    <p>Three targets on one night. Knock out their <b>communications</b> so nobody can call for help, cut the <b>power</b> so they fight blind, then hit the <b>weapons warehouse</b>: blow up the missile production line, raid the lab below if you dare, and get out on the missile train.</p>
     <details class="controls"><summary>Controls</summary>
     <ul>
       <li><b>Look around:</b> drag empty ground with one finger to move the map. Pinch with two to zoom.</li>
@@ -118,13 +118,14 @@
     </div>
     </details>
     <p class="crash" id="crashNote" hidden></p>
-    <button class="go" id="l1Btn">Tutorial · The Radio Tower</button>
-    <button class="go" id="l2Btn">Level 2 · Lights Out</button>
+    <button class="go" id="opsBtn">Operation Nightfall</button>
+    <button class="go" id="l1Btn" hidden>Tutorial · The Radio Tower</button>
+    <button class="go" id="l2Btn" hidden>Level 2 · Lights Out</button>
     <button class="go" id="continueBtn" hidden>Continue</button>
-    <button class="go alt" id="startBtn">Level 3 · The Bio Lab</button>
-    <button class="go alt" id="afterBtn">Level 3 · The HQ, After the Battle</button>
-    <button class="go alt" id="l4Btn">Level 4 · The Old Radio Tower</button>
-    <details class="cps"><summary>Levels 3 and 4 · start at a checkpoint</summary><div id="cpBtns"></div></details><!-- (save.js: startCheckpoint) -->
+    <button class="go alt" id="startBtn" hidden>Level 3 · The Bio Lab</button>
+    <button class="go alt" id="afterBtn" hidden>Level 3 · The HQ, After the Battle</button>
+    <button class="go alt" id="l4Btn" hidden>Level 4 · The Old Radio Tower</button>
+    <details class="cps" hidden><summary>Levels 3 and 4 · start at a checkpoint</summary><div id="cpBtns"></div></details><!-- (save.js: startCheckpoint) -->
     <button class="linkish" id="resetXpBtn" type="button">Reset squad XP, ranks and classes</button>
   </div>
 </div>
@@ -205,6 +206,7 @@
 <script src="js/build.js"></script>
 <script src="js/skills.js"></script>
 <script src="js/equip.js"></script>
+<script src="js/ops.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/chatter.js"></script>

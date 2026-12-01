@@ -446,3 +446,18 @@ body.ddm .panel,body.ddm .bar>*{visibility:hidden!important}
 .ddm-pool{display:grid;grid-template-columns:1fr 1fr;gap:4px}.ddm-pool button{border-radius:6px;padding:5px 2px 3px;position:relative;background:#3a3f45!important;color:#e9eef2!important}.ddm-pool.res button{background:#1f5a34!important}
 .ddm-pool button svg{width:22px;height:22px;display:block;margin:0 auto}.ddm-pool button small{display:block;font-size:9px;color:#cdd}.ddm-pool button.on{outline:2px solid #fff}
 @media (orientation:landscape) and (max-height:520px){.ddm-rep{top:44px;max-width:none;display:flex;justify-content:space-between;pointer-events:none}.ddm-sqd{width:200px}.ddm-rep .ddm-g4{grid-template-columns:1fr 1fr}.ddm-c{padding:3px 6px}.ddm-c i{float:right;width:14px;height:14px}.ddm-stats,.ddm-pick{top:76px}.ddm-bar.top{padding-bottom:5px}.ddm-sq{width:36px;height:36px}.ddm-btn{padding:7px 6px}.ddm-swap{top:76px;left:6px;right:auto;width:300px;margin:0;max-height:52%}.ddm-kit button{min-height:36px}}
+/* the operations map (ops.js): a night chart, the briefing panel along the bottom (on a wide screen at the right) */
+#ops{position:fixed;inset:0;z-index:40;background:#09121a;font-family:var(--font-hud);color:#e6e9ee;overflow:hidden}
+#ops canvas{position:absolute;inset:0}
+#ops .ops-head{position:absolute;left:0;right:0;top:0;height:86px;padding:12px max(16px,env(safe-area-inset-left,0px)) 0;background:rgba(6,8,11,.92);display:grid;gap:2px;box-sizing:border-box}
+#ops .ops-head small{color:#ff9a52;letter-spacing:.14em;font-size:11px}#ops .ops-head b{font-size:20px}#ops .ops-head span{font-size:12px;color:#969ca5;font-family:system-ui,sans-serif}
+#ops .ops-pins{position:absolute;inset:0;pointer-events:none}
+#ops .ops-pin{position:absolute;width:72px;height:72px;border-radius:50%;background:transparent;border:0;pointer-events:auto;cursor:pointer}
+#ops .ops-panel{position:absolute;left:0;right:0;bottom:0;height:min(270px,34%);box-sizing:border-box;padding:12px max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-bottom,0px));background:rgba(10,13,17,.96);border-top:2px solid #ffc440;display:flex;flex-direction:column;gap:6px}
+#ops .ops-panel>b{color:#ffc440;font-size:12px;letter-spacing:.1em}
+#ops .ops-brief{flex:1;overflow:auto;font-family:system-ui,sans-serif;font-size:14px;line-height:1.4}#ops .ops-brief p{margin:0 0 6px}
+#ops .ops-panel .go{min-height:46px;font-size:14px;background:#2b1a12;border:2px solid #ff9a52;color:#ffcfa8;border-radius:10px;font-family:var(--font-hud);font-weight:700;letter-spacing:.1em;cursor:pointer}
+#ops .ops-back{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:-46px;min-height:34px;padding:0 12px;background:rgba(10,13,17,.85);border:1px solid #3a4652;color:#c9d3da;border-radius:8px;font-family:var(--font-hud);cursor:pointer}
+#ops.wide .ops-panel{left:auto;top:86px;width:40%;height:auto;border-top:0;border-left:2px solid #ffc440}
+#ops.wide .ops-back{top:auto;bottom:80px;right:16px}
+#ops[hidden]{display:none}
