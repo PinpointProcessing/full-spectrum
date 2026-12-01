@@ -96,7 +96,7 @@ const WEAPON={
   m4s:    {label:'M4 SD',sd:true,range:380,n:3,cool:[1.6,2.2],dmg:[11,16],sup:.06,quiet:true},   // (Bryan: silenced assault rifles for the data center mission: quiet like a silencer, and it never wears out; the equip screen hands them out, equip.js)
   hmg:    {label:'M240',range:420,n:6,cool:[1.5,2.1],dmg:[10,14],sup:.11,acc:-.06,move:-.12},
   sniper: {label:'Sniper',range:700,n:1,cool:[2.4,3.1],dmg:[85,110],sup:.3,far:true},
-  shotgun:{label:'Shotgun',range:200,n:1,cool:[1.1,1.5],sup:.14}},SHOTGUNNERS=[],DEFAULT_WEAPON={A1:'m4s',A2:'m4s',B1:'hmg'};   // (Level 1: Alpha's M4s silenced, since v122 the silencer on the rifle)
+  shotgun:{label:'Shotgun',range:200,n:1,cool:[1.1,1.5],sup:.14}},SHOTGUNNERS=[],DEFAULT_WEAPON={A1:'m4s',A2:'m4s',B1:'m4s',B2:'m4s'};   // (Bryan, after v126: "give each squad mate a silencer in the beginning... a stealth game that ends up getting louder": all four start with the M4 SD, its silencer wearing as before; the M240 is on the loadout screen from Level 2)
 const wOf=u=>WEAPON[u.weapon||'rifle']||WEAPON.rifle;
 const wBase=id=>(WEAPON[id]&&WEAPON[id].base)||id;   // (an upgraded gun from the lab looks and works like its base: lab.js)
 // a second gun (the sniper rifle off the tower: his own goes on his back, mission.js): tap the gun on his card to swap (cards.js)
