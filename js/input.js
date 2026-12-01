@@ -350,7 +350,7 @@ function tap(sx,sy){
   if(interiorTap(wx,wy)){preview=null;return;}   // a way through's marker, or something to use (interior.js)
   if(doorTap(wx,wy)){preview=null;return;}   // a shut door: the nearest selected soldier opens it (orders.js)
   if(fortTap(sx,sy)){preview=null;return;}   // a barricade, with a Defender selected: he packs it up (build.js)
-  if(MAPID==='out'&&hyp(wx-PANEL.x,wy-PANEL.y)<16){tapPanel();preview=null;return;}   // the drawbridge's control panel
+  if(MAPID==='out'&&!DEPOT&&hyp(wx-PANEL.x,wy-PANEL.y)<16){tapPanel();preview=null;return;}   // the drawbridge's control panel
   {const cv=civAtScreen(sx,sy);if(cv&&civTap(cv)){preview=null;return;}}
   if(MAPID==='out'&&sel.some(alive)&&hyp(wx-PBOX.gun.x,wy-PBOX.gun.y)<18&&!gunMan()){if(orderMan(sel))preview=null;return;}   // the pillbox's gun, nobody on it: the nearest selected soldier takes it (mission.js)
   if(MAPID==='out'&&sel.some(alive)&&(hyp(wx-TOWER.x,wy-TOWER.y)<20||hyp(wx-TOWER.ladder.x,wy-TOWER.ladder.y)<12)&&!sel.some(u=>u.onTower)){orderClimb(sel);preview=null;return;}   // the watchtower: climb it (mission.js)   // a scientist (zip-tie him), a locked-up prisoner (open his cell), the man on the wall (office.js)

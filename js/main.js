@@ -67,7 +67,7 @@ addEventListener('pagehide',()=>{try{sessionStorage.removeItem('wy.alive');}catc
 if(!initGL())$('#nogl').hidden=false;
 else{
   postInit();
-  bindInput();bindHud();bindAudio();bindVoice();bindFloors();bindEquip();hqcBind();if(typeof bindDDay==='function')bindDDay();bindTalk();refreshSaveButtons();crashNote();
+  bindInput();bindHud();depBind();bindAudio();bindVoice();bindFloors();bindEquip();hqcBind();if(typeof bindDDay==='function')bindDDay();bindTalk();refreshSaveButtons();crashNote();
   buildWorld();reset();
   new ResizeObserver(resize).observe(stage);resize();
   hud();

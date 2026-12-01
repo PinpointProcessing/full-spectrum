@@ -14,7 +14,7 @@ let rockets=[],tankFires=[],tankQueue=[],charges=[],obj=0,groups={},finished={},
 let mission={name:'yard',t0:0};
 function resetMission(){
   rockets=[];tankFires=[];tankQueue=[];charges=[];obj=0;objDone=0;groups={};finished={};panelGo=null;mission={name:'yard',t0:0};pendingSpawns=[];
-  lastNoiseT=-99;spotBannerT=-99;objNM.txt=null;   // (the next mission shows in full again)
+  lastNoiseT=-99;spotBannerT=-99;objNM.txt=null;if(DEPOT){resetDepot();depSites();}   // (Depot 9: depot.js)   // (the next mission shows in full again)
   for(const z of HQ_ZONES)if(z.mesh&&z.mesh.parent)z.mesh.parent.remove(z.mesh);HQ_ZONES.length=0;   // (their models too)
   for(const o of objs)if(o.kind==='tank'){o.hp=100;o.burst=false;if(o.meshes)for(const m of o.meshes)if(m.userData.c0!=null)m.material.color.setHex(m.userData.c0);}
   sciOut=0;scanGo=null;for(const q of pickups)if(q.mesh&&q.mesh.parent)q.mesh.parent.remove(q.mesh);pickups=[];   // (the sniper's floating rifle too)
@@ -84,6 +84,7 @@ function groupSpecs(n){
     g.push([250,-107,()=>hostile('E30',250,-107,{zone:CONT_W,ang:0,radio:true})],
       [60,-107,()=>hostile('E32',60,-107,{name:'Patrol',zone:CONT_W,route:[{x:400,y:-107},{x:60,y:-107}],ri:0,waitT:0})],
       [760,-107,()=>hostile('E31',760,-107,{zone:CONT_E,ang:Math.PI})]);
+  }else if(n===4&&DEPOT){return depSpecs();   // Depot 9's building (depot.js)
   }else if(n===3){   // the data center's front (Bryan: most of the guards here): the heavy gun and an MG in nests, five riflemen behind the sandbags, the gun jeep on the road, the sniper up the watchtower across it (after v100)
     const N=DC_NESTS;
     g.push([N[0].x,N[0].y,()=>{const u=mgGunner('E40',N[0].x,N[0].y);Object.assign(u,{heavy:true,name:'Heavy MG'});addSearchlight(u);return u;},true],[N[1].x,N[1].y,()=>mgGunner('E41',N[1].x,N[1].y),true]);
@@ -131,7 +132,7 @@ const AREAS={
   0:{k:'wh',name:'the warehouse',zone:{x0:150,x1:470,y0:240,y1:580}},
   1:{k:'br',name:'the bridge',zone:BR_ZONE},
   2:{k:'maze',name:'the container yard',zone:CONT_ZONE},
-  3:{k:'dco',name:'the Bio Lab\'s front',zone:DC_OUT},
+  3:{k:'dco',name:DEPOT?'the gate line':'the Bio Lab\'s front',zone:DC_OUT},
 };
 let lastNoiseT=-99;
 function inZone(p,z){return p.x>=z.x0&&p.x<=z.x1&&p.y>=z.y0&&p.y<=z.y1;}
@@ -140,7 +141,7 @@ function tanksGone(){return objs.every(o=>o.kind!=='tank'||o.burst);}
 function startMissionAreas(){
   obj=3;wave.phase='hq';if(!hq)hq={t0:simT,tour:null};
   if(!finished[0])groups[0]=enemies.filter(e=>e.grp===0&&!e.gone);
-  for(const n of[1,2,3])if(!finished[n]&&!groups[n])spawnGroup(n);
+  for(const n of DEPOT?[1,2,3,4]:[1,2,3])if(!finished[n]&&!groups[n])spawnGroup(n);
   updateObjUI();setStatus();hud();
 }
 // the area the squad is nearest (reinforcements and the lockdown's hunters belong to it); threat points for previews before anyone's seen
@@ -489,6 +490,7 @@ function updateObjUI(flash){
   if(MAPID==='l4'&&typeof l4ObjUI==='function'&&L4){l4ObjUI(el);return;}   // (level4.js)
   if(MAPID==='l2'){el.querySelector('b').textContent='Power Supply';el.querySelector('span').textContent=l2.exfil?'Get to the boat (the bay, east)':l2.powerDown?'Lights out':'Shut down the power station';el.querySelector('ol').innerHTML='';el.hidden=state!=='play';return;}   // (level2.js)
   if(MAPID==='l1'){el.querySelector('b').textContent='Communications';el.querySelector('span').textContent=l1.exfil?'Back to the boat (the beach)':l1.relayDown?'Radio tower down':l1.yardClear?'Bring down the radio tower':'Knock out the radio tower (north)';el.querySelector('ol').innerHTML='';el.hidden=state!=='play';return;}
+  if(depOn()){depObjUI(el);return;}   // (Depot 9: depot.js)
   if(typeof road!=='undefined'&&road&&road.talked){const txt=obj>=9?'Radio control at the HQ (coming next)':'Level 4 · The old radio tower: power it on. Through the tunnel down the road (east)';   // (road.js)
     el.querySelector('b').textContent=obj>=9?'Next':'Next mission';el.querySelector('span').textContent=txt;el.querySelector('ol').innerHTML='';el.classList.add('nm');if(nmMin)el.classList.add('min');el.classList.remove('open');
     if(objNM.txt!==txt){objNM.txt=txt;objNMShow();}   // (new: in full for 10 s, then just its name: below)
@@ -535,6 +537,7 @@ let objPingT=-1e9;
 function objTarget(){
   if(state!=='play')return null;
   if(MAPID==='l1'&&typeof L1!=='undefined'&&L1&&L1.relay)return l1.relayDown?(l1.exfil?{x:(L1_BOAT.x0+L1_BOAT.x1)/2,y:(L1_BOAT.y0+L1_BOAT.y1)/2,n:'BOAT'}:null):{x:L1.relay.x+L1.relay.w/2,y:L1.relay.y+L1.relay.h/2,n:'RADIO TOWER'};
+  if(depOn())return depTarget();   // (depot.js)
   if(MAPID==='l2'&&typeof l2!=='undefined')return l2.powerDown?{x:(L2_BOAT.x0+L2_BOAT.x1)/2,y:(L2_BOAT.y0+L2_BOAT.y1)/2,n:'BOAT'}:{x:512,y:96,n:'POWER PANEL'};
   if(MAPID!=='out'||LEVEL!==3)return null;
   if(obj===3&&!sciOut)return{x:DC_DOOR.x+DC_DOOR.w/2,y:DC.y+DC.h+20,n:'BIO LAB'};

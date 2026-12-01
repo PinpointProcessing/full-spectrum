@@ -6,7 +6,7 @@
 const objs=[];
 // FULL objects block sight, shots, throws and blasts. Chain-link fences and gates aren't in it (Bryan: you can see and throw
 // through them); like everything else they still block movement.
-const FULL=new Set(['container','wall','truck','rack','booth','tower','tank','armor','office','garage','fortwall','gatehouse','gtower','bridge','pylon','dcblock',
+const FULL=new Set(['machine','liftshaft','tcar','container','wall','truck','rack','booth','tower','tank','armor','office','garage','fortwall','gatehouse','gtower','bridge','pylon','dcblock',
   'owall','iwall','cabinet','pillar','liftwall','steeldoor','liftdoor','carddoor','void','xfmr','ctank','bus']);   // (the last two: Level 2's transformers and cooling tanks, level2.js)   // (the second line: the office building's inside, interior.js)
 function O(kind,x,y,w,h,extra){objs.push(Object.assign({kind,x,y,w,h,full:FULL.has(kind)},extra||{}));}
 const CK=[['#2e5759','TCNU'],['#6a3324','MSKU'],['#4a5230','CMAU'],['#5b2f2a','HLXU'],['#2c4a63','OOLU'],['#4f565b','TGHU'],['#7a5a22','CXDU'],['#3b3f6b','EGHU']];
@@ -126,7 +126,7 @@ const ROAD={x0:0,x1:W,y0:-340,y1:-210};
 // through the front doors to a separate map with three floors (interior.js; design in docs/office-building.md). The old
 // open-roofed rooms and server core are gone: the decryption key from inside now opens the drawbridge.
 const DC={x:30,y:-620,w:430,h:190},DC_DOOR={x:220,w:50};
-O('dcblock',DC.x,DC.y,DC.w,DC.h);
+if(!DEPOT)O('dcblock',DC.x,DC.y,DC.w,DC.h);   // (the rework: the data center's block is gone, the depot's building is below)
 const DC_ENTER={x0:DC_DOOR.x-15,x1:DC_DOOR.x+DC_DOOR.w+15,y0:DC.y+DC.h,y1:DC.y+DC.h+40};   // gather the squad here to go in
 // in front (Bryan: "heavily armed along the front with an open killing field in front of them"): a sandbag line with two
 // machine-gun nests (the west one the heavy gun with its searchlight), riflemen behind, floodlights, razor wire out front.
@@ -138,11 +138,36 @@ const DC_OUT={x0:350,x1:710,y0:-432,y1:-360};
 
 /* ---------- objective 5 (to come): the fortress gate behind its moat (north-east) ---------- */
 const FORT={cx:850,cy:-1000,r0:380,r1:440},BRIDGE={x:815,y:FORT.cy+FORT.r1,w:70,len:74},PANEL={x:930,y:-548};
+if(!DEPOT){
 O('pit',FORT.cx-FORT.r1,FORT.cy-FORT.r1,FORT.r1*2,FORT.r1*2,{disk:{cx:FORT.cx,cy:FORT.cy,r:FORT.r1}});
 O('fortwall',FORT.cx-FORT.r0,FORT.cy-FORT.r0,FORT.r0*2,FORT.r0*2,{disk:{cx:FORT.cx,cy:FORT.cy,r:FORT.r0}});
 O('gatehouse',780,-656,140,46);O('gtower',742,-650,34,34);O('gtower',924,-650,34,34);
 O('bridge',BRIDGE.x,BRIDGE.y-8,BRIDGE.w,8);O('pylon',BRIDGE.x-14,BRIDGE.y-11,10,10);O('pylon',BRIDGE.x+BRIDGE.w+4,BRIDGE.y-11,10,10);
 O('panel',PANEL.x-6,PANEL.y-4,12,8);
+}
+
+/* ---------- Depot 9 (the rework, docs/rework-draft.md, Bryan's round 2: "let's just make it one building. A weapons lab and
+   production area"): where the data center and the fortress were, the WEAPONS LAB & PRODUCTION building, walls cut away like
+   the warehouse's (no roof): the production floor west of a partition (the line: CASING, MOTORS, GUIDANCE, WARHEADS, its
+   conveyor, finished missiles on racks), the stores and loading bay east of it with the lift down to the lab (interior, to
+   come). Doors: a man door and the bay door in the south wall, one in the east wall, one in the north wall onto the platform.
+   North of it the rail spur and the missile train (the way out). What happens here: depot.js. ---------- */
+const DEP={x0:60,x1:720,y0:-680,y1:-470,mid:440,line:-612};
+const DEP_ZONE={x0:70,x1:710,y0:-670,y1:-480};
+if(DEPOT){
+  O('wall',60,-680,540,10);O('wall',650,-680,70,10);                                     // north, the platform door 600-650
+  O('wall',60,-480,60,10);O('wall',160,-480,400,10);O('wall',630,-480,90,10);            // south, the man door 120-160, the bay door 560-630
+  O('wall',60,-670,10,190);                                                              // west
+  O('wall',710,-670,10,90);O('wall',710,-540,10,60);                                     // east, its door -580 to -540
+  O('wall',440,-670,10,70);O('wall',440,-555,10,75);                                     // the partition, its gap -600 to -555
+  for(const[i,n]of['casing','motors','guidance','warheads'].entries())O('machine',95+i*82,-652,52,36,{name:n});   // the line's stations
+  O('conveyor',88,-612,342,10);                                                          // the belt in front of them (half cover)
+  O('mrack',110,-532,120,14);O('mrack',270,-532,120,14);                                 // finished missiles on their cradles
+  O('crate',470,-660,30,24);O('crate',540,-646,36,26);O('crate',470,-520,26,22);O('crate',600,-524,30,26);O('pallet',520,-560,26,18);
+  O('liftshaft',640,-670,60,48);                                                         // the lift down to the lab
+  // the train on the spur, east to west: the loco, two flatcars of tarped missiles, the refrigerated car, the guard van
+  for(const[car,x,w]of[['loco',850,100],['flat',738,104],['flat',626,104],['reefer',514,104],['van',420,86]])O('tcar',x,-748,w,26,{car});
+}
 // decoration that doesn't block anything
 const decor=[{kind:'wire',x0:360,x1:700,y:-348},{kind:'flood',x:370,y:-436},{kind:'flood',x:610,y:-436}];
 // paths drawn on the ground (from the bridge north to the depot, the data center and the fortress)
@@ -196,7 +221,7 @@ function objHeight(o){
   if(o.kind==='crate')return o.w*o.h>=400?14:11;
   if(o.kind==='container')return 26*(o.stack||1);
   return{barricade:11,fwall:22,wall:24,window:24,truck:24,rack:20,barrel:10,pallet:7,barrier:8,sandbag:9,jeep:12,gate:18,booth:34,tower:46,tank:32,armor:20,office:90,garage:26,bridge:74,pylon:80,panel:12,gatehouse:110,gtower:130,car:12,core:18,desk:9,dcblock:60,rail:7,pbwall:11,wtower:50,relay:72,
-    owall:14,iwall:12,cabinet:14,pillar:14,liftwall:14,steeldoor:14,liftdoor:14,carddoor:14,xfmr:20,ctank:30,console:12,counter:10,copier:9,sofa:6,planter:8,terminal:9,lab:9,bars:14,cliff:60,rock:8,twall:18,fan:18,rubble:22,parapet:9,bunk:16,locker:18,table:8,acunit:10,vent:7,plinth:4,bench:5,bus:26}[o.kind]||0;   // inside walls are drawn cut away at waist height
+    owall:14,iwall:12,cabinet:14,pillar:14,liftwall:14,steeldoor:14,liftdoor:14,carddoor:14,xfmr:20,ctank:30,console:12,counter:10,copier:9,sofa:6,planter:8,terminal:9,lab:9,bars:14,cliff:60,rock:8,twall:18,fan:18,rubble:22,parapet:9,bunk:16,locker:18,table:8,acunit:10,vent:7,plinth:4,bench:5,bus:26,machine:30,conveyor:9,mrack:12,liftshaft:40,tcar:30}[o.kind]||0;   // inside walls are drawn cut away at waist height
 }
 // Leaning round a corner: when a full object close by blocks the line to (tx,ty), step 8 or 14 sideways past its edge.
 const PEEK_REACH=[8,14],PEEK_NEAR=22;

@@ -49,7 +49,7 @@ function landTick(dt){
     p.inBoat=false;p.elev=0;const q={x:p.x,y:DOCK.quay-10},path=findPath(q.x,q.y,p.start.x,p.start.y);
     p.path=[q,...(path||[p.start])];p.lastOrder=simT;
   });
-  startMissionAreas();if(LEVEL===3){startOutage(0);outageIntro();}else banner('Ashore. Get into the Bio Lab, up north. The warehouse ahead is guarded.',3200);hud();
+  startMissionAreas();if(LEVEL===3&&DEPOT){depNight();depIntro();}else if(LEVEL===3){startOutage(0);outageIntro();}else banner('Ashore. Get into the Bio Lab, up north. The warehouse ahead is guarded.',3200);hud();
   setTimeout(()=>{if(state==='play'&&typeof gen==='function'){const a=players.find(p=>p.id==='A1'&&alive(p));if(a)chat('dark',60,gen(a,'dark'));}},2600);   // "Let's go dark" (chatter.js)
 }
 
@@ -77,7 +77,7 @@ function outageIntro(){   // the pan up to the Bio Lab and back, then the outage
     setTimeout(()=>{if(state==='play'&&commsDown())notice('Lights and comms are out','They\'re being repaired. Work quickly.',5600);},1300);},3400);
 }
 function outageTick(){
-  if(!outage||LEVEL!==3)return;const el=simT-outage.t0;
+  if(!outage||LEVEL!==3||outage.dep)return;const el=simT-outage.t0;
   if(!outage.comms&&el>=OUT_T.comms){outage.comms=true;
     const x=DC_DOOR.x+DC_DOOR.w/2,y=DC.y+DC.h+20;if(typeof sfxPA==='function')sfxPA(MAPID==='out'?x:null,MAPID==='out'?y:null);
     setTimeout(()=>{if(state==='play'&&typeof sfxSiren==='function')sfxSiren(x,y);},1200);
