@@ -15,7 +15,7 @@
 const DEP_T={chain:1.6,alarm:2.2,backup:60};
 const dep={set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false};
 const depOn=()=>DEPOT&&LEVEL===3&&MAPID==='out';
-function resetDepot(){if(typeof labReset==='function')labReset();Object.assign(dep,{set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,said:{},chain:null,warned:0,torchT:0});depDetBtn();}
+function resetDepot(){if(typeof labReset==='function')labReset();Object.assign(dep,{set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,said:{},chain:null,warned:0,torchT:0,ride:null,say:null,done:false});if(typeof document!=='undefined')document.body.classList.remove('depcine');depDetBtn();}
 
 /* ---------- the night: power and comms from the ledger ---------- */
 function depNight(){   // at the start (from waves.js's landing end, and a Continue)
@@ -51,6 +51,7 @@ function depSites(){   // two things to use on the big map (interior.js's ACTS, 
 }
 function depTick(dt){
   if(!depOn()||state!=='play')return;
+  if(dep.ride){depRideTick(dt);depHud();return;}   // (on the train: the ride and the ending)
   useTick(dt);   // (the things to use on the big map: the charges, the lift: interior.js)
   for(const s of DEP_C4)if(!dep.set[s.k]&&c4s.some(c=>c.site.id==='c4-'+s.k)){dep.set[s.k]=true;depSet(s.k);}
   if(dep.chain)for(let i=dep.chain.length-1;i>=0;i--){const p=dep.chain[i];if(simT<p.at)continue;dep.chain.splice(i,1);explode(p.x,p.y,players[0],false,62,110);tankFires.push({x:p.x,y:p.y,r:20,t0:simT,puffs:[],emit:0});shake(1);}
@@ -98,7 +99,7 @@ function depAlarm(){   // Bryan: "when the C4 objectives are complete, alarms ar
   setTimeout(()=>{if(state==='play'&&depOn())banner('Backup in one minute. Get to the train, north of the building.',3600);},2600);
 }
 function depBackup(){   // eight men in from the east end of the road and of the platform, hunting
-  dep.backup.came=true;
+  dep.backup.came=true;dep.backup.fought=true;
   const ups=players.filter(p=>alive(p)),cx=ups.length?ups.reduce((a,p)=>a+p.x,0)/ups.length:500,cy=ups.length?ups.reduce((a,p)=>a+p.y,0)/ups.length:-560,lk={x:cx,y:cy};
   const spots=[[972,-262],[972,-288],[972,-312],[950,-276],[972,-640],[972,-668],[950,-650],[950,-300]];
   let first=null;
@@ -227,7 +228,7 @@ function depCar(o,cx,cz,M){
     addMesh(new T.BoxGeometry(L-4,26,D),M.reefer,cx,22,cz);
     for(let x=-L/2+8;x<L/2-6;x+=8)addMesh(new T.BoxGeometry(.8,25,D+.6),M.steel,cx+x,22,cz);
     addMesh(new T.BoxGeometry(16,10,D-6),M.dark,cx-L/2+12,40,cz);
-    addMesh(new T.BoxGeometry(22,20,.8),M.steel,cx,20,cz+D/2+.5);addMesh(new T.BoxGeometry(2,8,1.2),M.dark,cx+8,20,cz+D/2+1);
+    o.door=addMesh(new T.BoxGeometry(22,20,.8),M.steel,cx,20,cz+D/2+.5);addMesh(new T.BoxGeometry(2,8,1.2),M.dark,cx+8,20,cz+D/2+1);   // (its door slides open in the ending)
     const lbl=depLabel('BAY C');lbl.position.set(cx-22,28,cz+D/2+.6);scene.add(lbl);if(meshOwner)(meshOwner.meshes=meshOwner.meshes||[]).push(lbl);
   }else{   // the guard van
     addMesh(new T.BoxGeometry(L-4,22,D),M.rust,cx,19,cz);
@@ -256,3 +257,159 @@ function depHint(){
   return'The containers along the canal are the quiet way north. Wait for the jeep on the road to pass, then cross. The building\'s man door is at its south-west corner, west of the gate line; the bay door is east of it.';
 }
 function depBind(){const b=$('#depDet');if(b)b.addEventListener('click',()=>depDetonate());}
+
+/* ---------- out by the train, and the ending (Bryan, round 2: "The train evacuation should be the way out... after exiting with
+   the train we see the units sitting and talking about the mission (maybe it can talk specifically about events the player chose
+   to do) probably text bubbles are best for now... After the conversation, a knock on the fridge happens. If the player completed
+   the optional mission than they cautiously go to the door and open it with the door as cover, a zombie sprints out and runs
+   towards the other units and is shot up and killed. The squad examine the body, and the mission ends. If the optional objective
+   was not complete, the squad mate opens the door and a zombie jumps on the unit and bites him. The other squad mates kill the
+   zombie and the bitten unit survives (but will turn on the next level)").
+   TRAIN: a way through on the platform by the first flatcar (depTrainGather), open once the line's blown; everyone who's up there
+   (the wounded carried) and they climb on and sit (the dinghy's seated pose, u.inBoat), the train pulls out east (every car's
+   meshes and the men on it moved along the rails), a fade; then the train stopped in the dark east of the building (DEP_RIDE.stop),
+   their men gone, the HUD hidden (body.depcine), and the talk in bubbles over the speakers (depLines: from what this player did);
+   then three knocks on the refrigerated car and one of the two endings (depKnock); then Mission complete and the report.
+   dep.ride: {ph, t, shift, lines, i, z (the thing in the car), victim}. ---------- */
+const DEP_RIDE={zone:{x0:618,x1:738,y0:-718,y1:-688},stop:260,line:3.6};
+function depTrainGather(){
+  if(!depOn()||state!=='play'||dep.ride)return null;
+  const need=players.filter(alive),down=players.some(p=>p.downed&&!p.carriedBy);
+  return{key:'train',z:DEP_RIDE.zone,ready:need.length>0&&need.every(p=>inZone(p,DEP_RIDE.zone)),go:'GET ON',title:'TRAIN',at:{x:678,y:-700},dir:-Math.PI/2,need,
+    why:!dep.blown?'BLOW THE LINE FIRST':down?'CARRY THE WOUNDED':null,fn:()=>depBoard()};
+}
+const depBusy=()=>!!dep.ride;
+function depSeats(shift){const s=[];for(const y of[-741,-729])for(let k=0;k<4;k++)s.push({x:640+k*24+shift,y});return s;}
+function depBoard(){
+  if(dep.ride)return;dep.ride={ph:'board',t:0,shift:0};
+  select([]);preview=null;mode=null;contact=false;clearTeams();
+  for(const e of enemies)if(!e.dead)e.stunT=1e9;   // (they can't catch a train: nobody fires on it)
+  const ride=players.filter(p=>!p.dead),seats=depSeats(0);
+  ride.forEach((p,i)=>{const s=seats[i%seats.length];if(p.carriedBy){p.carriedBy.carry=null;p.carriedBy=null;}Object.assign(p,{path:[],inBoat:true,elev:11,x:s.x,y:s.y,ang:Math.PI/2,lastOrder:simT+999});});
+  dep.ride.who=ride;banner('Everyone on. Go, go!',2200);hud();
+}
+function depCars(dx){   // the train along the rails by dx: its cars' meshes, and whoever's on it
+  for(const o of objs)if(o.kind==='tcar'&&o.meshes)for(const m of o.meshes)m.position.x+=dx;
+  for(const p of dep.ride.who||[])p.x+=dx;
+  dep.ride.shift+=dx;
+}
+function depRideTick(dt){
+  const R=dep.ride;if(!R)return;R.t+=dt;
+  for(const p of R.who)p.lastOrder=simT+999;
+  if(R.ph==='board'&&R.t>1.4){R.ph='roll';R.t=0;}
+  else if(R.ph==='roll'){
+    const v=Math.min(70,R.t*18);depCars(v*dt);
+    camT.x+=(R.who[0].x-camT.x)*Math.min(1,dt*3);camT.z+=(R.who[0].y+40-camT.z)*Math.min(1,dt*3);
+    if(R.shift>170&&!R.faded){R.faded=true;fadeThen(()=>depRideStop());}
+  }else if(R.ph==='talk'){
+    if(R.t>=R.next){const L=R.lines[R.i++];if(!L){R.ph='knock';R.t=0;R.k=0;}else{depSay(L.who,L.text);R.next=R.t+Math.max(2.6,DEP_RIDE.line*Math.min(1.4,L.text.length/60));}}
+  }else if(R.ph==='knock'){
+    if(R.k<3&&R.t>1.4+R.k*.55){R.k++;if(typeof sfxClang==='function')sfxClang(566+R.shift,-722);shake(.15);if(R.k===3)depSay(depLead(),'…');}
+    if(R.t>3.6){R.ph='end';R.t=0;depEnding();}
+  }else if(R.ph==='end')depEndTick(dt);
+}
+function depLead(){return dep.ride.who.find(p=>p.id==='A1'&&alive(p))||dep.ride.who.find(alive);}
+function depRideStop(){   // the train stopped in the dark, later: their men gone, a close camera, the HUD hidden, the talk
+  const R=dep.ride;
+  for(const u of units.slice())if(u.side==='E'){if(u.m&&u.m.g.parent)u.m.g.parent.remove(u.m.g);if(u.slight)u.slight.visible=false;if(u.cone)u.cone.visible=false;}
+  units=units.filter(u=>u.side!=='E');enemies=[];reinf=null;if(dep.backup)dep.backup.came=true;
+  depCars(DEP_RIDE.stop-R.shift);
+  const seats=depSeats(DEP_RIDE.stop);R.who.forEach((p,i)=>{const s=seats[i%seats.length];Object.assign(p,{x:s.x,y:s.y,downed:false,hp:Math.max(p.hp,30),sup:0});});
+  camT={x:900,z:-700};zoom=4.2;yaw=0;clampCam();updateCamera();
+  document.body.classList.add('depcine');$('#outChip').hidden=true;$('#notice').hidden=true;$('#banner').classList.remove('show');callouts=[];bubbles=[];
+  R.ph='talk';R.t=0;R.next=1.2;R.i=0;R.lines=depLines();
+  bigText('Later. Somewhere east','clear');
+}
+function depSay(u,text){if(!u)return;dep.say={u,text,t0:performance.now(),ms:Math.max(2400,DEP_RIDE.line*1000*Math.min(1.4,text.length/60))};}
+// what they talk about: what this player did (the intel, the lab's finds, who went down, how loud it got, their backup)
+function depLines(){
+  const W=dep.ride.who.filter(alive),by=id=>W.find(p=>p.id===id),A1=by('A1')||W[0],A2=by('A2')||W[1]||A1,B1=by('B1')||W[2]||A2,B2=by('B2')||W[3]||B1;
+  const L=[],down=players.filter(p=>p.stats&&p.stats.downs>0),lost=players.filter(p=>p.dead);
+  const intel=typeof ops!=='undefined'&&ops.intel,guns=Object.keys(lab.guns||{}),read=Object.keys(lab.docs||{});
+  L.push({who:A1,text:'That\'s the line gone. Depot 9 won\'t ship another missile.'});
+  L.push(typeof alertMax!=='undefined'&&alertMax<1?{who:B1,text:'In and out. They didn\'t know we were there until it went up.'}:{who:B1,text:'Not exactly quiet back there.'});
+  if(lost.length)L.push({who:B2,text:`We lost ${lost.map(p=>p.name).join(' and ')}. Nobody says it was worth it.`});
+  else if(down.length)L.push({who:B2,text:`${down[0].name} went down back there. Too close.`});
+  else L.push({who:B2,text:'Nobody hit. I\'ll take it.'});
+  if(intel){L.push({who:A2,text:'And we\'ve got their files. The journals, the research. All of it.'});
+    L.push({who:A1,text:read.includes('brandt')?'Brandt wrote a man shot through the lung kept fighting for twenty minutes.':'Command\'s going to want to read every page.'});}
+  else L.push({who:A2,text:'Shame about the lab. Whatever they had down there, it\'s still down there.'});
+  if(guns.length)L.push({who:B1,text:`This ${WEAPON[guns[0]].label} though. Never seen one like it.`});
+  L.push(dep.backup&&dep.backup.fought?{who:B2,text:'Their backup came in hot. We got out just in time.'}:{who:B2,text:'Gone before their backup even got there.'});
+  if(read.includes('lazarus'))L.push({who:A2,text:'That log said keep the refrigerated car cold. And never open it.'});
+  L.push({who:A1,text:'Get some rest. Long way home.'});
+  return L.filter(l=>l.who);
+}
+/* the endings */
+function depEnding(){
+  const R=dep.ride,intel=typeof ops!=='undefined'&&ops.intel,W=R.who.filter(alive),A1=depLead();
+  R.intel=!!intel;R.e={t:0,ph:0};
+  for(const p of W)Object.assign(p,{inBoat:false,elev:0});
+  const door={x:566+R.shift,y:-716};R.door=door;
+  if(intel){   // cautious: two either side of the door, one opening it from behind it, the rest covering
+    const opener=W.find(p=>p.id==='A2')||W.find(p=>p!==A1)||A1,cover=W.filter(p=>p!==opener);
+    R.opener=opener;depSay(A1,'From the cold car. Their files said test subjects. Careful. Take it slow.');
+    const spots=[{x:door.x-28,y:-704},{x:door.x+4,y:-650},{x:door.x+40,y:-652},{x:door.x-30,y:-660},{x:door.x+70,y:-660},{x:door.x-60,y:-662},{x:door.x+20,y:-630}];
+    opener.path=[{x:p0(opener).x,y:-706},{x:door.x+30,y:-708}];cover.forEach((p,i)=>{const s=spots[i%spots.length];p.path=[{x:p.x,y:-706},s];});
+  }else{   // careless: one of them goes to open it, the others hang back
+    const v=W.find(p=>p.id==='B1')||W.find(p=>p!==A1)||A1;R.victim=v;
+    depSay(v,'Probably a stowaway. I\'ve got it.');
+    v.path=[{x:v.x,y:-706},{x:door.x+2,y:-706}];W.filter(p=>p!==v).forEach((p,i)=>{p.path=[{x:p.x,y:-706},{x:door.x+30+i*24,y:-668+(i%2)*12}];});
+  }
+}
+function p0(p){return{x:p.x,y:p.y};}
+function depZombie(x,y){   // one of their test subjects out of the cold car: a man in a lab coat, very fast, no gun
+  const z=mk('E','E','Z1','Subject 11',x,y,Math.PI/2);Object.assign(z,{kind:'sci',sci:true,weapon:null,noGun:true,hp:40,alerted:true,spdK:2.6,zombie:true,grenade:0,revealT:1e9,seen:true});makePerson(z);
+  units.push(z);enemies=units.filter(u=>u.side==='E');return z;
+}
+function depEndTick(dt){
+  const R=dep.ride,E=R.e;E.t+=dt;const W=R.who.filter(alive),door=R.door;
+  for(const p of W)p.lastOrder=simT+999;
+  if(R.intel){
+    if(E.ph===0&&E.t>3.2&&W.every(p=>!p.path.length)){E.ph=1;E.t=0;depSay(R.opener,'On three. One, two…');}
+    else if(E.ph===1&&E.t>2.2){E.ph=2;E.t=0;depDoor(R);R.z=depZombie(door.x,door.y);const tg=W.filter(p=>p!==R.opener).sort((a,b)=>hyp(a.x-door.x,a.y-door.y)-hyp(b.x-door.x,b.y-door.y))[0];R.z.path=[{x:tg.x,y:tg.y}];if(typeof sfxScream==='function')sfxScream(door.x,door.y);}
+    else if(E.ph===2){depFire(R,W.filter(p=>p!==R.opener),E.t>.25);if(E.t>.9&&!R.z.dead)damage(R.z,999,W[0]);if(R.z.dead&&E.t>1.2){E.ph=3;E.t=0;R.lines=depExamine(W);R.i=0;R.next=.6;R.lt=0;}}
+    else if(E.ph===3)depLinesTick(R,()=>depFinish(false),dt);
+  }else{
+    const v=R.victim;
+    if(E.ph===0&&E.t>2&&!v.path.length){E.ph=1;E.t=0;depDoor(R);R.z=depZombie(door.x,door.y-2);R.z.path=[{x:v.x,y:v.y-4}];if(typeof sfxScream==='function')sfxScream(door.x,door.y);}
+    else if(E.ph===1){if(E.t>.35&&!E.hit){E.hit=true;v.stunT=simT+2.2;v.hp=Math.max(20,v.hp-28);v.hitFlash=1;if(typeof sfxPain==='function')sfxPain(v);bubble(v,'Get it off me!',C.bad);}
+      depFire(R,W.filter(p=>p!==v),E.t>.7);if(E.t>1.5&&!R.z.dead)damage(R.z,999,W.find(p=>p!==v)||v);if(R.z.dead&&E.t>1.8){E.ph=2;E.t=0;v.bitten=true;R.lines=depBitten(W,v);R.i=0;R.next=.8;R.lt=0;}}
+    else if(E.ph===2)depLinesTick(R,()=>depFinish(v),dt);
+  }
+}
+function depFire(R,list,go){if(!go||!R.z||R.z.dead)return;for(const p of list){if((p.cool=(p.cool||0))>0)continue;const L=fireLine(p,R.z);if(L){burst(p,R.z,L);p.cool=.35;}}}
+function depDoor(R){const o=objs.find(o=>o.kind==='tcar'&&o.car==='reefer');if(o&&o.door)o.door.position.x+=18;if(typeof sfxClang==='function')sfxClang(R.door.x,R.door.y);}
+function depLinesTick(R,done,dt){R.lt=(R.lt||0)+dt;if(R.lt>=R.next){const L=R.lines[R.i++];if(!L){done();R.lines=[];return;}depSay(L.who,L.text);R.next=R.lt+Math.max(2.6,DEP_RIDE.line*Math.min(1.4,L.text.length/60));}}
+function depExamine(W){
+  const by=id=>W.find(p=>p.id===id)||W[0];
+  return[{who:by('B2'),text:'That\'s one of their test subjects. Look at its eyes.'},{who:by('A2'),text:'Subject 11. It was in the log. Clinically dead at two a.m.'},
+    {who:by('B1'),text:'Dead men don\'t knock.'},{who:by('A1'),text:'Bag the files and photograph that thing. Command needs to see this.'}];
+}
+function depBitten(W,v){
+  const o=W.filter(p=>p!==v),by=id=>o.find(p=>p.id===id)||o[0]||v;
+  return[{who:v,text:'It bit me! The thing bit me!'},{who:by('B2'),text:'Let me see. It\'s not deep. You\'ll be fine.'},{who:by('A1'),text:'What the hell was that?'},
+    {who:by('A2'),text:'Whatever they were making in there. And we didn\'t take their files.'},{who:v,text:'I\'m fine. I\'m fine.'}];
+}
+function depFinish(bitten){
+  if(state!=='play')return;
+  if(bitten&&typeof ops!=='undefined'){ops.bitten=bitten.id;opsSave();}
+  opsDone('wh');dep.done=true;
+  document.body.classList.remove('depcine');dep.say=null;
+  state='end';setStatus();bigText('Mission complete!','complete');setTimeout(()=>{dep.ride=null;showAAR();},2600);
+}
+// the talk's bubbles: over the speaker, wrapped, his name on top (drawn from mission.js's overlay)
+function depDraw(now){
+  if(!depOn())return;
+  if(dep.ride&&dep.say){const S=dep.say,age=performance.now()-S.t0;if(age>S.ms){dep.say=null;return;}
+    const u=S.u;toSBack=false;const[ax,ay0]=toS(u.x,u.y,30);if(toSBack)return;
+    ox.save();ox.font=`600 13px ${HUDFONT}`;const words=S.text.split(' '),lines=[];let cur='';
+    for(const w of words){const t=cur?cur+' '+w:w;if(ox.measureText(t).width>220&&cur){lines.push(cur);cur=w;}else cur=t;}lines.push(cur);
+    const w=Math.max(...lines.map(l=>ox.measureText(l).width),ox.measureText(u.name).width)+20,h=lines.length*17+26,A=Math.min(1,age/150,(S.ms-age)/300);
+    let x0=clamp(ax-w/2,8,cw-w-8),y0=clamp(ay0-h-26,40,ch-h-60);
+    ox.globalAlpha=A;ox.fillStyle='rgba(245,246,240,.96)';ox.strokeStyle='rgba(20,24,28,.9)';ox.lineWidth=1.5;
+    ox.beginPath();ox.roundRect?ox.roundRect(x0,y0,w,h,8):ox.rect(x0,y0,w,h);ox.fill();ox.stroke();
+    ox.beginPath();ox.moveTo(clamp(ax,x0+12,x0+w-12)-7,y0+h);ox.lineTo(clamp(ax,x0+12,x0+w-12)+7,y0+h);ox.lineTo(ax,Math.min(ay0-6,y0+h+16));ox.closePath();ox.fill();
+    ox.fillStyle=u.team==='B'?'#b86a1e':'#2a73b8';ox.font=`800 10px ${HUDFONT}`;ox.textAlign='left';ox.fillText(u.name.toUpperCase(),x0+10,y0+15);
+    ox.fillStyle='#16191c';ox.font=`600 13px ${HUDFONT}`;lines.forEach((l,i)=>ox.fillText(l,x0+10,y0+32+i*17));ox.restore();}
+}

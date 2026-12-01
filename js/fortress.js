@@ -237,7 +237,7 @@ const HQ_TALK=[['sci',"She's dead. You actually killed her."],['lead',"No thanks
   ['sci',"Why would I help you?"],['lead',"Because the next thing that hatches won't care whose side you're on."],
   ['sci',"Fine. What do you need?"],['lead',"Power. A working lab. And everything you know about those things."]];
 let hqEnd=null;
-const endingBusy=()=>!!hqEnd&&hqEnd.ph!=='done'||roadBusy()||(typeof hqManage==='function'&&hqManage());   // (and the Headquarters once it's finished: managed, nobody ordered, base.js)   // (and the road east's first look and talk: road.js)
+const endingBusy=()=>!!hqEnd&&hqEnd.ph!=='done'||roadBusy()||(typeof depBusy==='function'&&depBusy())||(typeof hqManage==='function'&&hqManage());   // (and the Headquarters once it's finished: managed, nobody ordered, base.js)   // (and the road east's first look and talk: road.js)
 function hqEndTick(){   // (every tick once she's dead: hqTickWin)
   const E=hqEnd;if(!E||E.ph!=='out')return;const f=E.fetch;
   if(!f.away&&(f.y>946||simT-E.t>14)){f.away=true;f.path=[];E.t=simT;}   // out of the door, into the dark

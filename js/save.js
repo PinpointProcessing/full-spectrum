@@ -10,8 +10,10 @@ const STAGES={wh:'Warehouse cleared',br:'Bridge cleared',maze:'Container yard cl
 const STAGE_OBJ={wh:3,br:3,maze:3,dco:3,dci:3,sci:4,hqf:4,dc:5,gate:5,won:5,base:6,road:7,hill:8,summit:8,home:9};   // obj (mission.js) after each
 const STAGE_AT={wh:{x:300,y:430},br:{x:350,y:30},maze:{x:140,y:-10},dco:{x:600,y:-330},dci:{x:245,y:-410},sci:{x:245,y:-410},hqf:{x:860,y:-462},dc:{x:700,y:-470},gate:{x:850,y:-470},won:{x:850,y:-470},base:{x:500,y:600},road:{x:850,y:-392},hill:{x:1520,y:-275},summit:{x:1520,y:-275},home:{x:1290,y:-280}};   // (hqf: at the drawbridge with the scientists, before the bio scanner: monsters.js's hqfTick)
 const AREA_STAGE=['wh','br','maze','dco'];   // the areas' checkpoints (AREAS in mission.js)
+const DEP_STAGES=['wh','br','maze','dco'];   // (the rework: Depot 9's checkpoints are the areas south of the building; a save from past the warehouse in the old game isn't read)
 function readSave(){
-  try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&STAGES[s.stage])return s;}catch(e){}
+  try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&STAGES[s.stage]&&(!DEPOT||DEP_STAGES.includes(s.stage)))return s;}catch(e){}
+  if(DEPOT)return null;
   try{const o=JSON.parse(localStorage.getItem('warehouseYard.save.v2'));if(!o)return null;   // a save from before the checkpoints: carried over (Bryan was in the data center)
     const stage={wh:'wh',br:'br',dep:'maze',dco:'dco',sci:'sci',key:'sci',dc:'dc'}[o.stage];if(!stage)return null;
     return Object.assign({},o,{v:3,stage,cleared:{wh:[0],br:[0,1],maze:[0,1,2]}[stage]||[0,1,2,3]});}catch(e){return null;}

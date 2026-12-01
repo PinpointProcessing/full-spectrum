@@ -101,6 +101,7 @@ function statusText(u){
   if(u.cargo)return['Carrying '+u.cargo.label.toLowerCase(),''];   // (Level 4's parts: level4.js)
   if(u.onGun)return['On the gun',''];
   if(u.climb)return['Climbing',''];
+  if(u.bitten&&!u.dead&&!u.downed)return['Bitten','pin'];   // (the ending without the intel: depot.js)
   if(u.onTower)return[u.weapon==='sniper'?'Sniping':'On the tower',''];
   if(u.climbGo)return['To the tower',''];
   if(u.manGo)return['To the gun',''];

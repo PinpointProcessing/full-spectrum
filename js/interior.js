@@ -420,7 +420,7 @@ function gatherZone(){
   if(MAPID==='out'&&!DEPOT&&obj===3&&!sciOut)L.push({key:'dc',z:DC_ENTER,ready:enterReady(),go:'GO IN',title:'BIO LAB',at:{x:DC_DOOR.x+DC_DOOR.w/2,y:DC_ENTER.y0+12},dir:-Math.PI/2,need:players.filter(alive),locked:dcLocked(),fn:()=>enterBuilding()});
   if(MAPID==='in'&&detained().length){const z=zoneOf(IN.floors.GF,'exit');if(z){const sci=detained().some(c=>floorOf(c.x,c.y)==='GF'),down=players.some(p=>p.downed&&!p.offMap&&!p.carriedBy);
     L.push({key:'leave',z,ready:exitReady(),go:'GO OUT',title:'OUTSIDE',at:{x:(z.x0+z.x1)/2,y:z.y1-14},dir:Math.PI/2,need:players.filter(p=>alive(p)&&!p.offMap),why:!sci?'BRING A SCIENTIST DOWN':down?'CARRY THE WOUNDED':null,fn:()=>exitBuilding()});}}
-  for(const f of[roadGather,gateExit,boatExit,typeof depGather==='function'?depGather:null,typeof labGather==='function'?labGather:null]){const r=typeof f==='function'?f():null;if(r)L.push(...(Array.isArray(r)?r:[r]));}   // (out of the finished Headquarters, the tunnel's ends, the hill's: road.js, level4.js; the drawbridge: monsters.js; the boats out: below)
+  for(const f of[roadGather,gateExit,boatExit,typeof depGather==='function'?depGather:null,typeof labGather==='function'?labGather:null,typeof depTrainGather==='function'?depTrainGather:null]){const r=typeof f==='function'?f():null;if(r)L.push(...(Array.isArray(r)?r:[r]));}   // (out of the finished Headquarters, the tunnel's ends, the hill's: road.js, level4.js; the drawbridge: monsters.js; the boats out: below)
   return L;
 }
 const gatherZones=()=>gatherZone();

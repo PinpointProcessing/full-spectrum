@@ -464,3 +464,6 @@ body.ddm .panel,body.ddm .bar>*{visibility:hidden!important}
 /* Depot 9's DETONATE (depot.js): over the sneak/run button, red */
 #depDet{position:absolute;right:8px;bottom:calc(var(--cards-h) + 64px);z-index:3;min-width:120px;min-height:52px;padding:6px 14px;background:#6d140e;border:2px solid #ff6a50;color:#ffe0d8;font-weight:800;letter-spacing:.14em;font-size:15px;animation:depPulse 1s ease-in-out infinite}
 @keyframes depPulse{50%{box-shadow:0 0 18px rgba(255,90,60,.8)}}
+/* the ending on the train (depot.js): the battle HUD hidden */
+body.depcine .panel,body.depcine #cards,body.depcine #gaitBtn,body.depcine #obj,body.depcine #tl,body.depcine #hint,body.depcine #depDet,body.depcine #floors,body.depcine #speed,body.depcine #alert,body.depcine #alertLvl,body.depcine #fitBtn{visibility:hidden}
+body.depcine #banner,body.depcine #status{visibility:hidden}
