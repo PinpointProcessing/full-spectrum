@@ -184,8 +184,14 @@ function leaveLevel2Now(){   // back to the big map at once (a new game, Level 3
   units=[...out.units,...players.filter(p=>!out.units.includes(p))];enemies=units.filter(u=>u.side==='E');civs=[];
   VB={...out.vb};FIT.w=out.fit.w;FIT.h=out.fit.h;fitDist();
 }
-function startLevel2(again){   // from the between-missions screen (or "Try Level 2 again": straight onto the cove, no boat in)
+function startLevel2(again,carry){   // from the between-missions screen (or "Try Level 2 again": straight onto the cove, no boat in)
+  // carry: straight on from Kilo Relay's report (Bryan, after v126: "For the second mission, it should have everyone with the same
+  // weapons. The unit who picked up the sniper now has both. The player moves right into the second mission"): each man keeps the
+  // guns he ended Kilo Relay with (the scout's rifle and his own on his back); the rest as a new mission (health, kit, a new silencer)
+  const kept=carry?Object.fromEntries(players.filter(p=>!p.dead).map(p=>[p.id,{w:p.weapon,w2:p.weapon2}])):null;
   reset();if(typeof applyLoadout==='function')applyLoadout();
+  if(kept)for(const p of players){const k=kept[p.id];if(!k||!k.w)continue;p.weapon=k.w;p.weapon2=k.w2||null;silFit(p);if(p.m&&typeof figRefresh==='function')figRefresh(p);}
+  if(kept)buildCards();
   $('#intro').hidden=true;$('#end').hidden=true;$('#aar').hidden=true;
   enterLevel2();state='play';
   if(again)banner('Power Supply · Hollis Station: shut the station down, then out by the boat in the east.',3200);

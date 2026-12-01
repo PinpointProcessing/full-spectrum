@@ -256,7 +256,8 @@ function l1Acts(){
   // once he's gone, his rifle (SCOUT · TAKE SNIPER RIFLE, as in v125). The id stays 'scout' for both (the tips ask for it).
   ACTS.push({id:'scout',map:'l1',x:L1_SCOUT.x,y:L1_SCOUT.y,r:16,standY:16,solo:true,secs:.3,label:'SCOUT \u00b7 DYING',
     avail:()=>scoutDying()&&scoutCanTalk()&&!l1.words,act:u=>scoutTalk(u)});
-  ACTS.push({id:'rifle',map:'l1',x:L1_RIFLE.x,y:L1_RIFLE.y,r:14,secs:1.5,solo:true,label:'SNIPER RIFLE \u00b7 TAKE IT',
+  ACTS.push({id:'rifle',map:'l1',x:L1_RIFLE.x,y:L1_RIFLE.y,r:14,standY:-10,secs:1.5,solo:true,   // (standY: he takes it from inside the hut, not through the wall)
+   label:'SNIPER RIFLE \u00b7 TAKE IT',
     avail:()=>!l1.scoutUp&&!l1.words,act:u=>scoutUp(u)});
   // C4 at the tower's foot (the rework: Kilo Relay teaches the charge the depot's production line needs; c4.js). Its blast
   // brings the tower down through l1Blast like a rocket's; the RPG and grenades still do it too.
@@ -308,7 +309,7 @@ function scoutUp(u){   // (the name kept: l1.scoutUp is "his rifle's been taken"
   l1.scoutUp=true;const s=L1.scout;
   if(L1&&L1.rifle&&L1.rifle.parent)L1.rifle.parent.remove(L1.rifle);   // (off the wall)
   if(u){if(u.weapon!=='sniper'){u.weapon2=u.weapon||'rifle';u.weapon='sniper';if(u.m)figRefresh(u);}callout(u,'Sniper rifle',C.good);buildCards();}   // (his own gun on his back: the card's SWAP tag, as with the tower's)
-  banner(`${u?u.name+' has':'You have'} the scout's sniper rifle. Now bring down the radio tower: Hayes's RPG.`,3200);hud();
+  banner(`${u?u.name+' has':'You have'} the scout's sniper rifle. Now the radio tower: C4 at its foot, or Hayes's RPG.`,3200);hud();
 }
 function l1Blast(x,y,by){   // (from tankBlast: every grenade and rocket)
   if(MAPID!=='l1'||!L1||!L1.relay||l1.relayDown)return;

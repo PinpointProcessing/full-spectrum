@@ -18,10 +18,14 @@ for(const[w,h]of[[390,760],[1280,720]]){const {page,errors}=await open(b,`http:/
   await page.click('#ops .go');await page.waitForTimeout(600);
   const C=await ev(()=>({lvl:LEVEL,map:MAPID,st:state,hid:document.querySelector('#ops').hidden}));
   ok(C.lvl===1&&C.map==='l1'&&C.hid,`START: Level 1 (${C.map})`);
-  await ev(()=>{if(typeof tutStop==='function')tutStop();heli=null;for(const p of players)p.inHeli=false;l1Win();});await page.waitForTimeout(300);await ev(()=>{showAAR();});await page.waitForTimeout(300);
+  await ev(()=>{if(typeof tutStop==='function')tutStop();heli=null;for(const p of players)p.inHeli=false;const a=players.find(p=>p.id==='A2');a.weapon2=a.weapon;a.weapon='sniper';l1Win();});await page.waitForTimeout(300);await ev(()=>{showAAR();});await page.waitForTimeout(300);
+  const btn=await ev(()=>$('#aarBtn').textContent);ok(/Hollis/.test(btn),`Kilo Relay's report button: ${btn}`);
   await page.click('#aarBtn');await page.waitForTimeout(300);
+  const C2=await ev(()=>({st:state,lvl:LEVEL,map:MAPID,w:players.map(p=>p.id+':'+p.weapon+'/'+(p.weapon2||''))}));
+  ok(C2.st==='play'&&C2.lvl===2&&C2.map==='l2'&&C2.w.includes('A2:sniper/m4s')&&C2.w.filter(x=>/:m4s\/$/.test(x)).length===3,'straight on into Hollis Station, Kowalski with the sniper rifle and his M4 SD, the rest as they were',C2.w);
+  await ev(()=>showOps());
   const D=await ev(()=>({st:state,comms:ops.comms,go:document.querySelector('#ops .go').textContent,pw:opsState('power'),wh:opsState('wh')}));
-  ok(D.st==='ops'&&D.comms&&/POWER/.test(D.go)&&D.pw==='next'&&D.wh==='locked',`after Level 1's report: the map, comms down, ${D.go}`);
+  ok(D.st==='ops'&&D.comms&&/POWER/.test(D.go)&&D.pw==='next'&&D.wh==='locked',`the map then: comms down, ${D.go}`);
   if(OUT)await page.screenshot({path:`${OUT}/ops-${w}-2.png`});
   await page.click('#ops .go');await page.waitForTimeout(500);const E=await ev(()=>({st:state,next:document.querySelector('#eqNext').textContent}));
   ok(E.st==='equip'&&/Power/.test(E.next),`START: the loadout for ${E.next}`);
