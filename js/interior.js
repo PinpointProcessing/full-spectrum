@@ -14,7 +14,8 @@ function dcLocked(){return MAPID==='out'&&(contact||threatOn()||enemies.some(e=>
 let IN=null;            // the interior once built: {L,floors,objs,lamps,hq,units,scene,lights,canvas,tex}
 const STASH={};         // the map that isn't in play
 const IN_HEAR_OPEN=260,IN_HEAR_WALL=110,IN_QUIET=8;   // how far gunfire carries inside, in sight and through walls; s unseen before contact ends
-const IN_OPEN=['GF','B1','1F'];   // the floors in use (all three now: office.js)
+const IN_OPEN=DEPOT?['LB']:['GF','B1','1F'];
+const IN_LAYOUT=()=>DEPOT?LAB_LAYOUT:OFFICE_LAYOUT;   // (the rework: the lab under Depot 9, lab.js; else the office building)   // the floors in use (all three now: office.js)
 
 /* ---------- building it ---------- */
 // the frame minus the floors: invisible full blocks, so nothing between the floors is walkable or gives cover points
@@ -34,7 +35,7 @@ function voidRects(bs,x1=W){   // (x1: the frame's east edge; the Headquarters' 
 // the floors of the map in play, one interface for each map that has them: the office building (here), the Headquarters'
 // upstairs (hqfloors.js), the hill in Level 4 (level4.js): which there are (ids, top first), which one a point is on (of),
 // putting one on screen (set), and their flights of stairs (flights)
-const FLOORS_IN={get ids(){return['1F','GF','B1'].filter(id=>IN.floors[id]&&IN_OPEN.includes(id));},of:(x,y)=>floorOf(x,y),set:(id,at)=>setFloor(id,at),get flights(){return IN.flights;}};
+const FLOORS_IN={get ids(){return['1F','GF','B1','LB'].filter(id=>IN.floors[id]&&IN_OPEN.includes(id));},of:(x,y)=>floorOf(x,y),set:(id,at)=>setFloor(id,at),get flights(){return IN.flights;}};
 function mapFloors(){return MAPID==='in'&&IN?FLOORS_IN:MAPID==='hq'&&HQ&&HQ.floors?FLOORS_HQ:MAPID==='l4'&&L4&&L4.built?FLOORS_L4:null;}
 const offFloor=u=>{const F=mapFloors();return!!F&&F.of(u.x,u.y)!==curFloor;};   // on another floor than the one on screen: not drawn
 const sameFloor=(ax,ay,bx,by)=>{const F=mapFloors();return!F||F.of(ax,ay)===F.of(bx,by);};   // (noise and sight don't cross floors)
@@ -49,6 +50,11 @@ function paintFloors(g,L){
   g.fillStyle='#020304';g.fillRect(0,TOP,W,H-TOP);
   for(const f of L.floors){
     const b=f.bounds;g.fillStyle='#2f3337';g.fillRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);
+    if(f.lab){   // the lab (lab.js): white tiles everywhere, a pale grey grid, the halls a little greyer, a faint shine
+      for(const r of f.rooms||[]){const w=r.x1-r.x0,h=r.y1-r.y0,hall=/hall/i.test(r.name),rr=rng(Math.round(r.x0*5+r.y0*11));g.fillStyle=hall?'#b9bec2':'#d9dde0';g.fillRect(r.x0,r.y0,w,h);
+        for(let x=r.x0;x<r.x1;x+=20)for(let y=r.y0;y<r.y1;y+=20){g.fillStyle=`rgba(0,0,0,${(rr()*.035).toFixed(3)})`;g.fillRect(x,y,20,20);}
+        g.strokeStyle='rgba(60,70,80,.28)';g.lineWidth=1;grid(r,20);if(/cold/i.test(r.name)){g.fillStyle='rgba(150,200,255,.18)';g.fillRect(r.x0,r.y0,w,h);}}
+      continue;}
     for(const r of f.rooms||[]){
       const n=(r.name||'').toLowerCase(),w=r.x1-r.x0,h=r.y1-r.y0,rr=rng(Math.round(r.x0*7+r.y0*3)+99);
       g.save();g.beginPath();g.rect(r.x0,r.y0,w,h);g.clip();g.fillStyle=roomCol(r.name);g.fillRect(r.x0,r.y0,w,h);
@@ -85,7 +91,7 @@ function paintFloors(g,L){
   for(const f of L.floors)for(const z of f.zones||[])if(z.kind==='stairs-down')g.clearRect(z.x0,z.y0,z.x1-z.x0,z.y1-z.y0);   // a hole in the floor: the flight goes down into it (buildFlight)
 }
 function buildInterior(){
-  const L=OFFICE_LAYOUT;
+  const L=IN_LAYOUT();
   IN={L,floors:{},objs:[],lamps:[],hq:[],units:[],acts:[],scene:null,lights:null,canvas:null,tex:null};
   for(const f of L.floors)IN.floors[f.id]=f;
   for(const f of L.floors)for(const o of f.objects)IN.objs.push({kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,full:FULL.has(o.kind),floor:f.id,gate:o.gate});
@@ -95,7 +101,11 @@ function buildInterior(){
   // the light plan (docs/feel-plan.md: rooms you can read): rooms with people in them and the main spaces are lit, a hallway
   // tube sputters, empty rooms are dark or lit only by a red emergency light. One light every 12 m along anything long.
   // (They share the lamp pool like the street lamps.)
-  for(const f of L.floors)for(const r of f.rooms||[]){
+  for(const f of L.floors)if(f.lab)for(const r of f.rooms||[]){   // the lab: every room and hall in hard white light (its own power: the dark doesn't help down here)
+    const w=r.x1-r.x0,h=r.y1-r.y0,n=Math.max(1,Math.round(Math.max(w,h)/110));
+    for(let k=0;k<n;k++){const t=(k+.5)/n;IN.lamps.push({x:w>=h?r.x0+w*t:(r.x0+r.x1)/2,y:w>=h?(r.y0+r.y1)/2:r.y0+h*t,h:30,c:0xeef4ff,i:2.3,d:200,floor:f.id});}
+  }
+  for(const f of L.floors)if(!f.lab)for(const r of f.rooms||[]){
     const w=r.x1-r.x0,h=r.y1-r.y0,n=Math.max(1,Math.round(Math.max(w,h)/120)),floor=f.id,nm=r.name||'',rr=rng(Math.round(r.x0*13+r.y0*7));
     const occupied=(f.posts||[]).some(p=>/rifleman|mg|ambusher|prisoner|strapped|scientist/.test(p.role)&&p.x>=r.x0&&p.x<=r.x1&&p.y>=r.y0&&p.y<=r.y1),main=/lobby|reception|shared|science|turret|stair|lift/i.test(nm),hall=/hall/i.test(nm);
     if(!occupied&&!main&&!hall){if(rr()<.5)IN.lamps.push({x:(r.x0+r.x1)/2,y:r.y0+12,h:22,c:0xff3a2a,i:.7,d:110,floor});continue;}   // empty: dark, or a red emergency light
@@ -158,23 +168,23 @@ function buildInterior(){
     else box(o.w,Math.max(4,hgt),o.h,mat.light,cx,Math.max(4,hgt)/2,cz);
   }
   {const fm={step:ML(0x50555b),nose:ML(0xb79a3c),pit:ML(0x16191c),rail:M(0x8a9097,{metalness:.6,roughness:.4})};for(const z of IN.flights)buildFlight(z,IN.groups[z.floor]||sc,fm);}
-  const hemi2=new T.HemisphereLight(0x7d8aa0,0x120e0a,.15);hemi2.userData.base=.15;sc.add(hemi2);   // dark inside: the lit rooms and the torches carry it (more ambient zoomed out)
+  const lb=L.floors.some(f=>f.lab),hemi2=new T.HemisphereLight(lb?0xe8eef6:0x7d8aa0,lb?0x9aa0a8:0x120e0a,lb?.62:.15);hemi2.userData.base=lb?.62:.15;sc.add(hemi2);   // dark inside: the lit rooms and the torches carry it (more ambient zoomed out)
   const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}
   const mz=[];for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);sc.add(m);mz.push(m);}
   const bl=new T.PointLight(0xffa050,0,280,1.6);sc.add(bl);
   IN.lights={hemi:hemi2,moon:null,lampPool:pool,muzzle:mz,boomL:bl};
-  officeActs();   // the things to use: the computer, the card, the stairs and the lift, the cells, the man on the wall (office.js)
+  if(DEPOT)labActs();else officeActs();   // the things to use: the computer, the card, the stairs and the lift, the cells, the man on the wall (office.js)
 }
 function spawnInterior(){   // the guards at their posts (the men on the landing behind the steel door too), unaware; then the prisoners and scientists (office.js)
   let n=0;
   for(const f of IN.L.floors)if(IN_OPEN.includes(f.id))for(const p of f.posts||[]){
     if(p.role!=='rifleman'&&p.role!=='mg'&&p.role!=='ambusher')continue;
     const r=roomAt(f,p.x,p.y),zone=r?{x0:r.x0+8,x1:r.x1-8,y0:r.y0+8,y1:r.y1-8}:{x0:f.bounds.x0,x1:f.bounds.x1,y0:f.bounds.y0,y1:f.bounds.y1},id='I'+(++n);
-    const u=p.role==='mg'?mgGunner(id,p.x,p.y):hostile(id,p.x,p.y,{zone,ang:p.ang});
+    const u=p.role==='mg'?mgGunner(id,p.x,p.y):hostile(id,p.x,p.y,{zone,ang:p.ang,...(p.weapon?{weapon:p.weapon}:{}),...(p.route?{route:p.route,ri:0,waitT:0}:{})});
     Object.assign(u,{ang:p.ang,jumpy:false,floor:f.id,area:p.group,note:p.note,zone:p.role==='mg'?undefined:zone});
     if(/operator/i.test(p.note||''))addRadioKit(u);   // he can call it in: everyone on the floor comes (hunt.js)
   }
-  spawnCivs();
+  if(!DEPOT)spawnCivs();
 }
 
 /* ---------- going in and out ---------- */
@@ -253,7 +263,7 @@ function enterBuilding(force){   // (force: a Continue from the checkpoint insid
     const going=players.filter(alive);for(const c of going.slice())if(c.carry&&!going.includes(c.carry))going.push(c.carry);   // a man being carried goes in with his carrier
     stashOut(going);
     for(const p of players)p.offMap=!going.includes(p);
-    if(!IN.spawned){restoreObjs();resetOffice();}   // a fresh visit: the doors shut and the gates locked again (office.js)
+    if(!IN.spawned){restoreObjs();if(!DEPOT)resetOffice();}   // a fresh visit: the doors shut and the gates locked again (office.js)
     useMap({objs:IN.objs,hq:IN.hq,slow:[],lamps:IN.lamps,scene:IN.scene,lights:IN.lights});
     tankFires=[];rockets=[];charges=[];
     for(const p of going){moveMesh(p,IN.scene);Object.assign(p,{path:[],peek:null,tk:null,plant:null,supT:null,focus:null,focusTank:null,elev:0,vaultK:0,crawl:false,lx:0,ly:0});}
@@ -262,10 +272,11 @@ function enterBuilding(force){   // (force: a Continue from the checkpoint insid
       if(IN.marked){const g=IN.canvas.getContext('2d');g.setTransform(1,0,0,1,0,-TOP);paintFloors(g,IN.L);IN.tex.needsUpdate=true;IN.marked=false;}
       spawnInterior();IN.spawned=true;IN.units=units.filter(u=>u.side!=='P');}else{for(const u of IN.units){moveMesh(u,IN.scene);units.push(u);}}
     enemies=units.filter(u=>u.side==='E');civs=units.filter(u=>u.side==='C');
-    const gf=IN.floors.GF,ez=zoneOf(gf,'entry-spawn')||{x0:gf.bounds.x0+40,x1:gf.bounds.x1-40,y0:gf.bounds.y1-90,y1:gf.bounds.y1-20},spots=slotsIn(ez,going.length);
+    const gf=IN.floors[IN.L.floors[0].id],ez=zoneOf(gf,'entry-spawn')||{x0:gf.bounds.x0+40,x1:gf.bounds.x1-40,y0:gf.bounds.y1-90,y1:gf.bounds.y1-20},spots=slotsIn(ez,going.length);
     going.forEach((p,i)=>{const s=spots[i]||spots[0]||{x:(ez.x0+ez.x1)/2,y:(ez.y0+ez.y1)/2};p.x=s.x;p.y=s.y;p.ang=-Math.PI/2;});
     contact=false;clearTeams();sel=sel.filter(u=>going.includes(u));cardGroup=cardGroup.filter(u=>going.includes(u));
-    setFloor('GF',{x:(ez.x0+ez.x1)/2,y:(ez.y0+ez.y1)/2-110});zoom=2.4;clampCam();updateCamera();
+    setFloor(gf.id,{x:(ez.x0+ez.x1)/2,y:(ez.y0+ez.y1)/2-110});zoom=2.4;clampCam();updateCamera();
+    if(DEPOT){updateObjUI();setStatus();buildCards();hud();floorChip();return;}   // (the lab: lab.js says its own words)
     objCompleted(1);updateObjUI();setStatus();buildCards();hud();floorChip();
     banner('Find the scientists on the top floor',3000);saveGame('dci');   // getting in is a checkpoint (Bryan): the lobby's medic station and ammo drop are right here
   });
@@ -343,7 +354,7 @@ function alertNear(x,y,msg,ambush,x2,y2,lk,open=IN_HEAR_OPEN,wall=IN_HEAR_WALL,r
 }
 let inQuietT=0;
 function interiorTick(dt){
-  useTick(dt);officeTick(dt);
+  useTick(dt);if(!DEPOT)officeTick(dt);
   if((inQuietT-=dt)>0)return;inQuietT=.5;
   floorChip();   // (contact ending: hunt.js, for both maps)
 }
@@ -409,7 +420,7 @@ function gatherZone(){
   if(MAPID==='out'&&!DEPOT&&obj===3&&!sciOut)L.push({key:'dc',z:DC_ENTER,ready:enterReady(),go:'GO IN',title:'BIO LAB',at:{x:DC_DOOR.x+DC_DOOR.w/2,y:DC_ENTER.y0+12},dir:-Math.PI/2,need:players.filter(alive),locked:dcLocked(),fn:()=>enterBuilding()});
   if(MAPID==='in'&&detained().length){const z=zoneOf(IN.floors.GF,'exit');if(z){const sci=detained().some(c=>floorOf(c.x,c.y)==='GF'),down=players.some(p=>p.downed&&!p.offMap&&!p.carriedBy);
     L.push({key:'leave',z,ready:exitReady(),go:'GO OUT',title:'OUTSIDE',at:{x:(z.x0+z.x1)/2,y:z.y1-14},dir:Math.PI/2,need:players.filter(p=>alive(p)&&!p.offMap),why:!sci?'BRING A SCIENTIST DOWN':down?'CARRY THE WOUNDED':null,fn:()=>exitBuilding()});}}
-  for(const f of[roadGather,gateExit,boatExit]){const r=typeof f==='function'?f():null;if(r)L.push(...(Array.isArray(r)?r:[r]));}   // (out of the finished Headquarters, the tunnel's ends, the hill's: road.js, level4.js; the drawbridge: monsters.js; the boats out: below)
+  for(const f of[roadGather,gateExit,boatExit,typeof depGather==='function'?depGather:null,typeof labGather==='function'?labGather:null]){const r=typeof f==='function'?f():null;if(r)L.push(...(Array.isArray(r)?r:[r]));}   // (out of the finished Headquarters, the tunnel's ends, the hill's: road.js, level4.js; the drawbridge: monsters.js; the boats out: below)
   return L;
 }
 const gatherZones=()=>gatherZone();

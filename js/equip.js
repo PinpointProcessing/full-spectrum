@@ -11,7 +11,7 @@ const LOADOUT_KEY='warehouseYard.loadout.v1';
 const ARMORY={weapon:{m4s:9,rifle:9,hmg:1,shotgun:4,sniper:4},spec:{smoke:8,medkit:2,rpg:1,build:4}};   // (smoke for all eight since v121: the freed men are soldiers, base.js)
 const EQ_OPTS={weapon:['m4s','rifle','hmg','shotgun','sniper'],spec:['smoke','medkit','rpg','build']};
 const eqSpecs=id=>['smoke','medkit','rpg',...(classes[id]==='defender'?['build']:[])];   // (the build kit for a Defender: build.js)
-const eqWeapons=id=>[...(!classes[id]||classes[id]==='specops'?['m4s']:['rifle']),'hmg',...(classes[id]==='assault'?['shotgun']:[]),...(classes[id]==='recon'?['sniper']:[])];   // (the shotgun for Assault, the sniper rifle for Recon: classes.js)
+const eqWeapons=id=>[...(!classes[id]||classes[id]==='specops'?['m4s']:['rifle']),'hmg',...(classes[id]==='assault'?['shotgun']:[]),...(classes[id]==='recon'?['sniper']:[]),...(typeof labArmory==='function'?labArmory():[])];   // (and the upgraded guns brought back from the lab, one of each: lab.js)   // (the shotgun for Assault, the sniper rifle for Recon: classes.js)
 const DEFAULT_LOADOUT={A1:{weapon:'m4s',spec:'smoke'},A2:{weapon:'m4s',spec:'medkit'},B1:{weapon:'m4s',spec:'rpg'},B2:{weapon:'m4s',spec:'medkit'},A3:{weapon:'m4s',spec:'smoke'},A4:{weapon:'m4s',spec:'smoke'},B3:{weapon:'m4s',spec:'smoke'},B4:{weapon:'m4s',spec:'smoke'}};   // (the freed men's since v121: picked at the HQ's command center, base.js)
 let loadout=readLoadout(),EQ=null,eqNext=null;
 function readLoadout(){
@@ -81,7 +81,8 @@ function equipFrame(rdt,now){
 
 /* ---------- the loadout ---------- */
 const EQ_LABEL={m4s:'M4 SD',rifle:'M4',hmg:'M240',shotgun:'Shotgun',sniper:'Sniper',smoke:'Smoke',medkit:'Medkit',rpg:'RPG',build:'Build'};
-function eqIcon(k,v){return k==='weapon'?GUN_SVG[v]:SPECIALS[v].svg;}
+for(const id in WEAPON)if(WEAPON[id].rar){EQ_LABEL[id]=WEAPON[id].label;ARMORY.weapon[id]=1;}   // (the lab's upgraded guns: one each, in their rarity's colour)
+function eqIcon(k,v){return k==='weapon'?GUN_SVG[v]||GUN_SVG[wBase(v)]:SPECIALS[v].svg;}
 let eqBuild=null;   // (what the rows were last built for: rebuilt after a class is picked)
 function buildEquipUI(box=$('#eqRows'),ids=['A1','A2','B1','B2'],o={boat:true}){   // (the boat's four; since v121 the HQ's command center too, all eight: base.js)
   eqBuild=[box,ids,o];for(const r of document.querySelectorAll('.eq-row[data-id]'))if(!box.contains(r))r.remove();box.innerHTML='';
@@ -92,7 +93,7 @@ function buildEquipUI(box=$('#eqRows'),ids=['A1','A2','B1','B2'],o={boat:true}){
     const ck=classes[id];
     row.innerHTML=`<canvas class="eq-face" width="64" height="64"></canvas><div class="eq-who"><b>${id} · ${ck?CLASSES[ck].ab:rankOf(p.level||1).ab}</b><span>${p.name}</span>${o.boat?(ck?'':`<small class="eq-lock">${classesOpen()?'Class · at the HQ':'Class · Unlock HQ first'}</small>`):canPromote(p)?`<button type="button" class="eq-promote" aria-label="Promotion: choose a class for ${p.name}">Promote</button>`:ck?'':`<small class="eq-lock">Lv ${p.level||1} · class at Lv ${CLASS_LEVEL}</small>`}</div>`+
       ['weapon','spec'].map(k=>`<div class="eq-grp" data-k="${k}" role="radiogroup" aria-label="${k==='weapon'?'Weapon':'Special item'}">`+
-        (k==='weapon'?eqWeapons(id):eqSpecs(id)).map(v=>`<button type="button" role="radio" data-v="${v}" style="--ic:${k==='spec'?SPECIALS[v].col:'#c9d2d8'}">${eqIcon(k,v)}<span>${EQ_LABEL[v]}</span><i></i>${ARMORY[k][v]<8?'<em class="eq-n"></em>':''}</button>`).join('')+'</div>').join('');
+        (k==='weapon'?eqWeapons(id):eqSpecs(id)).map(v=>`<button type="button" role="radio" data-v="${v}" style="--ic:${k==='spec'?SPECIALS[v].col:rarOf(v)?rarOf(v).c:'#c9d2d8'}">${eqIcon(k,v)}<span>${EQ_LABEL[v]}</span><i></i>${ARMORY[k][v]<8?'<em class="eq-n"></em>':''}</button>`).join('')+'</div>').join('');
     drawFace(row.querySelector('.eq-face'),p);
     row.addEventListener('click',ev=>{if(ev.target.closest('.eq-promote')){classPicker(id,()=>buildEquipUI(...eqBuild),o.host);return;}const bt=ev.target.closest('button[data-v]');if(!bt||bt.disabled)return;const k=bt.parentElement.dataset.k,v=bt.dataset.v;
       if(!eqFree(k,v,id))return;loadout[id][k]=v;const f=EQ&&EQ.figs.find(u=>u.id===id);if(f){f.weapon=loadout[id].weapon;f.spec=loadout[id].spec;}refreshEquipUI();});

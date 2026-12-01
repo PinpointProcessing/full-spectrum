@@ -30,8 +30,8 @@ const GUN_SVG={
 function gunHTML(u){
   if(!u.weapon)return'<b class="unarmed">Unarmed</b>';   // (a freed prisoner until he picks one up: office.js)
   const sd=u.weapon==='m4s'?silCol(u):null,sdTxt={g:'Silencer good',y:'Silencer worn',r:'Silencer nearly gone',x:'Silencer broken'}[sd];
-  const svg=sd&&sd!=='x'?GUN_SVG.m4s.replace('class="sdtip"',`class="sdtip" data-s="${sd}"`):GUN_SVG[sd==='x'?'rifle':u.weapon];   // (Bryan, after v124: the suppressor itself green, yellow, red: combat.js's silCol)
-  return `<span class="uc-gsvg" title="${sdTxt||''}">${svg}</span><b>${sd==='x'?'M4':WEAPON[u.weapon].label}</b>`+(sd==='x'?`<i class="uc-sd" aria-label="${sdTxt}">BROKEN</i>`:'')+(u.weapon2?`<i class="uc-swap">&#8644; ${WEAPON[u.weapon2].label}</i>`:'');
+  const svg=sd&&sd!=='x'?GUN_SVG.m4s.replace('class="sdtip"',`class="sdtip" data-s="${sd}"`):GUN_SVG[sd==='x'?'rifle':u.weapon]||GUN_SVG[wBase(u.weapon)];   // (Bryan, after v124: the suppressor itself green, yellow, red: combat.js's silCol)
+  return `<span class="uc-gsvg" title="${sdTxt||''}">${svg}</span><b${rarOf(u.weapon)?` style="color:${rarOf(u.weapon).c}"`:''}>${sd==='x'?'M4':WEAPON[u.weapon].label}</b>`+(sd==='x'?`<i class="uc-sd" aria-label="${sdTxt}">BROKEN</i>`:'')+(u.weapon2?`<i class="uc-swap">&#8644; ${WEAPON[u.weapon2].label}</i>`:'');
 }
 function hpCol(u){return u.dead?'#5b636a':u.downed?'#ff3b2a':u.hp>=70?C.good:u.hp>=35?C.warn:'#ff8a3d';}
 function shade(hex,k){const n=parseInt(hex.slice(1),16),f=v=>clamp(Math.round(v*(1+k)),0,255);return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`;}

@@ -15,7 +15,7 @@
 const DEP_T={chain:1.6,alarm:2.2,backup:60};
 const dep={set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false};
 const depOn=()=>DEPOT&&LEVEL===3&&MAPID==='out';
-function resetDepot(){Object.assign(dep,{set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,said:{},chain:null,warned:0,torchT:0});depDetBtn();}
+function resetDepot(){if(typeof labReset==='function')labReset();Object.assign(dep,{set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,said:{},chain:null,warned:0,torchT:0});depDetBtn();}
 
 /* ---------- the night: power and comms from the ledger ---------- */
 function depNight(){   // at the start (from waves.js's landing end, and a Continue)

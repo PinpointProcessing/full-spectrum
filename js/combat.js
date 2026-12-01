@@ -98,6 +98,7 @@ const WEAPON={
   sniper: {label:'Sniper',range:700,n:1,cool:[2.4,3.1],dmg:[85,110],sup:.3,far:true},
   shotgun:{label:'Shotgun',range:200,n:1,cool:[1.1,1.5],sup:.14}},SHOTGUNNERS=[],DEFAULT_WEAPON={A1:'m4s',A2:'m4s',B1:'hmg'};   // (Level 1: Alpha's M4s silenced, since v122 the silencer on the rifle)
 const wOf=u=>WEAPON[u.weapon||'rifle']||WEAPON.rifle;
+const wBase=id=>(WEAPON[id]&&WEAPON[id].base)||id;   // (an upgraded gun from the lab looks and works like its base: lab.js)
 // a second gun (the sniper rifle off the tower: his own goes on his back, mission.js): tap the gun on his card to swap (cards.js)
 function swapWeapon(u){
   if(!u||!u.weapon2||!alive(u)||u.climb||u.carry||u.inVeh)return false;
@@ -109,7 +110,7 @@ function hitChance(s,t,L){
   L=L||lineOf(s,t);
   const ob=s.side==='P'?(s.watch&&inWatch(s,t)?WATCH.bonus:0)+(simT<(s.breachT||0)?BREACH.bonus:0):0;   // Watch and Breach (orders.js)
   const d=hyp(L.tx-L.fx,L.ty-L.fy);
-  const sg=s.weapon==='shotgun';
+  const sg=wBase(s.weapon)==='shotgun';
   const W=wOf(s);let c=sg?1-Math.max(0,d-80)/150:W.far?0.92-d/2600:0.86-d/900;   // a shotgun: near-certain within 8 m, falling off fast beyond; a sniper rifle barely falls off
   c+=W.acc||0;if(s.path.length)c+=W.move||0;
   if(s.longR&&d>420)c-=.28+(d-420)/700;   // (D-Day's hill bunker: it reaches further than the other guns, and sprays past 42 m)
@@ -481,7 +482,7 @@ function burst(u,t,L){
   u.target=t;u.aimT=simT;u.shotAtT=simT;if(u.veh)u.aimA=Math.atan2(L.ty-L.fy,L.tx-L.fx);else{u.ang=Math.atan2(L.ty-L.fy,L.tx-L.fx);leanOut(u,L);}
   const c=hitChance(u,t,L);
   const n=u.gunner?5:wOf(u).n;   // machine guns fire long bursts, rifles 3-round bursts, a shotgun or a sniper rifle one round
-  const q=silenced(u);if(q)silWear(u);   // a silenced M4: a quiet burst, and the silencer wears (below)
+  const q=silenced(u)||(u.side==='P'&&u.weapon!=='m4s'&&!!wOf(u).quiet);if(q&&u.weapon==='m4s')silWear(u);   // a silenced M4: a quiet burst, and the silencer wears (below)
   for(let i=0;i<n;i++)shots.push({at:simT+i*(u.gunner||n>3?0.07:0.08),u,t,L,hit:Math.random()<c,quiet:q});
   if(u.side==='P'&&t.alerted&&!t.mon&&simT>t.flankCD&&shotCover(L)===0){t.flankCD=simT+6;callout(t,'Flanked',C.good);}   // (not a monster: they don't take cover)
 }
@@ -497,7 +498,7 @@ function resolveShot(s){
     else if(t.side==='P'&&Math.random()<.5&&typeof sfxImpact==='function')sfxImpact(ex,ey,'ground');   // incoming: the near misses smack the ground round him
     else{const aa=a+(Math.random()-.5)*0.22,dd=d+Math.random()*40-8;ex=fx+Math.cos(aa)*dd;ey=fy+Math.sin(aa)*dd;}
   }
-  const sg=u.weapon==='shotgun';   // a shotgun: a spread of pellets, hard hits close, less with range
+  const sg=wBase(u.weapon)==='shotgun';   // a shotgun: a spread of pellets, hard hits close, less with range
   if(sg){const a=Math.atan2(ey-fy,ex-fx),d=hyp(ex-fx,ey-fy);for(let k=0;k<4;k++){const aa=a+(Math.random()-.5)*0.16;tracers.push({x1:fx,y1:fy,x2:fx+Math.cos(aa)*d,y2:fy+Math.sin(aa)*d,t:0,col:'255,231,163'});}}   // a spread of pellets
   else tracers.push({x1:fx,y1:fy,x2:ex,y2:ey,t:0,col:u.side==='P'?'255,231,163':'255,140,100',q:s.quiet});
   if(s.quiet)lastNoiseT=simT;else flashes.push({x:fx,y:fy,t:0,u});   // a silencer hides the flash

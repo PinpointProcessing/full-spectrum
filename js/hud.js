@@ -4,7 +4,8 @@ let bannerTimer=0;
 function banner(text,ms=2400){const b=$('#banner');if(typeof placeBanner==='function')placeBanner();b.textContent=text;b.classList.add('show');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>b.classList.remove('show'),ms);}
 // the hint line's word on where to go, by where the squad is (Bryan: clearing areas is optional; the data center is the goal)
 function objHint(){
-  if(DEPOT&&LEVEL===3&&MAPID==='out')return depHint();   // (depot.js)
+  if(DEPOT&&LEVEL===3&&MAPID==='out')return depHint();
+  if(DEPOT&&LEVEL===3&&MAPID==='in')return labHint();   // (depot.js)
   if(obj>=7)return roadHint();   // (the road east: road.js)
   if(obj===4)return'Take a scientist to the drawbridge\'s bio scanner (north-east): send a soldier to the panel by the moat.';
   if(obj>=5)return mon.out&&!mon.out.done?'Hold them off at the drawbridge: shoot the hunters when they crouch, step out of the violet line. Keep the scientists close.':'The gate is clear. Heal and restock at the medic station and ammo drop west of the drawbridge, then gather everyone in the green area at the drawbridge to go in.';   // (monsters.js)
@@ -86,7 +87,7 @@ function hud(){
   else if(MAPID==='l1'&&!preview&&!act.length)h=l1Hint();   // (level1.js)
   else if(MAPID==='l2'&&!preview&&!act.length)h=l2Hint();   // (level2.js)
   else if(MAPID==='hq'&&!preview&&!act.length)h=hqHint();   // (fortress.js)
-  else if(MAPID==='in'&&!preview&&!act.length)h=officeHint();   // (office.js)
+  else if(MAPID==='in'&&!preview&&!act.length)h=DEPOT?labHint():officeHint();   // (office.js)
   else if(wave.phase==='hq'&&!preview&&!act.length){const o=objHint();h=o+(o&&HQ_ZONES.length&&!/medic station/.test(o)?' Heal and refill at a checkpoint\'s medic station and ammo drop.':'');}   // (unless it says so already)
   else if(wave.phase==='count'&&!preview)h='A counterattack is coming over the bridge from the north. Get the squad into cover facing it.';
   else if(preview)h='Green is in cover, red is exposed. Tap the marker again to move.';
