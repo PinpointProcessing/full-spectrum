@@ -7,7 +7,7 @@
    2 the shed: one guard with his back to the beach (a takedown)
    3 the gate: two guards looking away from each other (Alpha's silencers: both take one, then the other)
    4 the yard: four guards round a fire barrel and the sandbags, who fight once they find you (a forgiving firefight)
-   5 the relay hut: a scout dying by its door, his last words and then his sniper rifle to take; clearing the yard makes a
+   5 the relay hut: a scout dying in it, his last words, and his sniper rifle, which the man with him takes; clearing the yard makes a
      checkpoint there (a medic station, an ammo drop)
    6 the radio relay, a mast beside the hut: a rocket or a grenade close to it brings it down. Mission complete, then Level 2.
    Its guards aim worse, go down faster and see less far (L1E), and have no radio, grenades, dogs or reinforcements. */
@@ -260,8 +260,9 @@ function l1Acts(){
   for(let i=ACTS.length-1;i>=0;i--)if(ACTS[i].map==='l1')ACTS.splice(i,1);
   // (solo: one man goes even with the team selected, combat.js's escort: the hut is inside the radio tower's blast, and the
   //  tip that comes next is the rocket at the tower, with nothing else allowed meanwhile; the yard's clear by then anyway)
-  // One thing to use, in two turns: while he's dying, a tap sends a man to him (SCOUT · DYING, once the yard's guards are down);
-  // once he's gone, his rifle (SCOUT · TAKE SNIPER RIFLE, as in v125). The id stays 'scout' for both (the tips ask for it).
+  // Two things to use: while he's dying, a tap sends a man to him (SCOUT · DYING, once the yard's guards are down); once he's
+  // gone, his rifle (SNIPER RIFLE · TAKE IT), which the man who heard him out takes by himself (scoutRifleGo), so its ring is
+  // only tapped if he was sent elsewhere first.
   ACTS.push({id:'scout',map:'l1',x:L1_SCOUT.x,y:L1_SCOUT.y,r:16,standY:16,solo:true,secs:.3,label:'SCOUT \u00b7 DYING',
     avail:()=>scoutDying()&&scoutCanTalk()&&!l1.words,act:u=>scoutTalk(u)});
   ACTS.push({id:'rifle',map:'l1',x:L1_RIFLE.x,y:L1_RIFLE.y,r:14,standY:-10,secs:1.5,solo:true,   // (standY: he takes it from inside the hut, not through the wall)
@@ -276,8 +277,8 @@ function l1Acts(){
    He lies by the hut's door, breathing hard. Once the yard's guards are down and nobody alerted is left, the first of ours to
    get to him (sent by a tap on him, or just coming within SCOUT_NEAR with a line to him) goes to his side and kneels, the camera
    closes in, and he speaks in story.js's talk panel (words only until they're voiced: tools/voices). Then he dies, the camera
-   goes back, and his sniper rifle is there to take as before (scoutUp). No orders meanwhile: the panel takes every tap on the
-   map. */
+   goes back, and the man who was with him takes his sniper rifle off the wall by himself (scoutRifleGo, then scoutUp). No orders
+   while he speaks: the panel takes every tap on the map. */
 const scoutDying=()=>!!L1&&!!L1.scout&&!L1.scout.dead;
 const scoutCanTalk=()=>!!L1&&L1.yard.every(beaten)&&!enemies.some(e=>e.alerted&&!beaten(e));   // (nobody left to hurt them while he talks)
 function scoutFinder(){   // one of ours up and close enough to him, with a line to him: the nearest
@@ -311,7 +312,21 @@ function scoutDies(){   // (the talk's end, or its Skip)
   s.dead=true;s.downed=false;s.critical=false;s.hp=0;l1.scoutDead=true;l1.diedT=simT;
   const u=W&&W.u;if(u){u.work=null;if(alive(u))callouts.push({x:u.x,y:u.y,t:0,dur:2.6,text:'He\u2019s gone.',col:'#dfe6ea',small:true});}
   if(W&&MAPID==='l1'&&state==='play')camPan={from:{x:camT.x,z:camT.z,zoom},to:W.cam,t:0,dur:1.2};   // (back to the view before)
-  banner('The scout is gone. His sniper rifle leans by the door: select a soldier and tap it to take it.',3400);hud();
+  const took=!!u&&MAPID==='l1'&&state==='play'&&scoutRifleGo(u);
+  banner(took?`The scout is gone. ${u.name} takes his sniper rifle.`:'The scout is gone. His sniper rifle leans by the door: select a soldier and tap it to take it.',3400);hud();
+}
+// The man who heard him out takes the rifle by himself (Bryan, after v129: "Can the sniper be automatically picked up by the unit
+// talking to the dying scout?"): he gets up off his knee, steps to it and takes it off the wall, with no tap. It's the rifle's own
+// job (interior.js's useGos: the ring fills on him, scoutUp at its end), so another order to him on the way calls it off, and
+// then the rifle is there to tap as before (the hint line and the tutorial's rifle tip say so). He stays where he took it.
+const rifleTaker=()=>{const g=useGos.find(g=>g.a.id==='rifle'&&g.a.map==='l1');return g?g.u:null;};
+function scoutRifleGo(u){
+  const a=ACTS.find(a=>a.id==='rifle'&&a.map==='l1');if(!a||l1.scoutUp||!alive(u)||u.carry||u.inBoat||u.inHeli||useFor(a))return false;
+  const sx=a.x+(a.standX||0),sy=a.y+(a.standY??14),sp=openSpot(sx,sy,players.filter(p=>p!==u&&!p.dead).map(destOf))||{x:sx,y:sy};
+  const p=hyp(u.x-sp.x,u.y-sp.y)>4?findPath(u.x,u.y,sp.x,sp.y):[];
+  if(!p&&hyp(u.x-a.x,u.y-a.y)>a.r+18)return false;   // (no way to it from where he is: it waits for a tap)
+  u.path=p||[];u.lastOrder=simT;u.ret=null;u.focus=null;u.supT=null;useGos=useGos.filter(g=>g.u!==u);zipGos=zipGos.filter(z=>z.u!==u);useGos.push({u,a,prog:0});
+  return true;
 }
 function scoutUp(u){   // (the name kept: l1.scoutUp is "his rifle's been taken")
   l1.scoutUp=true;const s=L1.scout;
@@ -396,7 +411,7 @@ function l1Hint(){
   if(tutStep())return '';   // (the boot camp's box says it)
   if(l1.relayDown)return l1.exfil?'To the helicopter at the landing zone east of the tower: tap its arrows and everyone goes. Carry anyone who\'s down.':'Radio tower down.';
   if(!L1.yard.every(beaten))return L1.fence.every(beaten)?(L1.gate.every(beaten)?'Clear the yard: get into cover first, then fire. The ambush gives you an edge.':'Two guards at the gate: Alpha\'s silencers can drop them together. Select Alpha and tap each one.'):'One guard by the shed has his back to you: select one soldier and tap him to take him down.';
-  if(!l1.scoutUp){if(l1.words)return '';return scoutDying()?'The scout is in the hut by the tower, tied to a chair, still alive. Select a soldier and tap him, or go in to him.':'The scout\'s gone. His sniper rifle leans by the hut\'s door: select a soldier and tap it to take it.';}
+  if(!l1.scoutUp){if(l1.words)return '';const tk=rifleTaker();return scoutDying()?'The scout is in the hut by the tower, tied to a chair, still alive. Select a soldier and tap him, or go in to him.':tk?`The scout\'s gone. ${tk.name} is taking his sniper rifle.`:'The scout\'s gone. His sniper rifle leans by the hut\'s door: select a soldier and tap it to take it.';}
   return 'Bring down the radio tower east of the hut: select a soldier and tap PLANT C4 at its foot, then keep clear. Or Hayes\'s RPG, or a grenade close to it.';
 }
 
@@ -533,7 +548,7 @@ const TUT_TIPS=[
    mark:{x:L1_SCOUT.x,y:L1_SCOUT.y,r:18,label:'TAP HIM'},
    need:(k,x)=>tutPick(k,x)||(k==='tap'&&!x.u&&(a=>!!a&&a.id==='scout')(actAt(x.x,x.y))),act:(k,x)=>k==='tap'&&!x.u&&sel.some(alive),done:()=>!!l1.words||!scoutDying()||useGos.some(g=>g.a.id==='scout'),
    text:'<b>The scout.</b> He\'s still alive, barely. Select a soldier and tap him to go to him.'},
-  {k:'rifle',when:()=>l1.scoutDead&&!l1.scoutUp&&!talkActive()&&simT-l1.diedT>1.2,still:()=>!l1.scoutUp&&players.some(p=>alive(p)&&!p.downed),
+  {k:'rifle',when:()=>l1.scoutDead&&!l1.scoutUp&&!talkActive()&&simT-l1.diedT>1.2&&!rifleTaker(),still:()=>!l1.scoutUp&&players.some(p=>alive(p)&&!p.downed),   // (only if the man who heard him out didn't take it by himself: scoutRifleGo)
    mark:{x:L1_RIFLE.x,y:L1_RIFLE.y,r:16,label:'TAKE HIS RIFLE'},
    need:(k,x)=>tutPick(k,x)||(k==='tap'&&!x.u&&(a=>!!a&&a.id==='rifle')(actAt(x.x,x.y))),act:(k,x)=>k==='tap'&&!x.u&&sel.some(alive),done:()=>l1.scoutUp||useGos.some(g=>g.a.id==='rifle'),
    text:'<b>His rifle.</b> His sniper rifle leans against the wall by the door. Select a soldier and tap it to take it (swap back on the soldier\'s card).'},

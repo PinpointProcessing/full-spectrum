@@ -3,8 +3,10 @@
 // Run from the repo root: node tools/tests/v126-tutorial-scout.js [port]
 //  A  with the tutorial's tips, by real taps and clicks: the yard cleared (its guards killed by the test), the checkpoint tip, the
 //     scout tip (he's alive, SCOUT · DYING), one man sent to him by a tap, his last words in the talk panel clicked through, he
-//     dies, the rifle tip, the rifle taken, the RPG tip, the radio tower brought down by Hayes's RPG, the boat, Mission complete
-//  B  tips off: one man moved up beside him (not a tap on him) starts the talk; Skip; the rifle there to take; the hint line
+//     dies, the man with him takes the rifle by himself (since v130: no tap, no rifle tip), the RPG tip, the radio tower brought
+//     down by Hayes's RPG, the helicopter, Mission complete
+//  B  tips off: one man moved up beside him (not a tap on him) starts the talk; Skip; he goes for the rifle by himself; sent
+//     somewhere else first, the rifle waits for a tap as it used to, and a tap takes it; the hint line
 //  C  before the yard's guards are down nothing happens beside him; the tower already down changes his line; Try again mid-talk
 const {chromium}=require('playwright');const path=require('path');
 const HARNESS=process.env.HARNESS||'/tmp/claude-0/-home-user-full-spectrum/06534f05-c23e-508f-8c0c-c1774a77e081/scratchpad/harness.js';
@@ -77,22 +79,21 @@ for(let k=0;k<20;k++){
   if(!seen.length||seen[seen.length-1].t!==s.t)seen.push(s);
   if(k%2)await tapW(300,320);else await page.click('#talk .tk-box');await page.waitForTimeout(80);
 }
-r=await ev(()=>players.map(p=>p.path.length));
+r=await ev(()=>players.map(p=>useOf(p)?0:p.path.length));   // (not Kowalski's own walk to the rifle, which starts as the talk ends)
 ok(seen.length===5&&seen.every((s,i)=>(i===1?/A2/:/Scout/).test(s.n)),'five lines clicked through, his and Kowalski\'s, in order',seen);
 ok(!r.some((n,i)=>n&&!before[i]),'taps on the map while he talks gave nobody an order',r);
 const D=await ev(()=>({talk:talk.on,shown:!$('#talk').hidden,dead:!!L1.scout.dead,st:figState(L1.scout),gone:l1.scoutDead,banner:$('#banner').textContent,
-  said:callouts.some(c=>/He’s gone/.test(c.text)),work:players[1].work,acts:actsHere().filter(a=>a.id==='scout'||a.id==='rifle').map(a=>a.label),hint:l1Hint(),pan:camPan&&camPan.to,w:!!(L1.rifle&&L1.rifle.parent)}));
+  said:callouts.some(c=>/He’s gone/.test(c.text)),work:players[1].work,go:useGos.map(g=>g.u.id+':'+g.a.id),hint:l1Hint(),pan:camPan&&camPan.to,w:!!(L1.rifle&&L1.rifle.parent),up:l1.scoutUp}));
 ok(!D.talk&&!D.shown&&D.dead&&D.st==='boat'&&D.gone,'the talk over, the scout dies in his chair',D);
-ok(/The scout is gone/.test(D.banner)&&D.said&&!D.work,'"The scout is gone" and Kowalski\'s "He\'s gone.", up off his knee',D);
-ok(D.acts.includes('SNIPER RIFLE · TAKE IT')&&D.w&&/sniper rifle/.test(D.hint),'his rifle there to take, by the door',D);
+ok(/The scout is gone\. Kowalski takes his sniper rifle\./.test(D.banner)&&D.said&&!D.work,'"The scout is gone. Kowalski takes his sniper rifle." and his "He\'s gone.", up off his knee',D);
+ok(D.go.includes('A2:rifle')&&D.w&&!D.up&&/Kowalski is taking his sniper rifle/.test(D.hint),'Kowalski goes for the rifle by himself, nobody tapped it; the hint says so',D);
 ok(D.pan&&Math.abs(D.pan.x-360)>1,'the camera goes back to where it was',D.pan);
-r=await until('tut.tip&&tut.tip.k==="rifle"',5);
-r=await ev(()=>({k:tut.tip&&tut.tip.k,text:$('#tut').textContent,mark:tut.tip&&tut.tip.mark&&tut.tip.mark.label}));
-ok(r.k==='rifle'&&/sniper rifle/.test(r.text)&&r.mark==='TAKE HIS RIFLE','the rifle tip',r);
-await page.click('.tab[data-team="A"]');await tapW(L1R0.x,L1R0.y);
-r=await until('l1.scoutUp',10);
-r=await ev(()=>({up:l1.scoutUp,k2:players[1].weapon,k2b:players[1].weapon2,sw:L1.scout.weapon,banner:$('#banner').textContent}));
-ok(r.up&&r.k2==='sniper'&&r.k2b&&!r.sw&&/sniper rifle/.test(r.banner),'Alpha selected, the rifle tapped: Kowalski takes it, his own on his back',r);
+// (since v130, Bryan: "Can the sniper be automatically picked up by the unit talking to the dying scout?") no tap, no rifle tip
+r=await ev(()=>{let n=0;const tips=[];while(!l1.scoutUp&&n<300){update(1/30);n++;if(tut.tip&&!tips.includes(tut.tip.k))tips.push(tut.tip.k);}hud();
+  return{up:l1.scoutUp,t:+(n/30).toFixed(1),tips,k2:players[1].weapon,k2b:players[1].weapon2,sw:L1.scout.weapon,wall:!!(L1.rifle&&L1.rifle.parent),banner:$('#banner').textContent,
+    d:hyp(players[1].x-L1_RIFLE.x,players[1].y-L1_RIFLE.y)|0,go:useGos.length,sel:sel.map(u=>u.id)};});
+ok(r.up&&r.t<6&&r.k2==='sniper'&&r.k2b&&!r.sw&&!r.wall&&!r.go&&/Kowalski has the scout's sniper rifle/.test(r.banner),'a moment later he has it, his own on his back, the wall bare, with no tap',r);
+ok(!r.tips.includes('rifle'),'no rifle tip came up meanwhile',r.tips);
 // on to the tower and the boat (the level still winnable)
 r=await until('tut.tip&&tut.tip.k==="rpg"',6);ok(r.ok,'the RPG tip',r);
 await page.click('.tab[data-team="B"]');
@@ -130,8 +131,20 @@ r=await ev2(()=>({go:players[3].path.length>0,use:useGos.length}));ok(r.go&&!r.u
 r=await ev2(()=>{let n=0;while(!l1.words&&n<600){update(1/30);n++;}hud();return{words:!!l1.words,u:l1.words&&l1.words.u.id,t:n/30,d:hyp(players[3].x-L1.scout.x,players[3].y-L1.scout.y)|0,talk:talk.on};});
 ok(r.words&&r.u==='B2'&&r.talk&&r.d<=45,'walking up to him starts his last words, with Okafor',r);
 await p2.click('#talk .tk-skip');await p2.waitForTimeout(60);
-r=await ev2(()=>({talk:talk.on,dead:!!L1.scout.dead,acts:actsHere().filter(a=>a.id==='scout'||a.id==='rifle').map(a=>a.label),hint:l1Hint(),work:players[3].work}));
-ok(!r.talk&&r.dead&&r.acts.includes('SNIPER RIFLE · TAKE IT')&&/gone/.test(r.hint)&&!r.work,'Skip: he dies, his rifle there to take, the hint says so',r);
+r=await ev2(()=>({talk:talk.on,dead:!!L1.scout.dead,go:useGos.map(g=>g.u.id+':'+g.a.id),hint:l1Hint(),work:players[3].work,banner:$('#banner').textContent}));
+ok(!r.talk&&r.dead&&r.go.includes('B2:rifle')&&/Okafor is taking his sniper rifle/.test(r.hint)&&/Okafor takes his sniper rifle/.test(r.banner)&&!r.work,'Skip: he dies, and Okafor goes for the rifle by himself',r);
+// sent somewhere else before he has it (Okafor picked again, the talk cleared the selection, and a real tap on open ground): the
+// rifle waits for a tap
+await p2.click('.tab[data-team="B"]');{const c=await p2.evaluateHandle(()=>cardOf('B2'));await c.asElement().click();await p2.waitForTimeout(60);}
+const away=await ev2(()=>{for(let y=330;y<=380;y+=10)for(let x=280;x<=340;x+=10)if(isFree(x,y,12)&&!players.some(p=>hyp(p.x-x,p.y-y)<30)&&!actAt(x,y)&&!zoneAt(x,y))return[x,y];return null;});
+const tapC=async(x,y)=>{const p=await ev2(([x,y])=>{camPan=null;camT={x,z:y};zoom=3;clampCam();updateCamera();const[sx,sy]=toS(x,y);const r=ov.getBoundingClientRect();return[r.left+sx,r.top+sy];},[x,y]);await p2.mouse.click(p[0],p[1]);await p2.waitForTimeout(60);};
+await tapC(away[0],away[1]);
+r=await ev2(()=>{for(let i=0;i<20;i++)update(1/30);hud();const e=players[3].path[players[3].path.length-1];
+  return{go:useGos.map(g=>g.u.id+':'+g.a.id),up:l1.scoutUp,acts:actsHere().filter(a=>a.id==='rifle').map(a=>a.label),hint:l1Hint(),to:e?[e.x|0,e.y|0]:null,w:!!(L1.rifle&&L1.rifle.parent),gun:players[3].weapon};});
+ok(!r.go.length&&!r.up&&r.to&&r.w&&r.gun!=='sniper'&&r.acts.includes('SNIPER RIFLE · TAKE IT')&&/tap it to take it/.test(r.hint),'another order on the way calls it off: the rifle still leans there, to be tapped',{away,...r});
+await tapC(402,232);   // (L1_RIFLE)
+r=await ev2(()=>{const go=useGos.map(g=>g.u.id+':'+g.a.id);let n=0;while(!l1.scoutUp&&n<600){update(1/30);n++;}hud();return{go,up:l1.scoutUp,t:+(n/30).toFixed(1),gun:players[3].weapon,gun2:players[3].weapon2,w:!!(L1.rifle&&L1.rifle.parent)};});
+ok(r.go.includes('B2:rifle')&&r.up&&r.gun==='sniper'&&r.gun2&&!r.w,'a tap on the rifle and Okafor takes it after all',r);
 // Try again in the middle of his words: all put back
 await ev2(()=>{startLevel1(true);tutStop();for(const e of enemies)if(!e.dead)silentKill(e,players[0]);const a=players[0];a.x=360;a.y=214;a.path=[];for(let i=0;i<10;i++)update(1/30);});
 r=await ev2(()=>({words:!!l1.words,talk:talk.on}));ok(r.words&&r.talk,'a man beside him once the guards are down: the words start',r);
