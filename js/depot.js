@@ -209,7 +209,22 @@ function depLabel(txt){   // a stencilled name on a station's front
 // the train (Bryan: "similar to FF7's Midgar train" in mood: our own heavy industrial night train, riveted and dirty, a lit cab,
 // a single headlamp, steam off the reefer's vents): bogies on the rails, each car its own build
 function depCar(o,cx,cz,M){
-  const L=o.w,D=o.h;
+  // (since v128, "The vehicles too": Kenney's diesel locomotive and wagons, models.js, stretched to each car's footprint with
+  //  their bogies left round, in a heavy dark livery; our own loads on them: the tarped missiles, the cold car's door and its
+  //  cooling unit. The hand-built train below is kept for when the model data isn't there.)
+  const L=o.w,D=o.h,keep=n=>/^wheels/.test(n),MP=typeof modelPlace==='function'?modelPlace:null,E=Math.PI/2;
+  if(MP&&o.car==='loco'&&MP('loco',cx-.16*L/2.62,0,cz,E,{s:[D/1.35,D/1.35,L/2.62],keep,tint:0x2f3e52,tintK:.94})){
+    addMesh(new T.CylinderGeometry(2.6,2.6,1,14),new T.MeshBasicMaterial({color:0xfff2c8,toneMapped:false}),cx+L/2+.4,14,cz).rotation.z=E;   // the headlamp
+    for(const s of[-1,1])addMesh(new T.BoxGeometry(.6,2,2),new T.MeshBasicMaterial({color:0x7a1510,toneMapped:false}),cx-L/2-.2,9,cz+s*7);return;}
+  if(MP&&o.car==='flat'&&MP('flat',cx,0,cz,E,{s:[D/1.15,D/1.15,L/2.7],keep,tint:0x4a4f55,tintK:.8})){
+    if(cx<700){for(const s of[-1,1]){addMesh(new T.BoxGeometry(9,7,D-9),M.wood,cx+s*(L/2-13),15,cz);addMesh(new T.BoxGeometry(1,7.4,D-8.6),M.yellow,cx+s*(L/2-13),15,cz);}return;}   // (the one they ride: an open deck, a strapped crate at each end)
+    const t=addMesh(new T.CylinderGeometry(D/2-3.5,D/2-3.5,L-22,10,1,false,0,Math.PI),M.tarp,cx,12.5,cz);t.rotation.z=E;t.rotation.y=Math.PI;
+    for(const s of[-1,1])addMesh(new T.BoxGeometry(1,10.5,D-6),M.yellow,cx+s*(L/2-18),17.5,cz);return;}
+  if(MP&&o.car==='reefer'&&MP('cont',cx,0,cz,E,{s:[D/1.02,D/1.02*.92,L/2.7],keep,tint:0xc9cfcc,tintK:.9})){
+    const hd=.5*D/1.02;addMesh(new T.BoxGeometry(14,7,hd*2-5),M.dark,cx-L/2+16,36,cz);   // the cooling unit on its roof
+    o.door=addMesh(new T.BoxGeometry(20,19,.8),M.steel,cx,22,cz+hd+.5);addMesh(new T.BoxGeometry(2,8,1.2),M.dark,cx+7,22,cz+hd+1);   // (its door slides open in the ending)
+    const lbl=depLabel('BAY C');lbl.position.set(cx-24,28,cz+hd+.7);scene.add(lbl);if(meshOwner)(meshOwner.meshes=meshOwner.meshes||[]).push(lbl);return;}
+  if(MP&&o.car==='van'&&MP('wagon',cx,0,cz,E,{s:[D/1.2,D/1.2,L/2.7],keep,tint:0x6b3524,tintK:.9}))return;
   for(const s of[-1,1]){addMesh(new T.BoxGeometry(18,5,D-4),M.dark,cx+s*(L/2-14),4,cz);for(const w of[-5,5])for(const z of[-1,1]){const wh=addMesh(new T.CylinderGeometry(3.6,3.6,1.6,14),M.dark,cx+s*(L/2-14)+w,3.6,cz+z*(D/2-3));wh.rotation.x=Math.PI/2;}}
   addMesh(new T.BoxGeometry(L,2.4,D),M.dark,cx,8,cz);
   if(o.car==='loco'){

@@ -491,6 +491,8 @@ function buildWorld(){
     }else if(o.kind==='rack'){
       const m=texMat(shelfTex,len/80,1,{roughness:.8});
       addMesh(new T.BoxGeometry(len,20,th),m,cx,10,cz,ry);
+    }else if(o.kind==='truck'&&!o.van&&typeof modelPlace==='function'&&modelPlace('delivery',cx,0,cz,Math.PI,{s:[o.w/1.5,o.w/1.5*.8,o.h/3.25],tint:0x4b5236,tintK:.92})){
+      // (since v128: Kenney's box truck in this truck's paint, its nose to the north: models.js; what follows is the hand-built one, kept for when the model data isn't there)
     }else if(o.kind==='truck'&&!o.van){
       // (since v127: a cargo truck, not a box on wheels: a cab with a windscreen, side windows, a bumper and lamps, a canvas tilt
       //  on hoops over the bed, mudguards, six wheels with hubs; its nose to the north; merged, a mesh a material)
@@ -590,6 +592,8 @@ function buildWorld(){
       addMesh(new T.BoxGeometry(DC_DOOR.w+30,2.5,22),concrete,dx,25,front+11);                                                   // canopy
       for(const sx of[-1,1])addMesh(new T.BoxGeometry(2.4,24,2.4),concrete,dx+sx*(DC_DOOR.w/2+12),12,front+20);
       const strip=new T.Mesh(new T.BoxGeometry(DC_DOOR.w-6,1,3),new T.MeshBasicMaterial({color:0xffe2b0,toneMapped:false}));strip.position.set(dx,23.6,front+6);scene.add(strip);
+    }else if(o.kind==='car'&&typeof modelPlace==='function'&&modelPlace('sedan',cx,-1.1,cz,hz?Math.PI/2:0,{s:th/1.5*1.06,tint:0x2e221b,tintK:1,dark:.4,mat:{roughness:.95,metalness:.05}})){
+      // (since v128: a burnt-out saloon, Kenney's model: its paint gone to rust and soot, down on its rims: models.js)
     }else if(o.kind==='car'){   // burnt-out car
       const burnt=new T.MeshStandardMaterial({color:0x1d1b19,roughness:.95,metalness:.2});
       addMesh(new T.BoxGeometry(o.w,7,o.h),burnt,cx,5,cz);addMesh(new T.BoxGeometry(o.w*.5,6,o.h-4),burnt,cx-2,11,cz);
@@ -768,20 +772,25 @@ function makeHeli(){
   const g=new T.Group(),body=new T.MeshStandardMaterial({color:0x3b4132,roughness:.68,metalness:.25}),dark=new T.MeshStandardMaterial({color:0x14171a,roughness:.6,metalness:.4}),
     glass=new T.MeshStandardMaterial({color:0x16242e,roughness:.12,metalness:.7}),inside=new T.MeshStandardMaterial({color:0x0b0d0f,roughness:.9});
   const part=(geo,mat,x,y,z,par=g)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;par.add(m);return m;};
-  part(new T.BoxGeometry(19,15,40),body,0,0,2);                                   // the cabin
-  for(const sx of[-1,1])part(new T.BoxGeometry(.4,10,20),inside,sx*9.6,-.5,4);     // its doors, open: dark inside
-  const nose=part(new T.SphereGeometry(10,14,10),body,0,-.5,22);nose.scale.set(.95,.78,1.15);
-  const cg=part(new T.SphereGeometry(9.4,14,10,0,TAU,0,Math.PI*.55),glass,0,1.2,23);cg.scale.set(.98,.8,1.1);cg.rotation.x=-.35;   // the cockpit glass
-  part(new T.BoxGeometry(15,5,22),body,0,9.5,-2);                                 // the engine housing on the roof
+  // (since v128, "The vehicles too": a rounded fuselage in place of the box, a belly, sliding doors' rails, a rounded engine cowl
+  //  with an exhaust, a tapered boom with a stabiliser's end plates, four blades on a hub, skids with upturned toes)
+  const fus=part(new T.SphereGeometry(1,20,14),body,0,.5,3);fus.scale.set(10.2,8.6,23);              // the cabin
+  part(new T.BoxGeometry(15,3,30),body,0,-6.6,2);                                 // its flat belly
+  for(const sx of[-1,1]){part(new T.BoxGeometry(.5,8.6,15),inside,sx*9.75,-.2,3);part(new T.BoxGeometry(.7,.7,19),dark,sx*9.9,4.6,3);}   // its doors, open: dark inside, a rail over each
+  const nose=part(new T.SphereGeometry(10,16,12),body,0,-.8,20);nose.scale.set(.93,.74,1.1);
+  const cg=part(new T.SphereGeometry(9.6,16,12,0,TAU,0,Math.PI*.56),glass,0,1,21.5);cg.scale.set(.97,.8,1.12);cg.rotation.x=-.42;   // the cockpit glass
+  const cowl=part(new T.CylinderGeometry(5.2,6.4,24,14),body,0,9.2,-3);cowl.rotation.x=Math.PI/2;cowl.scale.set(1.25,1,.8);   // the engine cowl on the roof
+  const ex=part(new T.CylinderGeometry(1.5,1.5,6,8),dark,3.4,10,-17);ex.rotation.x=Math.PI/2-.3;
   const boom=part(new T.CylinderGeometry(2.2,4.2,62,10),body,0,3.5,-48);boom.rotation.x=Math.PI/2;
   part(new T.BoxGeometry(1.4,15,9),body,0,10,-77).rotation.x=-.25;               // the fin
-  part(new T.BoxGeometry(14,1,5),body,0,4,-66);                                  // the tail plane
+  part(new T.BoxGeometry(18,1,5),body,0,4,-64);for(const sx of[-1,1])part(new T.BoxGeometry(.8,6,5.4),body,sx*9,4,-64);   // the tail plane and its end plates
   const tr=new T.Group();tr.position.set(1.4,12,-79);g.add(tr);for(let k=0;k<2;k++){const b=part(new T.BoxGeometry(.3,13,1.6),dark,0,0,0,tr);b.rotation.x=k*Math.PI/2;}
-  for(const sx of[-1,1]){part(new T.CylinderGeometry(.9,.9,52,8),dark,sx*11,-12.5,2).rotation.x=Math.PI/2;   // the skids and their struts
-    for(const z of[-10,14])part(new T.BoxGeometry(1.2,6,1.4),dark,sx*9.5,-9.5,z).rotation.z=sx*.35;}
+  for(const sx of[-1,1]){part(new T.CylinderGeometry(.9,.9,50,8),dark,sx*11,-12.5,1).rotation.x=Math.PI/2;   // the skids, their upturned toes and their struts
+    part(new T.CylinderGeometry(.9,.9,7,8),dark,sx*11,-10.8,28.4).rotation.x=Math.PI/2-.55;
+    for(const z of[-10,14])part(new T.BoxGeometry(1.2,6.4,1.4),dark,sx*9.6,-9.4,z).rotation.z=sx*.35;}
   part(new T.CylinderGeometry(1.3,1.6,6,8),dark,0,14,0);                          // the mast
   const rotor=new T.Group();rotor.position.set(0,17.5,0);g.add(rotor);
-  for(let k=0;k<2;k++){const b=part(new T.BoxGeometry(148,.5,5),dark,0,0,0,rotor);b.rotation.y=k*Math.PI;}
+  for(let k=0;k<2;k++){const b=part(new T.BoxGeometry(148,.5,4.6),dark,0,0,0,rotor);b.rotation.y=k*Math.PI/2;}part(new T.CylinderGeometry(3,3,1.6,12),dark,0,0,0,rotor);   // four blades and their hub
   const disc=new T.Mesh(new T.CircleGeometry(74,40),new T.MeshBasicMaterial({color:0x8a949c,transparent:true,opacity:.07,depthWrite:false,side:T.DoubleSide}));disc.rotation.x=-Math.PI/2;disc.position.y=17.4;g.add(disc);
   const L=(c,x,y,z,r=.9)=>{const m=new T.Mesh(new T.SphereGeometry(r,8,6),new T.MeshBasicMaterial({color:c,toneMapped:false}));m.position.set(x,y,z);g.add(m);return m;};
   L(0xff2a1a,-9.8,2,8);L(0x2aff6a,9.8,2,8);const strobe=L(0xffffff,0,17,-80,1.1),beacon=L(0xff3020,0,12.6,-8,1.1);
@@ -789,14 +798,23 @@ function makeHeli(){
   scene.add(g);g.userData={rotor,tr,strobe,beacon,lamp,disc};return g;
 }
 function makeDinghy(){
-  const g=new T.Group(),tube=new T.MeshStandardMaterial({color:0x34383a,roughness:.55,metalness:.1}),dark=new T.MeshStandardMaterial({color:0x151719,roughness:.6,metalness:.4});
+  // (since v128, "The vehicles too": a rigid inflatable big enough for the four: one collar round a pointed bow, a rubbing strake,
+  //  a deck with slats, a transom and an outboard with its tiller, a fuel can, a bow line. Its origin and seats as before.)
+  const g=new T.Group(),S=(c,r,m)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m||0}),tube=S(0x1b2024,.6,.05),strake=S(0x3d4347,.7),dark=S(0x0c0e10,.5,.5),deck=S(0x23282c,.9),slat=S(0x4a3c2c,.9);
   const part=(geo,mat,x,y,z)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);return m;};
-  const tg=new T.CylinderGeometry(2.6,2.6,30,12);
-  for(const s of[-1,1]){const t=part(tg,tube,s*6,2.6,2);t.rotation.x=Math.PI/2;t.rotation.y=s*.07;}
-  const bow=part(new T.SphereGeometry(4.6,12,8),tube,0,3,-14);bow.scale.set(1.5,.62,1.1);
-  part(new T.BoxGeometry(10,1,30),new T.MeshStandardMaterial({color:0x5a4a38,roughness:.9}),0,1,2);
-  part(new T.BoxGeometry(14,4,1.4),tube,0,2.6,17);
-  part(new T.BoxGeometry(3.4,6,3.4),dark,0,6,19.5);part(new T.BoxGeometry(1.2,6,1.6),dark,0,1,20);
+  const P=[[-7.9,3,19],[-8.2,3,6],[-7.6,3.2,-7],[-4.6,3.7,-15.4],[0,4.1,-18.6],[4.6,3.7,-15.4],[7.6,3.2,-7],[8.2,3,6],[7.9,3,19]].map(p=>new T.Vector3(p[0],p[1],p[2]));
+  const cv=new T.CatmullRomCurve3(P,false,'catmullrom',.4),col=part(new T.TubeGeometry(cv,44,3,10,false),tube,0,0,0);
+  const st=part(col.geometry,strake,0,2.25,0);st.scale.set(1.035,.26,1.02);                    // the rubbing strake round its widest
+  for(const s of[-1,1]){const cap=part(new T.SphereGeometry(3,10,8),tube,s*7.9,3,19);cap.scale.set(1,1,1.5);}   // the collar's two tails
+  const sh=new T.Shape();cv.getPoints(30).forEach((p,k)=>k?sh.lineTo(p.x,p.z):sh.moveTo(p.x,p.z));sh.closePath();
+  const fl=part(new T.ShapeGeometry(sh),deck,0,1.1,0);fl.rotation.x=Math.PI/2;fl.material.side=T.DoubleSide;
+  for(let z=-9;z<=15;z+=4)part(new T.BoxGeometry(10.4,.3,2.6),slat,0,1.3,z);                    // the deck's slats
+  part(new T.BoxGeometry(11,6,1.3),strake,0,3.6,18.2);                                         // the transom
+  const cowl=part(new T.SphereGeometry(2.4,10,8),dark,0,8.6,20.6);cowl.scale.set(.9,1.05,1.3);  // the outboard: its cowl, leg, a pale band, the tiller
+  part(new T.BoxGeometry(1.4,8.4,2),dark,0,3.4,20.6);part(new T.BoxGeometry(2.3,.7,3.3),strake,0,7.2,20.6);
+  const til=part(new T.CylinderGeometry(.35,.35,6,6),dark,-1.2,7.9,16.6);til.rotation.x=Math.PI/2;til.rotation.z=.18;
+  part(new T.BoxGeometry(3,3.6,4.2),S(0x5a1a12,.7),-3.4,3.1,14.6);                              // a fuel can
+  const ring=part(new T.TorusGeometry(1.1,.25,6,10),dark,0,5.4,-20.9);ring.rotation.x=.5;       // the bow line's ring
   scene.add(g);return g;
 }
 function syncUnits(t){
@@ -823,7 +841,7 @@ let LAMP_GLOW_TEX=null;const LAMP_GLOW_MAT=new Map();
 function lampGlow(L,sc){
   if(!LAMP_GLOW_TEX){const c=document.createElement('canvas');c.width=4;c.height=128;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,128);
     g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.25,'rgba(255,255,255,.4)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,4,128);LAMP_GLOW_TEX=new T.CanvasTexture(c);}
-  if(!LAMP_GLOW_MAT.has(L.c))LAMP_GLOW_MAT.set(L.c,new T.MeshBasicMaterial({map:LAMP_GLOW_TEX,color:L.c,transparent:true,opacity:.16,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false,fog:false}));
+  if(!LAMP_GLOW_MAT.has(L.c))LAMP_GLOW_MAT.set(L.c,new T.MeshBasicMaterial({map:LAMP_GLOW_TEX,color:L.c,transparent:true,opacity:.09,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false,fog:false}));
   const h=L.h+1,m=new T.Mesh(new T.ConeGeometry(h*.85,h,20,1,true),LAMP_GLOW_MAT.get(L.c));m.position.set(L.x,h/2,L.y);m.renderOrder=2;(sc||scene).add(m);L.glow=m;
 }
 function lampLights(now){   // hand the pooled lights to the lamps nearest the view's centre

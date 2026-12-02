@@ -222,21 +222,31 @@ function makeTruck(id){   // (the defenders' list still calls it this)
   Object.assign(u,{veh:true,gunner:true,post:true,hp:GJEEP.hp,jumpy:false,eye:{r:360,cone:1.6},drive:{i:0},aimA:0});
   const g=new T.Group(),olive=new T.MeshStandardMaterial({color:0x4b5536,roughness:.75,metalness:.2}),dark=new T.MeshStandardMaterial({color:0x1c1f21,roughness:.6,metalness:.4});
   const B=(w,h,d,m,x,y,z,p=g)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o;};
+  // (since v128, "The vehicles too": a technical. The body and wheels are Kenney's pickup, models.js, in a sand paint, its bed
+  //  behind the cab where the gun's mount and the gunner stand; `olive` is its one material, so the wreck still goes black. The
+  //  hand-built jeep below is kept for when the model data isn't there.)
+  const wheels=[],PK=typeof modelGeo==='function'?modelGeo('pickup',{tint:0x9a8a5c,tintK:.92}):null,JS=14.5;
+  if(PK){olive.vertexColors=true;olive.color.setHex(0xffffff);olive.side=T.DoubleSide;olive.needsUpdate=true;
+    for(const P of PK){const m=new T.Mesh(P.g,olive);m.castShadow=true;m.rotation.y=Math.PI/2;m.scale.setScalar(JS);
+      if(/^wheel/.test(P.n)){const wg=new T.Group();wg.position.set(P.p[2]*JS,P.p[1]*JS,-P.p[0]*JS);wg.add(m);g.add(wg);wheels.push(wg);}
+      else{m.position.set(P.p[2]*JS,P.p[1]*JS,-P.p[0]*JS);g.add(m);}}
+  }else{
   B(36,6,19,olive,0,7.5,0);B(12,3.2,18,olive,13,11.2,0);B(1,5,14,dark,19.4,8.6,0);   // the tub, the hood, the grille
   B(1.2,6.5,18.4,dark,7,14.4,0);B(5,2.6,6,dark,1,10.6,-4.5);B(5,2.6,6,dark,1,10.6,4.5);   // the windscreen's frame, two seats
   const sw=new T.Mesh(new T.TorusGeometry(1.8,.3,6,14),dark);sw.position.set(5.2,13.4,-4.5);sw.rotation.y=Math.PI/2;sw.rotation.x=.5;g.add(sw);   // the steering wheel
   for(const s of[-1,1]){B(1,9.5,1,dark,-4,15,s*9);}B(1,1,19,dark,-4,19.7,0);   // the roll bar
-  const wheels=[];for(const x of[-12,12])for(const z of[-10,10]){const wg=new T.Group();wg.position.set(x,4.2,z);const w=new T.Mesh(new T.CylinderGeometry(4.2,4.2,3.4,14),dark);w.rotation.x=Math.PI/2;w.castShadow=true;wg.add(w);g.add(wg);wheels.push(wg);}
+  for(const x of[-12,12])for(const z of[-10,10]){const wg=new T.Group();wg.position.set(x,4.2,z);const w=new T.Mesh(new T.CylinderGeometry(4.2,4.2,3.4,14),dark);w.rotation.x=Math.PI/2;w.castShadow=true;wg.add(w);g.add(wg);wheels.push(wg);}
   const sp=new T.Mesh(new T.CylinderGeometry(4,4,2,12),dark);sp.rotation.z=Math.PI/2;sp.position.set(-19,10.5,0);g.add(sp);   // the spare wheel
-  const tur=new T.Group();tur.position.set(-9,13,0);g.add(tur);
+  }
+  const tur=new T.Group();tur.position.set(PK?-11:-9,PK?14.5:13,0);g.add(tur);
   const ringM=new T.Mesh(new T.TorusGeometry(5,.6,6,18),dark);ringM.rotation.x=Math.PI/2;tur.add(ringM);
   B(1.2,4,1.2,dark,2.5,2,0,tur);B(4.5,2.2,2,dark,4,4.4,0,tur);B(2,2,2,olive,3.6,3.2,-1.7,tur);   // the mount, the gun's body, its ammo box
   const bar=new T.Mesh(new T.CylinderGeometry(.45,.45,12,8),dark);bar.rotation.z=Math.PI/2;bar.position.set(11.5,4.6,0);tur.add(bar);
   const hl=new T.MeshBasicMaterial({color:0xfff2c8,toneMapped:false}),tl=new T.MeshBasicMaterial({color:0xff3a2a,toneMapped:false});
-  for(const z of[-6,6]){B(.6,1.6,2.6,hl,19.8,10,z);B(.6,1.2,2,tl,-18.2,9.5,z*1.3);}   // headlights and tail lights (they bloom; no real light)
-  const ring=new T.Mesh(new T.RingGeometry(20,22.5,32),new T.MeshBasicMaterial({color:0xff4a3a,transparent:true,opacity:.85,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.4;g.add(ring);
+  for(const z of[-6,6]){B(.6,1.6,2.6,hl,PK?21.4:19.8,PK?8.2:10,z*(PK?1.25:1));B(.6,1.2,2,tl,PK?-21.9:-18.2,PK?8.6:9.5,z*1.3);}   // headlights and tail lights (they bloom; no real light)
+  const ring=new T.Mesh(new T.RingGeometry(PK?24:20,PK?26.5:22.5,32),new T.MeshBasicMaterial({color:0xff4a3a,transparent:true,opacity:.85,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.4;g.add(ring);
   // its crew: a driver at the wheel and a gunner standing at the gun, turning with it (figure.js)
-  const crew=[{id:id+'d',name:'Driver',inBoat:true,driving:true,noGun:true,at:[1.4,7.2,-4.5],par:g},{id:id+'g',name:'Gunner',gunner:true,at:[-4.4,-6.2,0],par:tur}].map(c=>{
+  const crew=[{id:id+'d',name:'Driver',inBoat:true,driving:true,noGun:true,at:PK?[4.5,6.4,-4.2]:[1.4,7.2,-4.5],par:g},{id:id+'g',name:'Gunner',gunner:true,at:PK?[-4.6,-7.4,0]:[-4.4,-6.2,0],par:tur}].map(c=>{
     const v=Object.assign({side:'E',team:'E',x:0,y:0,ang:0,path:[],hp:100},c);makeFigure(v);v.m.ring.visible=false;c.par.add(v.m.g);v.m.g.position.set(...c.at);return v;});
   scene.add(g);u.m={g,ring,tur,olive,pose:g,wheels,crew,px:u.x,py:u.y};return u;
 }
