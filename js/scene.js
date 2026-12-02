@@ -822,8 +822,8 @@ function syncUnits(t){
     const lying=u.downed||u.dead||simT<(u.stunT||0),cr=!lying&&u.crawl;
     if(m.fig){if(u.carriedBy)figCarried(u,m);figRefresh(u);figAnimate(u,m);}
     m.ring.visible=!u.dead&&!u.carriedBy;m.ring.material.opacity=u.downed?.35:m.person&&u.side!=='P'?.45:.85;
-    if(m.spot)m.spot.intensity=lying||cr?0:MAPID==='tun'||l4In()?4.4:2.6;   // no torch while lying or crawling (brighter in the pitch-black tunnel: tunnel.js)
-    if(m.beam)m.beam.visible=!(lying||cr);
+    if(m.spot)m.spot.intensity=lying||cr?0:MAPID==='tun'||l4In()?4.4:MAPID==='in'?(DEPOT?.4:2.6):1.05;   // no torch while lying or crawling (brighter in the pitch-black tunnel: tunnel.js; dim in the lab's own white light. Outdoors 1.05 since v129: v127 meant to turn it down from 2.6 and only changed the value it's made with, which this line overwrote every frame, so four torches on one wall still burnt it white)
+    if(m.beam)m.beam.visible=!(lying||cr)&&!(MAPID==='in'&&DEPOT);   // (no beam to see in the lab's white light: four of them drawn over a pale floor were one white blob)
   }
   for(const s of extraFigs)if(s.m&&s.m.g.parent){s.m.g.position.set(s.x,s.elev||0,s.y);s.m.g.rotation.y=-s.ang;figAnimate(s,s.m);}   // (Level 1's wounded scout)
 }

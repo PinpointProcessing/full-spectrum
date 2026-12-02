@@ -51,9 +51,9 @@ function paintFloors(g,L){
   for(const f of L.floors){
     const b=f.bounds;g.fillStyle='#2f3337';g.fillRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);
     if(f.lab){   // the lab (lab.js): white tiles everywhere, a pale grey grid, the halls a little greyer, a faint shine
-      for(const r of f.rooms||[]){const w=r.x1-r.x0,h=r.y1-r.y0,hall=/hall/i.test(r.name),rr=rng(Math.round(r.x0*5+r.y0*11));g.fillStyle=hall?'#b9bec2':'#d9dde0';g.fillRect(r.x0,r.y0,w,h);
+      for(const r of f.rooms||[]){const w=r.x1-r.x0,h=r.y1-r.y0,hall=/hall/i.test(r.name),rr=rng(Math.round(r.x0*5+r.y0*11));g.fillStyle=hall?'#8b939a':'#a4abb2';g.fillRect(r.x0,r.y0,w,h);   // (since v129 pale grey under strong light, which reads as white with its tiles and shadows showing; near-white paint under the same light was a blank white screen)
         for(let x=r.x0;x<r.x1;x+=20)for(let y=r.y0;y<r.y1;y+=20){g.fillStyle=`rgba(0,0,0,${(rr()*.035).toFixed(3)})`;g.fillRect(x,y,20,20);}
-        g.strokeStyle='rgba(60,70,80,.28)';g.lineWidth=1;grid(r,20);if(/cold/i.test(r.name)){g.fillStyle='rgba(150,200,255,.18)';g.fillRect(r.x0,r.y0,w,h);}}
+        g.strokeStyle='rgba(28,38,50,.42)';g.lineWidth=1;grid(r,20);if(/cold/i.test(r.name)){g.fillStyle='rgba(150,200,255,.18)';g.fillRect(r.x0,r.y0,w,h);}}
       continue;}
     for(const r of f.rooms||[]){
       const n=(r.name||'').toLowerCase(),w=r.x1-r.x0,h=r.y1-r.y0,rr=rng(Math.round(r.x0*7+r.y0*3)+99);
@@ -103,7 +103,7 @@ function buildInterior(){
   // (They share the lamp pool like the street lamps.)
   for(const f of L.floors)if(f.lab)for(const r of f.rooms||[]){   // the lab: every room and hall in hard white light (its own power: the dark doesn't help down here)
     const w=r.x1-r.x0,h=r.y1-r.y0,n=Math.max(1,Math.round(Math.max(w,h)/110));
-    for(let k=0;k<n;k++){const t=(k+.5)/n;IN.lamps.push({x:w>=h?r.x0+w*t:(r.x0+r.x1)/2,y:w>=h?(r.y0+r.y1)/2:r.y0+h*t,h:30,c:0xeef4ff,i:2.3,d:200,floor:f.id});}
+    for(let k=0;k<n;k++){const t=(k+.5)/n;IN.lamps.push({x:w>=h?r.x0+w*t:(r.x0+r.x1)/2,y:w>=h?(r.y0+r.y1)/2:r.y0+h*t,h:30,c:0xeef4ff,i:1.25,d:200,floor:f.id});}   // (2.3 until v129)
   }
   for(const f of L.floors)if(!f.lab)for(const r of f.rooms||[]){
     const w=r.x1-r.x0,h=r.y1-r.y0,n=Math.max(1,Math.round(Math.max(w,h)/120)),floor=f.id,nm=r.name||'',rr=rng(Math.round(r.x0*13+r.y0*7));
@@ -168,7 +168,7 @@ function buildInterior(){
     else box(o.w,Math.max(4,hgt),o.h,mat.light,cx,Math.max(4,hgt)/2,cz);
   }
   {const fm={step:ML(0x50555b),nose:ML(0xb79a3c),pit:ML(0x16191c),rail:M(0x8a9097,{metalness:.6,roughness:.4})};for(const z of IN.flights)buildFlight(z,IN.groups[z.floor]||sc,fm);}
-  const lb=L.floors.some(f=>f.lab),hemi2=new T.HemisphereLight(lb?0xe8eef6:0x7d8aa0,lb?0x9aa0a8:0x120e0a,lb?.62:.15);hemi2.userData.base=lb?.62:.15;sc.add(hemi2);   // dark inside: the lit rooms and the torches carry it (more ambient zoomed out)
+  const lb=L.floors.some(f=>f.lab),hemi2=new T.HemisphereLight(lb?0xe8eef6:0x7d8aa0,lb?0x9aa0a8:0x120e0a,lb?.42:.15);hemi2.userData.base=lb?.42:.15;sc.add(hemi2);   // dark inside: the lit rooms and the torches carry it (more ambient zoomed out)
   const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}
   const mz=[];for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);sc.add(m);mz.push(m);}
   const bl=new T.PointLight(0xffa050,0,280,1.6);sc.add(bl);

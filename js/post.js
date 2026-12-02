@@ -196,12 +196,12 @@ const GM={
 //  over half the screen on the beach. road.js's rippleTex is the ripple; render moves WATER_U.uT.)
 const WATER_U={uT:{value:0}};
 function waterMat(){
-  const m=new T.MeshStandardMaterial({color:0x050d15,roughness:.32,metalness:.2});   // (very dark: a material's colour is taken as light, and under the moonlit night anything lighter came out a day-blue)
+  const m=new T.MeshStandardMaterial({color:0x050d15,roughness:.5,metalness:.1});   // (very dark: a material's colour is taken as light, and under the moonlit night anything lighter came out a day-blue)
   m.onBeforeCompile=s=>{s.uniforms.uT=WATER_U.uT;s.uniforms.uRip={value:rippleTex()};
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\n  vWp=(modelMatrix*vec4(position,1.)).xz;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uT;uniform sampler2D uRip;varying vec2 vWp;')
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n  {vec3 ra=texture2D(uRip,vWp/96.+vec2(uT*.007,uT*.004)).xyz*2.-1.,rb=texture2D(uRip,vWp/41.-vec2(uT*.010,-uT*.006)).xyz*2.-1.;vec2 rd=(ra.xy+rb.xy*.6)*.3;vec3 Tt=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),Bt=normalize((viewMatrix*vec4(0.,0.,-1.,0.)).xyz);normal=normalize(Tt*rd.x+Bt*rd.y+normal);}');};
-  m.customProgramCacheKey=()=>'water129';return m;
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n  {vec3 ra=texture2D(uRip,vWp/96.+vec2(uT*.007,uT*.004)).xyz*2.-1.,rb=texture2D(uRip,vWp/41.-vec2(uT*.010,-uT*.006)).xyz*2.-1.;vec2 rd=(ra.xy+rb.xy*.6)*.2;vec3 Tt=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),Bt=normalize((viewMatrix*vec4(0.,0.,-1.,0.)).xyz);normal=normalize(Tt*rd.x+Bt*rd.y+normal);}');};
+  m.customProgramCacheKey=()=>'water129c';return m;
 }
 // the night the wet ground reflects: dark all round, a few dim lamp glows and a cold patch of sky (puddles show them as
 // glints; there was nothing to reflect, so they looked flat). The lights sit inside a dark dome: an empty background in a

@@ -30,7 +30,7 @@ await ev(()=>gatherZone().find(g=>g.key==='lab').fn());await fadeWait();
 r=await ev(()=>({map:MAPID,floor:curFloor,lamps:lamps.length,hemi:IN.lights.hemi.intensity,en:enemies.length,sg:enemies.filter(e=>e.weapon==='shotgun').length,walk:enemies.filter(e=>e.route).length,
   acts:actsHere().map(a=>a.id),up:players.filter(p=>!p.offMap&&p.y>180&&p.y<300).length}));
 ok(r.map==='in'&&r.floor==='LB'&&r.up===4,'down in the lab, all four in the lift room',r);
-ok(r.lamps>=14&&r.hemi>.5,'bright: lamps in every room and hall, a strong ambient',{l:r.lamps,h:r.hemi});
+ok(r.lamps>=14&&r.hemi>.35,'bright: lamps in every room and hall, a strong ambient',{l:r.lamps,h:r.hemi});   // (.62 until v129, when the lab's light came down to .42 with greyer tiles: it was a blank white screen)
 ok(r.en===6&&r.sg===5&&r.walk===2,'six of theirs: five shotguns, a hall pair walking',r);
 ok(['intel','doc-brandt','doc-chamber','doc-lazarus','gun-m4mk2','gun-sgsd','gun-dmr'].every(k=>r.acts.includes(k)),'the intel, three journals, three guns',r.acts);
 r=await ev(()=>{const p=players[0],out={};for(const a of actsHere()){const pa=findPath(p.x,p.y,a.x,a.y+(a.standY||0));out[a.id]=!!pa;}return out;});
