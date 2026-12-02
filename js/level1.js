@@ -65,7 +65,7 @@ function paintL1Ground(g){
   const blot=(x,y,rad,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();};
   for(let i=0;i<46;i++)blot(X+r()*w,Y+r()*h,10+r()*40,.35);
   // the beach: sand darkening to the waterline, then the river (a glossy plane over it in the scene)
-  {const gr=g.createLinearGradient(0,766,0,862);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(.3,'rgba(124,110,86,.5)');gr.addColorStop(1,'rgba(48,43,34,.95)');g.fillStyle=gr;g.fillRect(X,766,w,96);}
+  {const gr=g.createLinearGradient(0,766,0,862);gr.addColorStop(0,'rgba(168,146,106,0)');gr.addColorStop(.3,'rgba(168,146,106,.7)');gr.addColorStop(1,'rgba(74,66,50,.95)');g.fillStyle=gr;g.fillRect(X,766,w,96);}
   for(let i=0;i<900;i++){g.fillStyle=`rgba(${150+r()*40|0},${135+r()*30|0},${100+r()*30|0},.12)`;g.fillRect(X+r()*w,780+r()*76,1.2,1.2);}
   g.fillStyle='#161918';g.fillRect(X,855,w,8);g.fillStyle='#0b1216';g.fillRect(X,862,w,40);
   // the yard: compacted gravel, a little lighter, with tyre tracks round the truck
@@ -127,6 +127,7 @@ function buildLevel1(){
     const water=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),waterMat());
     water.rotation.x=-Math.PI/2;water.position.set((L1B.x0+L1B.x1)/2,.15,862+E/2);water.receiveShadow=true;sc.add(water);
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
+    if(typeof edgeWood==='function')edgeWood(sc,{x0:L1B.x0,y0:L1B.y0,x1:L1B.x1,y1:862},['n','w','e'],4101);   // (a pine wood beyond the fences: terrain.js)
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(138,.1,858);d.rotation.y=.4;d.rotation.z=.05;L1.boat=d;   // pulled up on the beach: the way out (l1Exfil)
     const poleM=new T.MeshStandardMaterial({color:0x1d2124,roughness:.6,metalness:.6});
     for(const L of L1.lamps){const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);lampGlow(L,sc);if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);}

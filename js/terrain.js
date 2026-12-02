@@ -176,3 +176,27 @@ function isleMesh(grp){
   const rf=new T.Mesh(new T.ConeGeometry(34,16,4),roof);rf.rotation.y=Math.PI/4;rf.scale.set(1,1,.66);rf.position.set(cx,ch+30,cz);grp.add(rf);
   for(const dx of[-12,10]){const w=new T.Mesh(new T.PlaneGeometry(7,6),new T.MeshBasicMaterial({color:dx<0?0xffc878:0x4a3a22,toneMapped:false,fog:false}));w.position.set(cx+dx,ch+12,cz+16.2);grp.add(w);}
 }
+
+/* ---------- the edge of a map (since v127, the look pass): beyond its fence a dark grass verge and a pine wood with a few stones,
+   so a level sits somewhere and doesn't end at a line. Drawn only: nobody walks there. b: the map's bounds {x0,y0,x1,y1};
+   sides: which of 'n','w','e','s' get the wood (not the side the camera looks from by default, the south: trees there would
+   stand between the camera and the squad); strips: lay the verge's ground too (the big map has its own, scene.js);
+   ends: where a side stops short (a shore), {w:[y0,y1], e:[y0,y1], n:[x0,x1]}. ---------- */
+function edgeWood(sc,b,sides,seed,o={}){
+  const D=o.depth||330,r=rng(seed),P=[],S=[],grp=new T.Group(),gm=new T.MeshStandardMaterial({color:0x0e1812,roughness:1});
+  const rect=(x0,z0,x1,z1,back)=>{   // back(x,z): how far beyond the map's edge a point is
+    if(o.strips!==false){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),gm);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.28,(z0+z1)/2);m.receiveShadow=true;grp.add(m);}
+    const n=Math.round((x1-x0)*(z1-z0)/(o.per||2000));
+    for(let k=0;k<n;k++){const x=x0+r()*(x1-x0),z=z0+r()*(z1-z0),d=back(x,z);if(d<(o.clear||22)||(o.skip&&o.skip(x,z)))continue;
+      if(vn2(x/120,z/120,seed%13)<.34&&d>60)continue;                                           // in clumps, with glades
+      if(r()<.06)S.push([x,z,5+r()*8,3+r()*4,5+r()*8,r()*6,(r()*1e5)|0,-1]);
+      else P.push([x,z,(38+r()*46)*Math.min(1,.55+d/140),0,(r()*1e5)|0]);}};                    // (shorter at the wood's edge)
+  const E=D,w0=o.ends&&o.ends.w||[b.y0,b.y1],e0=o.ends&&o.ends.e||[b.y0,b.y1],n0=o.ends&&o.ends.n||[b.x0-E,b.x1+E];
+  if(sides.includes('n'))rect(n0[0],b.y0-E,n0[1],b.y0,(x,z)=>b.y0-z);
+  if(sides.includes('w'))rect(b.x0-E,w0[0],b.x0,w0[1],(x,z)=>b.x0-x);
+  if(sides.includes('e'))rect(b.x1,e0[0],b.x1+E,e0[1],(x,z)=>x-b.x1);
+  if(sides.includes('s'))rect(b.x0-E,b.y1,b.x1+E,b.y1+E,(x,z)=>z-b.y1);
+  if(P.length)for(const m of pineMesh(P)){m.castShadow=false;grp.add(m);}
+  if(S.length&&typeof stoneMesh==='function'){const m=stoneMesh(S,1);if(m)grp.add(m);}
+  sc.add(grp);return grp;
+}

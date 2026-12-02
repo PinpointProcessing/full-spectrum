@@ -270,7 +270,7 @@ function makeFigure(u){
   ring.rotation.x=-Math.PI/2;ring.position.y=.5;g.add(ring);
   let spot=null,beam=null,launcher=null;
   if(P&&!u.freed){   // a light on his chest rig (not the freed men's, kitted out at the HQ: eight spot lights cost every material; base.js): the beam goes where he faces
-    const ch=bones[BI.chest];spot=new T.SpotLight(0xe6ecff,1.5,210,.42,.5,1.2);spot.position.set(1.9,1.3,1.0);const tg=new T.Object3D();tg.position.set(60,-14,0);ch.add(spot,tg);spot.target=tg;   // (the torch 2.6 until v127: under the moonlit night it burnt the ground and walls white)
+    const ch=bones[BI.chest];spot=new T.SpotLight(0xe6ecff,1.05,210,.42,.5,1.2);spot.position.set(1.9,1.3,1.0);const tg=new T.Object3D();tg.position.set(60,-14,0);ch.add(spot,tg);spot.target=tg;   // (the torch 2.6 until v127: under the moonlit night it burnt the ground and walls white)
     beam=new T.Mesh(SG.beam,SG.beamMat);beam.position.set(2.0,1.2,1.0);beam.rotation.z=-.24;beam.renderOrder=2;ch.add(beam);
   }
   if(u.spec==='rpg'){   // the RPG on his back until he fires it (it rides on the chest bone, shown while he aims)

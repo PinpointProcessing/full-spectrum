@@ -139,7 +139,7 @@ function depotPaint(g,q){
   if(!DEPOT)return;
   const D=DEP;
   // the building's concrete floor, worn lanes and the line's yellow safety band
-  g.fillStyle='#4f5355';g.fillRect(D.x0,D.y0,D.x1-D.x0,D.y1-D.y0);q.fillStyle='rgb(120,120,120)';q.fillRect(D.x0,D.y0,D.x1-D.x0,D.y1-D.y0);
+  g.fillStyle='#3d4246';g.fillRect(D.x0,D.y0,D.x1-D.x0,D.y1-D.y0);q.fillStyle='rgb(120,120,120)';q.fillRect(D.x0,D.y0,D.x1-D.x0,D.y1-D.y0);
   g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=1;for(let x=D.x0;x<D.x1;x+=30){g.beginPath();g.moveTo(x+.5,D.y0);g.lineTo(x+.5,D.y1);g.stroke();}
   for(let y=D.y0;y<D.y1;y+=30){g.beginPath();g.moveTo(D.x0,y+.5);g.lineTo(D.x1,y+.5);g.stroke();}
   g.fillStyle='rgba(228,182,40,.75)';g.fillRect(84,-600,350,2.4);g.fillRect(84,-664,350,2.4);

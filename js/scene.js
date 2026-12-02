@@ -392,7 +392,8 @@ function buildWorld(){
      list.forEach(([x,y],i)=>{o.position.set(x,.8,y);o.updateMatrix();m.setMatrixAt(i,o.matrix);});scene.add(m);};
    mk(0xcfe2ff,pts.filter(p=>!p[2]));mk(0xffb347,pts.filter(p=>p[2]));}
   // the ground beyond the map: four strips round it (not one big plane under it, so the moat stays bottomless)
-  {const om=new T.MeshStandardMaterial({color:0x23282c,roughness:1}),E=2500;BEYOND_E.length=0;
+  if(typeof edgeWood==='function')edgeWood(scene,{x0:0,y0:TOP,x1:W,y1:H},['n','w','e'],4303,{strips:false,per:2300,skip:(x,z)=>(z>-360&&z<-190)||(z>52&&z<152)});   // (a pine wood beyond the fences, clear of the road's and the canal's ends: terrain.js)
+  {const om=new T.MeshStandardMaterial({color:0x0e1812,roughness:1}),E=2500;BEYOND_E.length=0;
    for(const[x0,z0,x1,z1]of[[-E,TOP-E,W,TOP],[W,TOP-E,W+E,TOP],[-E,H,W+E,H+E],[-E,TOP,0,H],[W,TOP,W+E,H]]){const cut=x0>=W||z1<=TOP,m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),cut?om.clone():om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);scene.add(m);
      if(cut){m.userData.box=[x0,z0,x1,z1];BEYOND_E.push(m);}}}   // (the two east of the map and the one north of it: road.js cuts the lake and the sea out of them once the road east is open, beyondCut; they covered its water till v113, the north one since v115)
   // the sky (since v115): a dome round the camera, dark overhead with a little light low down, so the horizon shows at night where

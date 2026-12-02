@@ -118,7 +118,8 @@ function buildLevel2(){
     const gw=L2B.x1-L2B.x0,gh=L2B.y1-L2B.y0;
     const ground=new T.Mesh(new T.PlaneGeometry(gw,gh),wetGround(new T.MeshStandardMaterial({map:tex,roughnessMap:L2.rtex,roughness:1,metalness:.14}),gw,gh));
     ground.rotation.x=-Math.PI/2;ground.position.set((L2B.x0+L2B.x1)/2,0,(L2B.y0+L2B.y1)/2);ground.receiveShadow=true;sc.add(ground);
-    const om=new T.MeshStandardMaterial({color:0x1c1f22,roughness:1}),E=2500;   // dark ground beyond the west and north edges
+    const om=new T.MeshStandardMaterial({color:0x0e1812,roughness:1}),E=2500;   // the grass verge beyond the west and north edges
+    if(typeof edgeWood==='function'){edgeWood(sc,{x0:L2B.x0,y0:L2B.y0,x1:L2B.x1,y1:830},['n','w'],4202,{strips:false});edgeWood(sc,{x0:L2B.x0,y0:L2B.y0,x1:L2B.x1,y1:520},['e'],4203);}   // (and a pine wood on it: terrain.js)
     for(const[x0,z0,x1,z1]of[[-E,L2B.y0-E,L2B.x1+E,L2B.y0],[-E,L2B.y0,L2B.x0,830]]){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);sc.add(m);}
     const wm=waterMat();   // the sea: south, and the bay running off the east edge
     const sea=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),wm);sea.rotation.x=-Math.PI/2;sea.position.set((L2B.x0+L2B.x1)/2,.15,830+E/2);sea.receiveShadow=true;sc.add(sea);

@@ -140,7 +140,7 @@ function groundDecals(g,seed,x0,y0,x1,y1){
   g.restore();
 }
 // the water of every map (since v127): dark blue with the sky in it, not near-black
-function waterMat(){const m=new T.MeshStandardMaterial({color:0x0b1c2b,roughness:.24,metalness:.5}),env=nightEnv();if(env){m.envMap=env;m.envMapIntensity=.1;}return m;}
+function waterMat(){return new T.MeshStandardMaterial({color:0x040b13,roughness:.42,metalness:.15});}   // (very dark: a material's colour is taken as light, and under the moonlit night anything lighter came out a day-blue)
 // the night the wet ground reflects: dark all round, a few dim lamp glows and a cold patch of sky (puddles show them as
 // glints; there was nothing to reflect, so they looked flat). The lights sit inside a dark dome: an empty background in a
 // scene made into a reflection map came out white here.
