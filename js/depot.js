@@ -15,7 +15,7 @@
 const DEP_T={chain:1.6,alarm:2.2,backup:60};
 const dep={set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false};
 const depOn=()=>DEPOT&&LEVEL===3&&MAPID==='out';
-function resetDepot(){if(typeof labReset==='function')labReset();Object.assign(dep,{set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,said:{},chain:null,warned:0,torchT:0,ride:null,say:null,done:false});if(typeof document!=='undefined')document.body.classList.remove('depcine');depDetBtn();}
+function resetDepot(){if(typeof labReset==='function')labReset();depUnwreck();Object.assign(dep,{set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,said:{},chain:null,warned:0,torchT:0,ride:null,say:null,done:false,gone:null});if(typeof document!=='undefined')document.body.classList.remove('depcine');depDetBtn();}
 
 /* ---------- the night: power and comms from the ledger ---------- */
 function depNight(){   // at the start (from waves.js's landing end, and a Continue)
@@ -37,7 +37,7 @@ function depSpecs(){
     [560,-590,()=>hostile('E52',560,-590,{zone:Z,ang:Math.PI/2,jumpy:false})],
     [740,-560,()=>hostile('E53',740,-560,{zone:{x0:720,x1:800,y0:-640,y1:-470},ang:Math.PI/2,jumpy:false})],
     [460,-700,()=>hostile('E54',460,-700,{name:'Patrol',zone:{x0:400,x1:960,y0:-715,y1:-685},route:[{x:900,y:-700},{x:460,y:-700}],ri:0,waitT:0,jumpy:false})]);
-  return g;
+  return dep.gone&&dep.gone.length?g.filter((s,i)=>!dep.gone.includes('E'+(50+i))):g;   // (a Continue from inside: the ones already down stay down, depRestore)
 }
 
 /* ---------- the charges ---------- */
@@ -83,19 +83,33 @@ function depDetonate(){
   // the chain down the line: every station and the belt between, the racks after
   const pts=[...[0,1,2,3].map(i=>({x:121+i*82,y:-634})),{x:170,y:-525},{x:330,y:-525}];
   dep.chain=pts.map((p,i)=>({...p,at:simT+.15+i*DEP_T.chain/pts.length}));   // (game time: depTick)
-  for(const o of objs)if(o.kind==='machine'||o.kind==='mrack'){o.wrecked=true;if(o.meshes)for(const m of o.meshes){m.rotation.z=(Math.random()-.5)*.25;if(m.material&&m.material.color)m.material=depBurnt(m.material);}}
+  depWreck();
   bigText('Production line destroyed','complete');
   objCompleted(1);updateObjUI();
 }
+// the line wrecked: every station and rack leaning and burnt. Kept on each mesh as it was (userData.dep0), because the big map's
+// scene is built once: until v129 a line blown in one game was still burnt and leaning in the next, and the train still down the track.
+function depWreck(){
+  for(const o of objs)if((o.kind==='machine'||o.kind==='mrack')&&!o.wrecked){o.wrecked=true;const rz=(Math.random()-.5)*.25,rx=(Math.random()-.5)*.1;   // (one lean a thing: its surfaces are separate meshes about the same foot since v129)
+    if(o.meshes)for(const m of o.meshes){m.userData.dep0={rz:m.rotation.z,rx:m.rotation.x,mat:m.material};m.rotation.z=m.isGroup?(Math.random()-.5)*.25:rz;if(!m.isGroup)m.rotation.x=rx;if(m.material&&m.material.color)m.material=depBurnt(m.material);}}
+}
+function depUnwreck(){   // from resetDepot: the line whole again, the train back at the platform with its cold car shut
+  if(typeof objs==='undefined')return;
+  for(const o of objs){
+    if(o.wrecked&&(o.kind==='machine'||o.kind==='mrack')){o.wrecked=false;if(o.meshes)for(const m of o.meshes){const d=m.userData.dep0;if(!d)continue;m.rotation.z=d.rz;m.rotation.x=d.rx;m.material=d.mat;m.userData.dep0=null;}}
+    if(o.kind==='tcar'){if(o.depShift&&o.meshes)for(const m of o.meshes)m.position.x-=o.depShift;o.depShift=0;if(o.doorOpen&&o.door){o.door.position.x-=18;o.doorOpen=false;}}
+  }
+}
 function depBurnt(mat){const m=mat.clone();m.color.multiplyScalar(.28);if(m.emissive)m.emissive.setHex(0);return m;}
-function depAlarm(){   // Bryan: "when the C4 objectives are complete, alarms are restored and backup arrives in 1 minute"
+function depAlarm(cont){   // Bryan: "when the C4 objectives are complete, alarms are restored and backup arrives in 1 minute" (cont: a Continue from its checkpoint)
   dep.alarmT=simT;if(outage)outage.comms=true;
   const x=(DEP.x0+DEP.x1)/2,y=(DEP.y0+DEP.y1)/2;
   if(typeof sfxPA==='function')sfxPA(x,y);setTimeout(()=>{if(state==='play'&&typeof sfxSiren==='function')sfxSiren(x,y);},1200);
   notice('Their alarm is back','"All units, the production hall! Backup is on its way."',5200);
   for(const e of enemies)if(!e.dead&&!e.surr&&!e.mon)alertOne(e,{x,y:-560},false);
-  raiseAlert(5,'radio',false);
+  if(!cont)raiseAlert(5,'radio',false);
   dep.backup={at:simT+DEP_T.backup,came:false};
+  if(!cont&&typeof saveGame==='function')saveGame('line');   // (a checkpoint since v129: a Retry used to start with the line whole again)
   setTimeout(()=>{if(state==='play'&&depOn())banner('Backup in one minute. Get to the train, north of the building.',3600);},2600);
 }
 function depBackup(){   // eight men in from the east end of the road and of the platform, hunting
@@ -117,6 +131,34 @@ function depHud(){   // the backup's clock in the chip at the top (waves.js's #o
   const b=dep.backup,on=depOn()&&state==='play'&&b&&!b.came;
   if(!on){if(dep.blown||outage&&outage.dep){c.hidden=true;}return;}
   c.hidden=false;const left=Math.max(0,Math.ceil(b.at-simT)),t=`Backup · ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;if(c.textContent!==t)c.textContent=t;
+}
+
+/* ---------- the checkpoints inside (since v129; until then a save only knew the areas south of the building, so a Retry after
+   the blast started with the line whole and the charges to set again) ----------
+   Two: 'line', when their alarm comes back after the blast (depAlarm), and 'lab', coming up from the lab before the blast
+   (lab.js's labExit). save.js's saveGame keeps depSave() with either: the charges set, the line blown, which of the building's
+   men are down (dep.gone, read by depSpecs), what was done in the lab, where each of ours stood. A Continue (save.js's
+   continueGame) calls depRestore twice: before the areas' men are placed (0: who's down) and once the squad is back (1). From
+   'line' the alarm sounds again and their backup's minute starts over. ---------- */
+function depSave(){
+  if(!DEPOT||LEVEL!==3||typeof lab==='undefined')return null;
+  return{set:Object.keys(dep.set),blown:!!dep.blown,gone:[...new Set([...(dep.gone||[]),...(groups[4]||[]).filter(e=>e.dead).map(e=>e.id)])],
+    lab:{intel:!!lab.intel,docs:Object.keys(lab.docs),guns:Object.keys(lab.guns),visited:!!lab.visited},
+    pos:Object.fromEntries(players.filter(p=>!p.dead).map(p=>[p.id,[Math.round(p.x),Math.round(p.y)]]))};
+}
+function depRestore(d,ph){
+  if(!d||!DEPOT)return;
+  if(!ph){dep.gone=(d.gone||[]).slice();return;}
+  const on=a=>Object.fromEntries((a||[]).map(k=>[k,true])),L=d.lab||{};
+  Object.assign(lab,{intel:!!L.intel,docs:on(L.docs),guns:on(L.guns),visited:!!L.visited});
+  const ups=players.filter(p=>!p.dead&&d.pos&&d.pos[p.id]);
+  for(const p of ups)Object.assign(p,{x:d.pos[p.id][0],y:d.pos[p.id][1],path:[]});
+  if(ups.length){camT={x:ups.reduce((a,p)=>a+p.x,0)/ups.length,z:ups.reduce((a,p)=>a+p.y,0)/ups.length};clampCam();updateCamera();}
+  dep.in=true;
+  for(const k of d.set||[]){const a=ACTS.find(a=>a.depC4===k);if(!a)continue;dep.set[k]=true;
+    if(d.blown)a.c4.done=true;else if(!c4s.some(c=>c.site===a.c4))c4s.push({site:a.c4,x:a.c4.x,y:a.c4.y,at:Infinity,by:ups[0]||players[0]});}   // (not blown: the charges back where they were set, waiting on DETONATE)
+  if(d.blown){dep.blown=true;dep.blowT=simT-DEP_T.alarm;depWreck();depAlarm(true);}
+  depDetBtn();updateObjUI();
 }
 
 /* ---------- the objective box and its arrow (mission.js's updateObjUI, objTarget) ---------- */
@@ -177,30 +219,70 @@ function depMissile(x,y,z,len,ry,M){   // a finished missile lying on its side: 
 }
 function depotMesh(o,cx,cz,len,th,ry,hz){
   if(!DEPOT)return;const M=depMats();
-  if(o.kind==='machine'){   // a station of the line: a steel cabinet, a press or a hopper on top by its job, a dark screen, pipes
-    addMesh(new T.BoxGeometry(o.w,22,o.h),M.steel,cx,11,cz);
-    addMesh(new T.BoxGeometry(o.w+2,2,o.h+2),M.yellow,cx,1,cz);
-    if(o.name==='motors'){const c=addMesh(new T.CylinderGeometry(9,9,o.w-10,16),M.dark,cx,29,cz);c.rotation.z=Math.PI/2;}
-    else if(o.name==='warheads'){addMesh(new T.BoxGeometry(o.w-14,10,o.h-10),M.olive,cx,27,cz);for(const s of[-1,1])addMesh(new T.ConeGeometry(4,7,10),M.olive,cx+s*10,35,cz);}
-    else if(o.name==='casing'){addMesh(new T.CylinderGeometry(6,10,12,12),M.dark,cx,28,cz);}
-    else{addMesh(new T.BoxGeometry(o.w-18,8,o.h-12),M.dark,cx,26,cz);}
-    addMesh(new T.BoxGeometry(14,8,.6),M.screen,cx-o.w/2+12,16,cz+o.h/2+.4);
-    addMesh(new T.CylinderGeometry(1.2,1.2,40,8),M.rust,cx+o.w/2-4,36,cz-o.h/2+3);
-    const lbl=depLabel(o.name.toUpperCase());lbl.position.set(cx,24,cz+o.h/2+.7);scene.add(lbl);if(meshOwner)(meshOwner.meshes=meshOwner.meshes||[]).push(lbl);
-  }else if(o.kind==='conveyor'){   // the belt: a dark band on a steel frame, rollers, half-built missiles on it
-    addMesh(new T.BoxGeometry(o.w,2,o.h),M.dark,cx,7,cz);addMesh(new T.BoxGeometry(o.w,6,o.h-2),M.steel,cx,3,cz);
-    for(let x=o.x+30;x<o.x+o.w-20;x+=82)depMissile(x,10.5,cz,22,0,M);
-  }else if(o.kind==='mrack'){   // a cradle frame with two finished missiles on it
-    for(const s of[-1,1])addMesh(new T.BoxGeometry(o.w,1.4,1.4),M.yellow,cx,5,cz+s*(o.h/2-1));
-    for(let k=0;k<4;k++)addMesh(new T.BoxGeometry(1.6,6,o.h),M.yellow,o.x+8+k*(o.w-16)/3,3,cz);
-    depMissile(cx-4,8,cz-3,o.w-26,0,M);depMissile(cx-4,8,cz+3.5,o.w-26,0,M);
-  }else if(o.kind==='liftshaft'){   // the lift down to the lab: a steel cage, its gate on the south side, a lit panel
-    addMesh(new T.BoxGeometry(o.w,2,o.h),M.yellow,cx,1,cz);
-    for(const[dx,dz]of[[-1,-1],[1,-1],[-1,1],[1,1]])addMesh(new T.BoxGeometry(2,40,2),M.steel,cx+dx*(o.w/2-1),20,cz+dz*(o.h/2-1));
-    addMesh(new T.BoxGeometry(o.w,2,o.h),M.steel,cx,40,cz);
-    for(const s of[-1,1])addMesh(new T.BoxGeometry(o.w-4,36,.6),M.dark,cx,19,cz+s*(o.h/2-1));
-    addMesh(new T.BoxGeometry(.6,36,o.h-4),M.dark,cx-o.w/2+1,19,cz);addMesh(new T.BoxGeometry(.6,36,o.h-4),M.dark,cx+o.w/2-1,19,cz);
-    addMesh(new T.BoxGeometry(4,6,1),new T.MeshBasicMaterial({color:0x7fd0ff,toneMapped:false}),cx+o.w/2-8,14,cz+o.h/2+.8);
+  // (since v129 the line is built from props.js's blocks, each station, rack and the belt one mesh a surface about its own foot,
+  //  so it still tilts and burns as one when the line is blown: depDetonate)
+  const put=(B,ox,oz)=>{for(const m of B.flush(scene,null,[ox,0,oz]))(o.meshes=o.meshes||[]).push(m);};
+  if(o.kind==='machine'){   // a station of the line: a cabinet on a hazard-marked base, a console with a lit screen, a beacon, pipes up to the duct, and on top what its job needs
+    const B=propBatch(),w=o.w,d=o.h,body='#48525c',body2='#3a434c',dk='#1a1f24',ylw='#c29a28',T0=24.6,fz=cz+d/2;
+    B.box('s',dk,w+2,1.6,d+2,cx,.8,cz,{b:.3});for(let k=0;k<10;k++)B.box('m',k%2?'#17191b':ylw,(w+2)/10-.08,1.7,.3,cx-(w+2)/2+(k+.5)*(w+2)/10,.85,fz+1.06,{ao:false});
+    B.box('s',body,w,23,d,cx,13.1,cz,{b:.8,ao:[0,9,.35]});B.box('s',body2,w+.3,.6,d+.3,cx,17.4,cz,{ao:false});B.box('s',body2,w+.3,3.4,d+.3,cx,22.6,cz,{ao:false,b:.3});
+    B.box('s',dk,w*.26,11,.4,cx-w*.33,9.4,fz+.1,{ao:false});for(let k=0;k<5;k++)B.box('s','#59636d',w*.2,.5,.2,cx-w*.33,5.6+k*1.9,fz+.34,{ao:false});   // a vented service panel
+    B.box('s',body2,17,1.2,6.4,cx+w*.16,9.2,fz+2.6,{rx:.42,ao:false,b:.3});B.box('s',dk,3,8.4,3,cx+w*.16,4.4,fz+2.2,{ao:[0,6,.3]});                      // the console on its pedestal
+    B.box('s',dk,15,8.6,.8,cx+w*.16,14.4,fz+.3,{ao:false,b:.2});B.box('e','#4fb6dc',13.4,7,.2,cx+w*.16,14.4,fz+.76,{ao:false});                            // its screen
+    for(let k=0;k<4;k++)B.box('e',['#3fd08a','#e2b93a','#d94a36','#5fa8d0'][k],1.1,.5,1.1,cx+w*.16-5.4+k*3.6,9.6-(.42*0),fz+3.2,{rx:.42,ao:false});
+    B.cyl('s',dk,.5,.5,7,cx+w/2-3,T0+3.5,cz+d/2-3,6,{ao:false});B.cyl('e',o.name==='warheads'?'#e2452f':'#e8a22a',1.3,1.3,1.6,cx+w/2-3,T0+7.6,cz+d/2-3,10,{ao:false});   // a beacon
+    for(const sx of[-1,1])B.cyl('s','#6a3a24',1.3,1.3,18,cx+sx*(w/2-5),T0+9,cz-d/2+3.4,8,{ao:false});B.rod('s','#5d3220',[cx-41,T0+18,cz-d/2+3.4],[cx+41,T0+18,cz-d/2+3.4],1.7,8,{ao:false});   // pipes up to the duct that runs the length of the line
+    if(o.name==='casing'){   // a press: two columns, a crosshead, the ram over a die bed with a casing in it
+      for(const sx of[-1,1])B.cyl('s','#7c868e',2,2,15,cx+sx*13,T0+7.5,cz,10,{ao:false});B.box('s','#2c3238',34,5,11,cx,T0+17.5,cz,{b:.6,ao:false});
+      B.cyl('s','#9aa3aa',3.6,3.6,8,cx,T0+11,cz,12,{ao:false});B.box('s',dk,22,2.6,13,cx,T0+1.3,cz,{b:.3,ao:false});
+      {const g=new T.CylinderGeometry(2.6,2.6,18,12);g.rotateZ(Math.PI/2);B.geo('s','#8f989f',g,cx,T0+5,cz,{ao:false});}
+    }else if(o.name==='motors'){   // a winding drum on saddles, banded, a gauge on its end
+      {const g=new T.CylinderGeometry(9,9,w-12,18);g.rotateZ(Math.PI/2);B.geo('s','#23282d',g,cx,T0+10,cz,{ao:false});}
+      for(const k of[-1,0,1]){const g=new T.CylinderGeometry(9.4,9.4,1.4,18);g.rotateZ(Math.PI/2);B.geo('s','#5a646e',g,cx+k*(w-18)/2.4,T0+10,cz,{ao:false});}
+      for(const sx of[-1,1]){B.box('s',body2,3,5,16,cx+sx*(w/2-12),T0+2.5,cz,{b:.3,ao:false});const g=new T.CylinderGeometry(6.5,6.5,.8,16);g.rotateZ(Math.PI/2);B.geo('s','#3a434c',g,cx+sx*(w/2-5.7),T0+10,cz,{ao:false});}
+      B.cyl('m','#c9cdd0',1.6,1.6,.5,cx+w*.1,T0+12,cz+9.2,10,{rx:Math.PI/2,ao:false});
+    }else if(o.name==='guidance'){   // a clean cell: dark glass in a pale frame, a strip of light round it, its air unit on the roof
+      B.box('g','#16303c',w-12,10,d-10,cx,T0+5,cz,{b:.5,ao:false});B.box('e','#bfe9f5',w-11.6,1,d-9.6,cx,T0+7.8,cz,{ao:false});
+      for(const sx of[-1,1])for(const sz of[-1,1])B.box('s','#aab2b8',1.2,10.4,1.2,cx+sx*(w/2-6),T0+5.2,cz+sz*(d/2-5),{ao:false});B.box('s','#aab2b8',w-10.6,1,d-8.6,cx,T0+10.6,cz,{b:.3,ao:false});
+      B.box('s',body2,14,4,10,cx-8,T0+13.2,cz,{b:.5,ao:false});B.cyl('s',dk,3.6,3.6,.6,cx-8,T0+15.5,cz,14,{ao:false});
+    }else{   // warheads: an armoured filling hopper, twin cones, a hazard diamond
+      B.box('m','#3b4530',w-14,10,d-10,cx,T0+5,cz,{b:.8,ao:false});for(const sx of[-1,1])B.cyl('m','#465238',.4,4.6,7.5,cx+sx*10,T0+13.7,cz,12,{ao:false});
+      for(const sx of[-1,1])B.box('s',dk,1,10.6,d-9,cx+sx*(w/2-9.5),T0+5.2,cz,{ao:false});
+      B.box('m','#17191b',6.4,6.4,.2,cx,T0+5,cz+d/2-4.9,{rz:Math.PI/4,ao:false});B.box('m','#d9671e',5.2,5.2,.3,cx,T0+5,cz+d/2-4.86,{rz:Math.PI/4,ao:false});
+    }
+    put(B,cx,cz);
+    const lbl=depLabel(o.name.toUpperCase());lbl.position.set(cx-w*.33,19.9,fz+.5);lbl.scale.setScalar(.62);scene.add(lbl);(o.meshes=o.meshes||[]).push(lbl);
+  }else if(o.kind==='conveyor'){   // the belt (half cover): a dark band between yellow-edged beams on legs, end rollers, its drive, stop posts; half-built missiles on cradles
+    const B=propBatch(),L=o.w,st='#48525c';
+    for(let x=o.x+4;x<=o.x+L-4;x+=24)for(const s of[-1,1])B.box('s','#2a3036',1.2,6.4,1.2,x,3.2,cz+s*(o.h/2-.9));
+    for(const s of[-1,1]){B.box('s',st,L,2.2,.9,cx,6.7,cz+s*(o.h/2-.45),{ao:false});B.box('m','#c29a28',L,.45,.95,cx,8,cz+s*(o.h/2-.45),{ao:false});}
+    B.box('m','#121518',L-3,.7,o.h-1.6,cx,7.5,cz,{ao:false,top:1});for(let x=o.x+6;x<o.x+L-4;x+=8)B.box('m','#1d2227',.5,.74,o.h-1.6,x,7.5,cz,{ao:false,top:1});
+    for(const s of[-1,1]){const g=new T.CylinderGeometry(1.7,1.7,o.h-1.4,10);g.rotateX(Math.PI/2);B.geo('s','#7c868e',g,cx+s*(L/2-1.6),7,cz,{ao:false});}
+    B.box('s','#3a434c',7,6,5,cx+L/2-6,3.4,cz-o.h/2-2.2,{b:.4});B.cyl('s','#c29a28',2,2,4.4,cx+L/2-6,3.6,cz-o.h/2-5.8,10,{rx:Math.PI/2});
+    for(let x=o.x+L*.25;x<o.x+L;x+=L*.25){B.box('s','#2a3036',.8,10,.8,x,5,cz+o.h/2+1.4);B.box('m','#c29a28',2,1.6,2,x,10.4,cz+o.h/2+1.4,{ao:false,b:.2});B.cyl('e','#e2452f',.7,.7,.5,x,11.5,cz+o.h/2+1.4,8,{ao:false});}
+    for(let x=o.x+30;x<o.x+L-20;x+=82){for(const k of[-6,6])B.box('s','#59636d',2,1.6,o.h-3,x+k,8.6,cz,{ao:false,b:.2});depMissile(x,11.2,cz,22,0,M);}
+    for(const m of B.flush(scene))(o.meshes=o.meshes||[]).push(m);
+  }else if(o.kind==='mrack'){   // a transport cradle with two finished missiles strapped on it
+    const B=propBatch(),L=o.w,ylw='#c29a28';
+    for(const s of[-1,1]){B.box('s','#22272c',L,1.2,1.8,cx,.7,cz+s*(o.h/2-1.2));B.box('m',ylw,L,1.4,1.4,cx,5.2,cz+s*(o.h/2-.9),{b:.25,ao:false});}
+    for(let k=0;k<4;k++){const x=o.x+8+k*(L-16)/3;B.box('m',ylw,1.8,5.4,o.h,x,3,cz,{b:.25});B.box('s','#17191b',1.2,.5,o.h-2,x+2.4,10.6,cz,{ao:false});}
+    for(const s of[-1,1])for(const k of[-1,1])B.box('m','#17191b',2.4,2,2.4,cx+k*(L/2-3),1.6,cz+s*(o.h/2+1.2),{b:.3});   // chocks
+    put(B,cx,cz);
+    depMissile(cx-4,8,cz-3,L-26,0,M);depMissile(cx-4,8,cz+3.5,L-26,0,M);
+  }else if(o.kind==='liftshaft'){   // the lift down to the lab: a braced steel cage on a hazard-marked plate, a shutter on the south side under a lit sign, its winding gear on the roof
+    const B=propBatch(),w=o.w,d=o.h,H=40,st='#48525c',dk='#1a1f24',fz=cz+d/2;
+    B.box('s',dk,w+2,1.2,d+2,cx,.6,cz,{b:.3});for(let k=0;k<12;k++)B.box('m',k%2?'#17191b':'#c29a28',(w+2)/12-.08,1.3,.3,cx-(w+2)/2+(k+.5)*(w+2)/12,.65,fz+1.06,{ao:false});
+    for(const sx of[-1,1])for(const sz of[-1,1])B.box('s',st,2.4,H,2.4,cx+sx*(w/2-1.2),H/2,cz+sz*(d/2-1.2),{b:.3,ao:[0,9,.35]});
+    for(const y of[13,26,H-1])for(const sz of[-1,1]){B.box('s',st,w-2,1.6,1.6,cx,y,cz+sz*(d/2-1.2),{ao:false});B.box('s',st,1.6,1.6,d-2,cx+sz*(w/2-1.2),y,cz,{ao:false});}
+    B.box('m','#161b20',w-4.4,H-2,.5,cx,H/2,cz-d/2+1.2,{ao:[0,9,.3]});for(const sx of[-1,1])B.box('m','#161b20',.5,H-2,d-4.4,cx+sx*(w/2-1.2),H/2,cz,{ao:[0,9,.3]});   // sheeted on three sides
+    for(const sx of[-1,1])for(const[y0,y1]of[[1,13],[13,26],[26,H-1]]){B.bar('s','#59636d',[cx+sx*(w/2-.9),y0,cz-d/2+2],[cx+sx*(w/2-.9),y1,cz+d/2-2],.6,{ao:false});B.bar('s','#59636d',[cx+sx*(w/2-.9),y1,cz-d/2+2],[cx+sx*(w/2-.9),y0,cz+d/2-2],.6,{ao:false});}
+    B.box('s','#56606a',w-9,25,.7,cx,13.5,fz-1.3,{ao:[0,9,.3]});for(let y=2.5;y<26;y+=2.6)B.box('s','#3f4852',w-9,.4,.8,cx,y,fz-1.26,{ao:false});          // the shutter and its slats
+    for(let k=0;k<8;k++)B.box('m',k%2?'#17191b':'#c29a28',(w-9)/8-.06,2.2,.2,cx-(w-9)/2+(k+.5)*(w-9)/8,2,fz-.86,{ao:false});
+    B.box('s',dk,w-4,7,1.6,cx,30.5,fz-1,{ao:false,b:.3});B.box('s',dk,3.6,9,1.4,cx+w/2-6.4,13,fz-.2,{ao:false});B.box('e','#49d58c',1.6,1.6,.3,cx+w/2-6.4,15.4,fz+.6,{ao:false});B.box('e','#d94a36',1.6,1.6,.3,cx+w/2-6.4,12.4,fz+.6,{ao:false});
+    B.box('s',st,w+1.6,2,d+1.6,cx,H+1,cz,{b:.4,ao:false});B.box('s','#3a434c',24,8,18,cx-8,H+6,cz-4,{b:.6,ao:false});B.cyl('s','#7c868e',4.6,4.6,3,cx+12,H+6.6,cz-4,14,{rx:Math.PI/2,ao:false});
+    B.cyl('s',dk,.5,.5,5,cx+w/2-4,H+4.5,cz+d/2-4,6,{ao:false});B.cyl('e','#e8a22a',1.3,1.3,1.6,cx+w/2-4,H+7.6,cz+d/2-4,10,{ao:false});
+    for(const m of B.flush(scene))(o.meshes=o.meshes||[]).push(m);
+    const lbl=depLabel('LIFT · LAB');lbl.position.set(cx,30.5,fz-.1);lbl.scale.setScalar(1.15);scene.add(lbl);(o.meshes=o.meshes||[]).push(lbl);
   }else if(o.kind==='tcar'){depCar(o,cx,cz,M);}
 }
 function depLabel(txt){   // a stencilled name on a station's front
@@ -300,13 +382,13 @@ function depSeats(shift){const s=[];for(const y of[-741,-729])for(let k=0;k<4;k+
 function depBoard(){
   if(dep.ride)return;dep.ride={ph:'board',t:0,shift:0};
   select([]);preview=null;mode=null;contact=false;clearTeams();
-  for(const e of enemies)if(!e.dead)e.stunT=1e9;   // (they can't catch a train: nobody fires on it)
+  // (they can't catch a train: nobody fires on it or throws at it from here on, combat.js's updateUnit and layers.js's enemyNade ask depBusy)
   const ride=players.filter(p=>!p.dead),seats=depSeats(0);
   ride.forEach((p,i)=>{const s=seats[i%seats.length];if(p.carriedBy){p.carriedBy.carry=null;p.carriedBy=null;}Object.assign(p,{path:[],inBoat:true,elev:11,x:s.x,y:s.y,ang:Math.PI/2,lastOrder:simT+999});});
   dep.ride.who=ride;banner('Everyone on. Go, go!',2200);hud();
 }
 function depCars(dx){   // the train along the rails by dx: its cars' meshes, and whoever's on it
-  for(const o of objs)if(o.kind==='tcar'&&o.meshes)for(const m of o.meshes)m.position.x+=dx;
+  for(const o of objs)if(o.kind==='tcar'&&o.meshes){for(const m of o.meshes)m.position.x+=dx;o.depShift=(o.depShift||0)+dx;}   // (depShift: put back by depUnwreck)
   for(const p of dep.ride.who||[])p.x+=dx;
   dep.ride.shift+=dx;
 }
@@ -332,10 +414,17 @@ function depRideStop(){   // the train stopped in the dark, later: their men gon
   units=units.filter(u=>u.side!=='E');enemies=[];reinf=null;if(dep.backup)dep.backup.came=true;
   depCars(DEP_RIDE.stop-R.shift);
   const seats=depSeats(DEP_RIDE.stop);R.who.forEach((p,i)=>{const s=seats[i%seats.length];Object.assign(p,{x:s.x,y:s.y,downed:false,hp:Math.max(p.hp,30),sup:0});});
-  camT={x:900,z:-700};zoom=4.2;yaw=0;clampCam();updateCamera();
+  depCam('talk',true);
   document.body.classList.add('depcine');$('#outChip').hidden=true;$('#notice').hidden=true;$('#banner').classList.remove('show');callouts=[];bubbles=[];
-  R.ph='talk';R.t=0;R.next=1.2;R.i=0;R.lines=depLines();
+  R.ph='talk';R.t=0;R.next=2.5;R.i=0;R.lines=depLines();   // (the first line once the title's gone: it sat under it)
   bigText('Later. Somewhere east','clear');
+}
+// the ending's camera, framed for this screen's shape (since v129, scene.js's frameZoom: at a fixed zoom a phone's narrow view
+// cut the squad off at one edge and the cold car's door at the other): close on the four as they talk, then over to the door
+function depCam(what,now){
+  const R=dep.ride,to=what==='talk'?{x:676+R.shift,z:-726,zoom:frameZoom(150,104),yaw:0,tilt:0}:{x:R.door.x+10,z:-684,zoom:frameZoom(206,142),yaw:0,tilt:0};
+  if(now){camT={x:to.x,z:to.z};zoom=to.zoom;yaw=0;tilt=0;camPan=null;clampCam();updateCamera();}
+  else camPan={from:{x:camT.x,z:camT.z,zoom,yaw,tilt},to,t:0,dur:1.3};   // (hq.js's panTick)
 }
 function depSay(u,text){if(!u)return;dep.say={u,text,t0:performance.now(),ms:Math.max(2400,DEP_RIDE.line*1000*Math.min(1.4,text.length/60))};}
 // what they talk about: what this player did (the intel, the lab's finds, who went down, how loud it got, their backup)
@@ -362,7 +451,7 @@ function depEnding(){
   const R=dep.ride,intel=typeof ops!=='undefined'&&ops.intel,W=R.who.filter(alive),A1=depLead();
   R.intel=!!intel;R.e={t:0,ph:0};
   for(const p of W)Object.assign(p,{inBoat:false,elev:0});
-  const door={x:566+R.shift,y:-716};R.door=door;
+  const door={x:566+R.shift,y:-716};R.door=door;depCam('door');
   if(intel){   // cautious: two either side of the door, one opening it from behind it, the rest covering
     const opener=W.find(p=>p.id==='A2')||W.find(p=>p!==A1)||A1,cover=W.filter(p=>p!==opener);
     R.opener=opener;depSay(A1,'From the cold car. Their files said test subjects. Careful. Take it slow.');
@@ -375,8 +464,8 @@ function depEnding(){
   }
 }
 function p0(p){return{x:p.x,y:p.y};}
-function depZombie(x,y){   // one of their test subjects out of the cold car: a man in a lab coat, very fast, no gun
-  const z=mk('E','E','Z1','Subject 11',x,y,Math.PI/2);Object.assign(z,{kind:'sci',sci:true,weapon:null,noGun:true,hp:40,alerted:true,spdK:2.6,zombie:true,grenade:0,revealT:1e9,seen:true});makePerson(z);
+function depZombie(x,y){   // one of their test subjects out of the cold car: grey, shaved, in a bloodied gown, very fast, no gun
+  const z=mk('E','E','Z1','Subject 11',x,y,Math.PI/2);Object.assign(z,{kind:'subject',weapon:null,noGun:true,hp:40,alerted:true,spdK:2.6,zombie:true,grenade:0,revealT:1e9,seen:true});makePerson(z);   // (its own look since v129, figure.js's 'sub': it was drawn as a scientist)
   units.push(z);enemies=units.filter(u=>u.side==='E');return z;
 }
 function depEndTick(dt){
@@ -396,7 +485,7 @@ function depEndTick(dt){
   }
 }
 function depFire(R,list,go){if(!go||!R.z||R.z.dead)return;for(const p of list){if((p.cool=(p.cool||0))>0)continue;const L=fireLine(p,R.z);if(L){burst(p,R.z,L);p.cool=.35;}}}
-function depDoor(R){const o=objs.find(o=>o.kind==='tcar'&&o.car==='reefer');if(o&&o.door)o.door.position.x+=18;if(typeof sfxClang==='function')sfxClang(R.door.x,R.door.y);}
+function depDoor(R){const o=objs.find(o=>o.kind==='tcar'&&o.car==='reefer');if(o&&o.door&&!o.doorOpen){o.door.position.x+=18;o.doorOpen=true;}if(typeof sfxClang==='function')sfxClang(R.door.x,R.door.y);}
 function depLinesTick(R,done,dt){R.lt=(R.lt||0)+dt;if(R.lt>=R.next){const L=R.lines[R.i++];if(!L){done();R.lines=[];return;}depSay(L.who,L.text);R.next=R.lt+Math.max(2.6,DEP_RIDE.line*Math.min(1.4,L.text.length/60));}}
 function depExamine(W){
   const by=id=>W.find(p=>p.id===id)||W[0];
@@ -411,7 +500,7 @@ function depBitten(W,v){
 function depFinish(bitten){
   if(state!=='play')return;
   if(bitten&&typeof ops!=='undefined'){ops.bitten=bitten.id;opsSave();}
-  opsDone('wh');dep.done=true;
+  opsDone('wh');dep.done=true;if(typeof clearSave==='function'){clearSave();refreshSaveButtons();}   // (done: nothing left to continue; a save from inside would put them back at the blown line)
   document.body.classList.remove('depcine');dep.say=null;
   state='end';setStatus();bigText('Mission complete!','complete');setTimeout(()=>{dep.ride=null;showAAR();},2600);
 }

@@ -1,9 +1,10 @@
 "use strict";
 /* 2D canvas drawn over the 3D view: hp bars, hit %, move previews, tracers, callouts, rain. */
-let rain=[];
+let rain=[],splash=[];
 function initRain(){
   const n=reduced?0:Math.round(Math.min(150,cw*ch/2800));
   rain=[];for(let i=0;i<n;i++)rain.push({x:Math.random()*cw,y:Math.random()*ch,l:8+Math.random()*10,v:520+Math.random()*260});
+  splash=[];for(let i=0;i<(reduced?0:Math.round(n*.3));i++)splash.push({x:0,y:0,t:9,life:0});   // (since v129: the splashes where it lands, drawOverlay)
 }
 function gPath(x,y,r,a0=0,a1=TAU,wedge=false,h=0){   // (h: off the ground, e.g. up the watchtower)
   const n=32,pts=[];toSBack=false;
@@ -56,6 +57,25 @@ function label(text,x,y,col,size=10,weight=600){
   ox.font=`${weight} ${size}px ${HUDFONT}`;ox.textAlign='center';ox.textBaseline='middle';
   ox.lineWidth=3;ox.strokeStyle='rgba(0,0,0,.85)';ox.strokeText(text,x,y);ox.fillStyle=col;ox.fillText(text,x,y);
 }
+// Labels that keep off each other (since v129; on a phone five hostiles in a row each drew a hit pill and a shout over the
+// next man's, and the things to use by Kilo Relay's hut their names over each other): LBL is this frame's boxes; lblPlace moves
+// a new one just clear of whichever it lands on, down (dir 1) or up (-1), at most `max` times, and files it; lblX keeps one
+// that's partly in view wholly in it. A pill moved off its man gets a thin line back to him.
+const LBL=[];
+function lblPlace(x,y,w,h,dir,max){
+  for(let k=0;k<max;k++){let hit=null;for(const b of LBL)if(Math.abs(b.x-x)<(b.w+w)/2+2&&Math.abs(b.y-y)<(b.h+h)/2+1){hit=b;break;}if(!hit)break;y=hit.y+dir*((hit.h+h)/2+1.5);}
+  LBL.push({x,y,w,h});return y;
+}
+const lblX=(x,w)=>x>-w/2&&x<cw+w/2&&w<cw-8?clamp(x,w/2+3,cw-w/2-3):x;
+function pillAt(text,x,y,col){   // a pill at (x,y), or just below it if another's there
+  ox.font=`700 10px ${HUDFONT}`;const w=ox.measureText(text).width+10,x2=lblX(x,w),y2=lblPlace(x2,y,w,15,1,6);
+  if(y2-y>8){ox.strokeStyle='rgba(205,215,225,.5)';ox.lineWidth=1;ox.beginPath();ox.moveTo(x,y-9);ox.lineTo(clamp(x,x2-w/2+4,x2+w/2-4),y2-7.5);ox.stroke();}
+  pill(text,x2,y2,col);
+}
+function labelAt(text,x,y,col,size=10,weight=600,dir=1){   // label(), kept off the others and in view
+  ox.font=`${weight} ${size}px ${HUDFONT}`;const w=ox.measureText(text).width+6,x2=lblX(x,w);
+  label(text,x2,lblPlace(x2,y,w,size+3,dir,6),col,size,weight);
+}
 function pill(text,x,y,col){
   ox.font=`700 10px ${HUDFONT}`;const w=ox.measureText(text).width+10;
   ox.fillStyle='rgba(6,9,12,.88)';ox.strokeStyle=col;ox.lineWidth=1;
@@ -104,6 +124,8 @@ function drawSmoke(){
   }
 }
 function drawOverlay(rdt,now){
+  if(!(rdt>=0))rdt=0;if(!(now>=0))now=performance.now()/1000;   // (called without a frame time, by a test or a tool: the rain and every pulse went NaN)
+  LBL.length=0;
   ox.setTransform(dpr,0,0,dpr,0,0);ox.clearRect(0,0,cw,ch);
   if(typeof cineOn==='function'&&cineOn())return;   // (the montage after the Headquarters: just the picture, base.js)
   const pulse=(Math.sin(now*4)+1)/2;
@@ -187,7 +209,7 @@ function drawOverlay(rdt,now){
   {const done=[];for(const e of enemies){if(e.dead||!e.alerted||!e.hunt||!e.lkp||offFloor(e))continue;const L=e.lkp;if(done.some(d=>hyp(d.x-L.x,d.y-L.y)<80))continue;done.push(L);
     gPath(L.x,L.y,22+Math.sin(now*3)*2);ox.setLineDash([3,5]);ox.strokeStyle='rgba(205,210,215,.55)';ox.lineWidth=1.4;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(L.x,L.y+22,4);label('SEARCHING',lx,ly,'rgba(205,210,215,.75)',8,700);}}
   // enemy info
-  const act=sel.filter(alive);
+  const act=sel.filter(alive),crowd=enemies.reduce((n,e)=>n+(e.vis&&!e.dead&&!e.mon&&!e.surr&&!offFloor(e)?1:0),0)>=4;
   for(const e of enemies){
     if(e.dead||offFloor(e))continue;
     if(e.surr){if(e.vis&&!e.tied&&act.length&&!zipFor(e)){const[fx,fy]=toS(e.x,e.y);pill('ZIP-TIE',fx,fy+16,C.good);}continue;}   // he gave up: tap him (layers.js draws his label)
@@ -219,11 +241,11 @@ function drawOverlay(rdt,now){
           }
           pc=e._pill={t:nowMs,key,stalked,text,col};
         }
-        pill(pc.text,fx,fy+16,pc.col);
+        pillAt(crowd?pc.text.replace(/ · (ambush|peek|\d+ READY)/g,''):pc.text,fx,fy+16,pc.col);   // (four or more in sight: the short form, and none on top of another)
       }
       if(act.some(u=>u.focus===e)){gPath(vx,vy,11);ox.strokeStyle=C.warn;ox.lineWidth=2;ox.stroke();}
-      if(e.reloadT>simT)label('RELOADING',fx,fy+29,C.good,9,700);   // the run's heavy gun: dash now
-      if(e.radio){label(e.call?'CALLING IT IN':'RADIO',fx,fy+29,e.call?'#ff5a48':'#ffb0a0',8,700);   // the radio man (hunt.js): kill or pin him before the call goes out
+      if(e.reloadT>simT)labelAt('RELOADING',fx,fy+29,C.good,9,700);   // the run's heavy gun: dash now
+      if(e.radio){labelAt(e.call?'CALLING IT IN':'RADIO',fx,fy+29,e.call?'#ff5a48':'#ffb0a0',8,700);   // the radio man (hunt.js): kill or pin him before the call goes out
         if(e.call){gPath(vx,vy,15,-Math.PI/2,-Math.PI/2+e.call.t/CALL_T*TAU);ox.strokeStyle='#ff3b2a';ox.lineWidth=2.6;ox.stroke();}}
       if(players.some(p=>p.silent&&p.silent.e===e)){gPath(vx,vy,9+Math.sin(now*9)*1.2);ox.strokeStyle='rgba(169,196,214,.95)';ox.lineWidth=1.6;ox.stroke();}   // lined up for a silent shot
       if(stalked){gPath(vx,vy,11+Math.sin(now*6)*1.5);ox.strokeStyle=C.good;ox.lineWidth=2;ox.setLineDash([4,3]);ox.stroke();ox.setLineDash([]);}   // being stalked for a takedown
@@ -278,15 +300,28 @@ function drawOverlay(rdt,now){
     if(u.sup>0.65)label('PINNED',hx,hy-15,C.warn,9,700);
     else if(u.sup>0.08)bar(hx-9,hy-1,18,u.sup/0.65,C.warn);
   }
-  for(const c of callouts){if(offFloor(c))continue;const[sx,sy]=toS(c.x,c.y,30),k=c.t/(c.dur||1.7);ox.globalAlpha=(c.small?.85:1)*(1-Math.max(0,k-.6)/.4);label(c.text,sx,sy-k*16,c.col,c.small?9:11,c.small?600:700);ox.globalAlpha=1;}
+  {const said=[];   // (since v129 the same word shouted by men standing together is drawn once, and no callout over another)
+   for(const c of callouts){if(offFloor(c))continue;const[sx,sy0]=toS(c.x,c.y,30),k=c.t/(c.dur||1.7),size=c.small?9:11;
+    if(said.some(q=>q.text===c.text&&Math.abs(q.x-sx)<90&&Math.abs(q.y-sy0)<40))continue;said.push({text:c.text,x:sx,y:sy0});
+    ox.font=`${c.small?600:700} ${size}px ${HUDFONT}`;const sy=lblPlace(sx,sy0-k*16,ox.measureText(c.text).width+6,size+3,-1,6);
+    ox.globalAlpha=(c.small?.85:1)*(1-Math.max(0,k-.6)/.4);label(c.text,sx,sy,c.col,size,c.small?600:700);ox.globalAlpha=1;}}
   drawBubbles();
   if(ptr&&ptr.kind==='lasso'&&ptr.loop.length>1){   // lasso loop, closed back to its start
     ox.beginPath();ox.moveTo(...ptr.loop[0]);for(const p of ptr.loop)ox.lineTo(...p);ox.closePath();
     ox.fillStyle='rgba(94,200,255,.1)';ox.fill();ox.strokeStyle='rgba(94,200,255,.85)';ox.lineWidth=1.5;ox.setLineDash([5,4]);ox.stroke();ox.setLineDash([]);
   }
-  // rain (outdoors only)
-  if(MAPID==='out'||hqRoof()||l4Out()){
+  // rain (outdoors only; since v129 on Levels 1 and 2 too: their maps came after this line and were never added to it, so it
+  // thundered there and never rained)
+  if(MAPID==='out'||MAPID==='l1'||MAPID==='l2'||hqRoof()||l4Out()){
   const rts=state==='play'?timeScale():1;
+  if(!reduced&&splash.length){   // where the drops land: a ring that opens and fades, scattered over the ground in view
+    const[ax,ay]=toS(camT.x,camT.z),[bx,by]=toS(camT.x+10,camT.z),[cx2,cy2]=toS(camT.x,camT.z+10),S2=((bx-ax)**2+(by-ay)**2+(cx2-ax)**2+(cy2-ay)**2)/100,A2=Math.abs((bx-ax)*(cy2-ay)-(by-ay)*(cx2-ax))/100,
+      ea=Math.sqrt((S2+Math.sqrt(Math.max(0,S2*S2-4*A2*A2)))/2),eb=A2/(ea||1),R=FIT.h/zoom*.8;   // a ground circle's ellipse on screen: px per unit along it and across it
+    ox.lineWidth=1;
+    for(const sp of splash){sp.t+=rdt*rts;if(sp.t>=sp.life){sp.t=0;sp.life=.26+Math.random()*.24;const a=Math.random()*TAU,d=Math.sqrt(Math.random())*R;sp.x=camT.x+Math.cos(a)*d;sp.y=camT.z+Math.sin(a)*d*1.25;}
+      const k=sp.t/sp.life,[sx,sy]=toS(sp.x,sp.y);if(toSBack||sx<-8||sx>cw+8||sy<-8||sy>ch+8)continue;const r=.5+k*2.3;
+      ox.strokeStyle=`rgba(190,212,235,${(.34*(1-k)).toFixed(3)})`;ox.beginPath();ox.ellipse(sx,sy,Math.max(.6,r*ea),Math.max(.4,r*eb),0,0,TAU);ox.stroke();}
+  }
   ox.strokeStyle='rgba(170,195,220,.2)';ox.lineWidth=1;ox.beginPath();
   for(const d of rain){
     d.y+=d.v*rdt*rts;d.x+=d.v*.16*rdt*rts;

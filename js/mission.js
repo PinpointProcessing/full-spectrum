@@ -556,7 +556,7 @@ function objTarget(){
   return null;
 }
 function drawObjArrow(now){
-  const t=objTarget();if(!t||(typeof cineOn==='function'&&cineOn())||(typeof talkActive==='function'&&talkActive()))return;
+  const t=objTarget();if(!t||(typeof cineOn==='function'&&cineOn())||(typeof talkActive==='function'&&talkActive())||(typeof depBusy==='function'&&depBusy()))return;   // (nor on the train out of Depot 9: depot.js)
   toSBack=false;const[sx,sy]=toS(t.x,t.y,4);if(!toSBack&&sx>24&&sy>24&&sx<cw-24&&sy<ch-24)return;   // on screen: its own marker says it
   const ping=Math.max(0,1-(performance.now()-objPingT)/5000),mx=cw/2,my=ch/2;
   const d=hyp(t.x-camT.x,t.y-camT.z)||1,[ax,ay]=toS(camT.x,camT.z),[bx,by]=toS(camT.x+(t.x-camT.x)/d*40,camT.z+(t.y-camT.z)/d*40);

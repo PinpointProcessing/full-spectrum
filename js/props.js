@@ -38,7 +38,7 @@ function bevelBoxGeo(w,h,d,t){
 function propBatch(){
   const L={},m4=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),one=new T.Vector3(1,1,1),pv=new T.Vector3(),v=new T.Vector3(),n3=new T.Matrix3(),c=new T.Color();
   function push(cls,hex,P,N,x,y,z,o){
-    o=o||{};e.set(o.rx||0,o.ry||0,o.rz||0);q.setFromEuler(e);pv.set(x,y,z);m4.compose(pv,q,one);n3.setFromMatrix4(m4);
+    o=o||{};if(o.q)q.copy(o.q);else{e.set(o.rx||0,o.ry||0,o.rz||0);q.setFromEuler(e);}pv.set(x,y,z);m4.compose(pv,q,one);n3.setFromMatrix4(m4);
     const n=P.length/3,l=L[cls]||(L[cls]={p:[],n:[],c:[],count:0}),op=new Float32Array(n*3),on=new Float32Array(n*3),oc=new Float32Array(n*3);
     c.set(hex);if(!o.lin)c.convertSRGBToLinear();const k=o.k??1,ao=o.ao===false||cls==='e'?null:(o.ao||PROP_AO),top=o.top??1.08,r0=c.r*k,g0=c.g*k,b0=c.b*k;
     for(let i=0;i<n;i++){v.set(P[i*3],P[i*3+1],P[i*3+2]).applyMatrix4(m4);op[i*3]=v.x;op[i*3+1]=v.y;op[i*3+2]=v.z;const wy=v.y;
@@ -49,16 +49,22 @@ function propBatch(){
     l.p.push(op);l.n.push(on);l.c.push(oc);l.count+=n;
   }
   const from=g=>{const ng=g.index?g.toNonIndexed():g,r={p:ng.attributes.position.array,n:ng.attributes.normal.array};if(ng!==g)g.dispose();return r;};
+  const _a=new T.Vector3(),_b=new T.Vector3(),_up=new T.Vector3(0,1,0),_q=new T.Quaternion();
   return{
     box(cls,hex,w,h,d,x,y,z,o){const G=bevelBoxGeo(w,h,d,o&&o.b||0);push(cls,hex,G.p,G.n,x,y,z,o);},
     cyl(cls,hex,r0,r1,h,x,y,z,seg,o){const G=from(new T.CylinderGeometry(r0,r1,h,seg||12,1,!!(o&&o.open)));push(cls,hex,G.p,G.n,x,y,z,o);},
     geo(cls,hex,g,x,y,z,o){const G=from(g);push(cls,hex,G.p,G.n,x,y,z,o);g.dispose();},
+    bar(cls,hex,a,b,t,o){_a.set(a[0],a[1],a[2]);_b.set(b[0],b[1],b[2]);const L=_a.distanceTo(_b);if(L<.01)return;_q.setFromUnitVectors(_up,_b.clone().sub(_a).normalize());   // a square bar from a to b ([x, y, z])
+      const G=bevelBoxGeo(t,L,o&&o.w||t,0);push(cls,hex,G.p,G.n,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,Object.assign({},o,{q:_q}));},
+    rod(cls,hex,a,b,r,seg,o){_a.set(a[0],a[1],a[2]);_b.set(b[0],b[1],b[2]);const L=_a.distanceTo(_b);if(L<.01)return;_q.setFromUnitVectors(_up,_b.clone().sub(_a).normalize());   // a round one
+      const G=from(new T.CylinderGeometry(r,r,L,seg||6,1,true));push(cls,hex,G.p,G.n,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,Object.assign({},o,{q:_q}));},
     count(){let n=0;for(const k in L)n+=L[k].count;return n;},
-    flush(parent,mats){const out=[];
+    flush(parent,mats,origin){const out=[];   // (origin [x, y, z]: the meshes sit there with their shapes about it, so one can tilt or sink about its own foot)
       for(const cls in L){const l=L[cls],P=new Float32Array(l.count*3),N=new Float32Array(l.count*3),C=new Float32Array(l.count*3);let o=0;
         for(let i=0;i<l.p.length;i++){P.set(l.p[i],o);N.set(l.n[i],o);C.set(l.c[i],o);o+=l.p[i].length;}
+        if(origin)for(let i=0;i<P.length;i+=3){P[i]-=origin[0];P[i+1]-=origin[1];P[i+2]-=origin[2];}
         const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3));g.setAttribute('color',new T.BufferAttribute(C,3));g.computeBoundingSphere();
-        const m=new T.Mesh(g,mats&&mats[cls]||propMat(cls));m.castShadow=cls!=='e'&&cls!=='g';m.receiveShadow=cls!=='e';(parent||scene).add(m);out.push(m);delete L[cls];}
+        const m=new T.Mesh(g,mats&&mats[cls]||propMat(cls));m.castShadow=cls!=='e'&&cls!=='g';m.receiveShadow=cls!=='e';if(origin)m.position.set(origin[0],origin[1],origin[2]);(parent||scene).add(m);out.push(m);delete L[cls];}
       return out;}
   };
 }
@@ -104,7 +110,7 @@ function propBarrel(B,o,cx,cz){
   B.cyl('s',col,R-.4,R-.4,H-.3,cx,H/2,cz,seg);
   for(const y of[3.3,6.7])B.cyl('s',col,R-.05,R-.05,.75,cx,y,cz,seg,{k:1.22});
   B.cyl('s',col,R,R,.8,cx,H-.4,cz,seg,{k:1.25,ao:false});B.cyl('s',col,R,R,.7,cx,.35,cz,seg,{k:.85});
-  if(o.explosive){B.cyl('m','#070707',R-.8,R-.8,.3,cx,H-.9,cz,seg,{ao:false,top:1});return;}
+  if(o.explosive||o.fire){B.cyl('m','#070707',R-.8,R-.8,.3,cx,H-.9,cz,seg,{ao:false,top:1});return;}   // (a fire barrel: open, sooted inside)
   B.cyl('s',col,R-.8,R-.8,.3,cx,H-.75,cz,seg,{k:.7,ao:false});
   B.cyl('s','#aab1b6',1,1,.5,cx+R*.42,H-.45,cz-R*.2,8,{ao:false});B.cyl('s','#aab1b6',.55,.55,.4,cx-R*.4,H-.5,cz+R*.3,6,{ao:false});
 }
@@ -201,3 +207,191 @@ function sandbagGeo(){
   g.computeVertexNormals();return SANDBAG_GEO=g;
 }
 function sandbagCol(c,r){const k=.82+r()*.34,w=r();return c.setRGB(.215*k+.02*w,.165*k+.012*w,.088*k);}   // burlap, as light: khaki to olive-brown
+
+/* ---------- a bridge's guardrail (half cover): a W-beam and a lower rail on posts ---------- */
+function propRail(B,o,cx,cz,len,th,hz){
+  const st='#8a939a',P=(cls,col,a,y,c,w,h,d,opt)=>hz?B.box(cls,col,w,h,d,cx+a,y,cz+c,opt):B.box(cls,col,d,h,w,cx+c,y,cz+a,opt);
+  P('s',st,0,6.1,0,len,2.6,.9,{b:.25,ao:false});P('s',st,0,6.1,.5,len,.9,.5,{ao:false,k:1.15});P('s',st,0,3.4,0,len,1,.7,{ao:false,k:.9});
+  for(let t=3;t<len;t+=11)P('s','#2a3036',-len/2+t,3.7,-.2,1.5,7.4,1.5,{b:.2});
+  for(const s of[-1,1])P('m','#c9a227',s*(len/2-1.2),6.1,.8,2.2,2.2,.2,{ao:false});   // a reflector at each end
+}
+/* ---------- Hollis Station's generators (full: they block sight): a skid, the engine, its alternator, a radiator, a stack ---------- */
+function propGenerator(B,o,cx,cz,len,th,hz){
+  const P=(cls,col,a,y,c,w,h,d,opt)=>hz?B.box(cls,col,w,h,d,cx+a,y,cz+c,opt):B.box(cls,col,d,h,w,cx+c,y,cz+a,opt),
+    at=(a,c)=>hz?[cx+a,cz+c]:[cx+c,cz+a],ylw='#a8851f',eng='#2b3136',dk='#1b1f23';
+  P('s',dk,0,1.2,0,len,2.4,th,{b:.4});P('s',ylw,-len*.06,4,0,len*.8,3.2,th-3,{b:.5});                   // the skid and its fuel tank
+  P('s',eng,-len*.12,10.4,0,len*.42,9.6,th-5,{b:.8,ao:false});P('s','#3a4148',-len*.12,15.8,0,len*.36,1.4,th-8,{b:.3,ao:false});   // the engine block, its rocker cover
+  for(let k=0;k<5;k++)P('s','#4a525a',-len*.3+k*len*.09,11,th/2-2.3,1.2,6.5,.5,{ao:false});                // ribs down its side
+  {const[x,z]=at(len*.2,0),g=new T.CylinderGeometry(th*.3,th*.3,len*.22,14);g.rotateZ(Math.PI/2);B.geo('s',ylw,g,x,9.6,z,{ry:hz?0:Math.PI/2,ao:false});}   // the alternator
+  P('s','#2f363c',len*.2,4.6,0,len*.2,2,th-6,{ao:false});
+  P('s',ylw,-len/2+3.4,10,0,5,15,th-2,{b:.5});P('s','#101214',-len/2+.8,10.6,0,.5,11.5,th-5,{ao:false});   // the radiator and its grille
+  for(let k=0;k<5;k++)P('s','#3d444b',-len/2+.6,6.2+k*2.2,0,.3,.5,th-5,{ao:false});
+  {const[x,z]=at(-len*.02,-th*.18);B.cyl('s','#3a3f44',1.3,1.3,9,x,19.6,z,8,{ao:false});B.cyl('s','#22262a',1.8,1.8,.5,x,24.3,z,8,{ao:false});}   // the exhaust and its cap
+  P('s','#3b4249',len/2-4.6,9.5,0,7,12,th-4,{b:.5});P('s',dk,len/2-.9,11.5,0,.4,6,th-7,{ao:false});      // the control cabinet
+  for(let k=0;k<3;k++)P('e',k===0?'#3fd08a':k===1?'#e2b93a':'#5fa8d0',len/2-.68,13+((k%2)*-2.2),(k-1)*2.4,.2,1,1.2,{ao:false});
+  P('m','#c9a227',len/2-.68,8.6,0,.2,1.6,5,{ao:false});
+}
+/* ---------- the watchtower: braced timber legs, a planked deck with rails, a roof on posts, a ladder, a searchlight ---------- */
+function propTower(B,o,cx,cz,lx,lz,old){
+  const wd='#4b3a29',wd2='#5a4732',H=40,R=8;
+  for(const sx of[-1,1])for(const sz of[-1,1])B.bar('m',wd,[cx+sx*(R+1.2),0,cz+sz*(R+1.2)],[cx+sx*R,H,cz+sz*R],2,{ao:[0,8,.35]});       // four legs, splayed a little
+  for(const y of[13,27])for(const s of[-1,1]){const k=R+1.2-(1.2*y/H);B.box('m',wd2,2*k+1.6,1.3,1.3,cx,y,cz+s*k,{ao:false});B.box('m',wd2,1.3,1.3,2*k+1.6,cx+s*k,y,cz,{ao:false});}   // ties
+  for(const[y0,y1]of[[1,13],[13,27],[27,39]])for(const s of[-1,1]){const k0=R+1.2-(1.2*y0/H),k1=R+1.2-(1.2*y1/H);   // cross braces on all four sides
+    B.bar('m',wd2,[cx-k0,y0,cz+s*k0],[cx+k1,y1,cz+s*k1],1);B.bar('m',wd2,[cx+k0,y0,cz+s*k0],[cx-k1,y1,cz+s*k1],1);
+    B.bar('m',wd2,[cx+s*k0,y0,cz-k0],[cx+s*k1,y1,cz+k1],1);B.bar('m',wd2,[cx+s*k0,y0,cz+k0],[cx+s*k1,y1,cz-k1],1);}
+  for(let k=0;k<6;k++)B.box('m',k%2?wd:wd2,26,1.4,4.2,cx,H+.1,cz-10.9+k*4.36,{ao:false,k:.92+((k*7)%5)*.04});                              // the deck's planks
+  for(const sx of[-1,1])for(const sz of[-1,1]){B.box('m',wd,1.4,15,1.4,cx+sx*12,H+7.5,cz+sz*12,{ao:false});}                            // posts up to the roof
+  for(const[w,d,ox,oz]of[[24,1,0,-12],[24,1,0,12],[1,24,-12,0],[1,24,12,0]]){B.box('m',wd2,w,1.1,d,cx+ox,H+5.6,cz+oz,{ao:false});B.box('m',wd2,w,.8,d,cx+ox,H+3,cz+oz,{ao:false});
+    B.box('m','#3f4a36',w>d?w-1:.5,3.6,w>d?.5:d-1,cx+ox*1.02,H+2.4,cz+oz*1.02,{ao:false});}                                              // rails, and a canvas screen below them
+  for(const s of[-1,1]){const g=new T.BoxGeometry(30,.9,16.6);B.geo('s','#2b3035',g,cx,H+17.4,cz+s*7.6,{rx:s*.33,ao:false});}             // a pitched tin roof
+  B.box('s','#22262a',30.4,.8,1.2,cx,H+20.1,cz,{ao:false});
+  {const x=cx+lx*13.4,z=cz+lz*13.4,along=lx?[0,2.2]:[2.2,0];for(const s of[-1,1])B.box('s','#2a3036',.7,H+5,.7,x+along[0]*s,(H+5)/2,z+along[1]*s);   // the ladder: two stiles, rungs
+    for(let y=3;y<H+3;y+=3.4)B.box('s','#3a4148',lx?.5:4.4,.5,lx?4.4:.5,x,y,z,{ao:false});}
+  const sx=old?-6:9,sz=old?11:-9;B.cyl('s','#1c2024',1.9,2.4,3.4,cx+sx,H+7.6,cz+sz,10,{ao:false});B.cyl('e','#fff1cf',1.5,1.5,.3,cx+sx,H+5.8,cz+sz,10,{ao:false});   // the searchlight
+}
+/* ---------- the razor wire along the runway: coils on stakes, one mesh (it was a draw call a coil) ---------- */
+function propWire(B,d){
+  const n=Math.round((d.x1-d.x0)/6);
+  for(let k=0;k<n;k++){const g=new T.TorusGeometry(3.2,.22,4,10);B.geo('s','#8f989f',g,d.x0+k*6+3,3.4,d.y,{ry:Math.PI/2+.4,ao:false});}
+  for(let x=d.x0;x<=d.x1;x+=30){B.box('s','#22272c',.9,7.4,.9,x,3.7,d.y);B.box('s','#22272c',3,.5,.5,x,7,d.y,{ao:false});}
+}
+function propFloodMast(B,d){
+  B.cyl('m','#54585d',2.6,3,1.4,d.x,.7,d.y,10);B.cyl('s','#22272c',.9,1.5,44,d.x,22.7,d.y,8,{ao:[0,8,.3]});
+  B.box('s','#22272c',13,1,1.2,d.x,44.2,d.y+.6,{ao:false});for(const o of[-4,0,4])B.box('s','#191c20',4.2,3.4,2,d.x+o,44,d.y+1.2,{rx:-.5,ao:false,b:.3});
+  for(let y=6;y<40;y+=5)B.box('s','#3a4148',2.4,.4,.4,d.x,y,d.y+1.2,{ao:false});   // climbing rungs
+}
+/* ---------- a checkpoint's medic station and ammo drop (built about the origin, into the caller's group) ---------- */
+function propStation(g,z){
+  const B=propBatch(),white='#c5c9c5',red='#b3261e',steel='#7d858b',olive='#4b5637';
+  if(z.k==='med'){
+    B.box('m','#39422f',30,.3,22,0,.15,0,{ao:false});                                                   // a ground sheet
+    B.box('m','#5d6a49',22,.7,7.6,-4,5.3,6,{b:.25,ao:false});for(const s of[-1,1])B.box('s',steel,26,.7,.7,-4,5.1,6+s*3.9,{ao:false});   // the stretcher on trestles
+    for(const sx of[-1,1])for(const sz of[-1,1])B.bar('s',steel,[-4+sx*8.6,0,6+sz*4.4],[-4+sx*7.4,5,6+sz*3.2],.7);
+    B.box('m','#8f9790',6,1.4,5,-11.5,6.3,6,{b:.5,ao:false});B.box('m','#525c66',12,.9,6.4,-1,6.1,6,{b:.3,ao:false});        // a pillow and a folded blanket
+    for(const[x,y,zz,ry,w,h,d]of[[8,3.5,-4,0,9,7,7],[8.5,10,-4.5,.3,8,6,6],[-9,3,-6,-.2,10,6,7]]){B.box('m',white,w,h,d,x,y,zz,{ry,b:.5});   // hard cases, a red cross on each
+      const c=Math.cos(ry),sn=Math.sin(ry),fx=x+sn*(d/2+.06),fz=zz+c*(d/2+.06);B.box('m',red,1.3,4,.12,fx,y,fz,{ry,ao:false});B.box('m',red,4,1.3,.12,fx,y,fz,{ry,ao:false});
+      B.box('m',red,1.3,.12,4,x,y+h/2+.06,zz,{ry,ao:false});B.box('m',red,4,.12,1.3,x,y+h/2+.06,zz,{ry,ao:false});B.box('s','#2a3036',w+.2,.5,d+.2,x,y+h*.2,zz,{ry,ao:false});}
+    B.box('m','#8c1f17',5,6.5,3.6,1,3.25,-9,{b:.8,ry:.4});B.box('m',white,2.6,2.6,.2,1.7,4,-7.3,{ry:.4,ao:false});            // a medic's pack
+    B.cyl('s',steel,.35,.35,22,13,11,6,6);B.cyl('s',steel,2.4,2.6,.6,13,.3,6,8);B.box('s',steel,5,.4,.4,13,21.6,6,{ao:false});   // a drip stand
+    B.box('g','#9fc4c9',1.8,3.4,.8,11,18.8,6,{ao:false});B.box('e','#52e08c',1.2,1.2,1.2,15,19.6,6,{ao:false});             // its bag, a green marker light
+    B.box('m',white,9,7,.4,-17,15,-2,{ao:false});B.box('m',red,1.6,5,.5,-17,15,-2,{ao:false});B.box('m',red,5,1.6,.5,-17,15,-2,{ao:false});B.cyl('s',steel,.4,.4,19,-17,9.5,-2.4,6);   // a sign on a pole
+  }else{
+    for(const lz of[-6.4,0,6.4])B.box('m','#8f744b',22,1.1,1.9,0,.55,lz,{ao:false});for(let k=0;k<5;k++)B.box('m','#a98b5c',3.6,.6,16,-8.8+k*4.4,1.4,0,{ao:false,k:.9+(k%3)*.08});   // a pallet
+    for(const[x,y,zz,ry]of[[-5,4.7,-3,0],[5.5,4.7,-3,0],[0,4.7,4,0],[-1,10.9,-.5,.15]]){B.box('m',olive,10,6,6,x,y,zz,{ry,b:.4,ao:false});B.box('s','#191c20',10.3,.5,6.3,x,y+1.2,zz,{ry,ao:false});
+      B.box('m','#c2a030',3.4,1.2,.12,x+Math.sin(ry)*3.06-Math.cos(ry)*2,y-.6,zz+Math.cos(ry)*3.06+Math.sin(ry)*2,{ry,ao:false});
+      for(const s of[-1,1])B.box('s','#8d959b',.9,1.3,.4,x+Math.sin(ry)*3.1+Math.cos(ry)*s*3,y+1.2,zz+Math.cos(ry)*3.1-Math.sin(ry)*s*3,{ry,ao:false});}
+    for(const[x,zz,ry]of[[12.5,6,.5],[14,1.5,-.2],[-13,-6,.2]]){B.box('m','#3f4a30',3,3.4,6,x,1.7,zz,{ry,b:.3});B.box('s','#22262a',1.4,.5,3,x,3.6,zz,{ry,ao:false});}   // ammo cans beside it
+    {const gm=new T.SphereGeometry(7,12,6,0,Math.PI*2,0,Math.PI/2);gm.scale(1.25,.34,.95);B.geo('m','#9c9886',gm,-15,0,7,{ao:[0,3,.3]});}   // the chute it came down on, in a heap
+    for(let k=0;k<5;k++)B.bar('m','#77735f',[-15+Math.cos(k*1.3)*6,.9,7+Math.sin(k*1.3)*5],[-4,2.6,2],.18,{ao:false});
+    B.cyl('s','#22262a',.4,.4,7,6,16.5,4,6,{ao:false});
+  }
+  return B.flush(g);
+}
+/* ---------- Kilo Relay's radio mast: a braced lattice on a plinth, a work platform, dishes and panels, its cabinet ---------- */
+function propRelayMast(B,H1){   // about the mast's own foot (0,0,0): it buckles as one
+  const st='#7b848b',st2='#626b72',half=y=>5.4-3.9*y/H1;
+  for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])B.bar('s',st,[sx*half(0),0,sz*half(0)],[sx*half(H1),H1,sz*half(H1)],1.15,{ao:[0,10,.3]});   // four legs leaning in
+  const N=9;for(let k=0;k<=N;k++){const y=k*H1/N,s=half(y);
+    if(k){B.box('s',st2,s*2,.5,.5,0,y,s,{ao:false});B.box('s',st2,s*2,.5,.5,0,y,-s,{ao:false});B.box('s',st2,.5,.5,s*2,s,y,0,{ao:false});B.box('s',st2,.5,.5,s*2,-s,y,0,{ao:false});}
+    if(k<N){const y1=(k+1)*H1/N,s1=half(y1),d=k%2?1:-1;   // one diagonal a face, zig-zagging up
+      B.bar('s',st2,[-d*s,y,s],[d*s1,y1,s1],.42,{ao:false});B.bar('s',st2,[d*s,y,-s],[-d*s1,y1,-s1],.42,{ao:false});B.bar('s',st2,[s,y,d*s],[s1,y1,-d*s1],.42,{ao:false});B.bar('s',st2,[-s,y,-d*s],[-s1,y1,d*s1],.42,{ao:false});}}
+  {const y=H1*.62,s=half(y)+2.6;B.box('s','#3a4148',s*2,.5,s*2,0,y,0,{ao:false});   // a work platform with a rail
+   for(const[w,d,ox,oz]of[[s*2,.4,0,-s],[s*2,.4,0,s],[.4,s*2,-s,0],[.4,s*2,s,0]])B.box('s',st2,w,.4,d,ox,y+3.4,oz,{ao:false});
+   for(const sx of[-1,1])for(const sz of[-1,1])B.box('s',st2,.4,3.4,.4,sx*s,y+1.7,sz*s,{ao:false});}
+  for(const[a,y,r]of[[.5,H1*.72,3.6],[2.6,H1*.83,3],[4.4,H1*.66,2.6]]){const g=new T.CylinderGeometry(r,r*.35,1.5,16);g.rotateZ(-Math.PI/2);   // dishes, facing out
+    const ox=Math.cos(a)*(half(y)+1.6),oz=Math.sin(a)*(half(y)+1.6);B.geo('m','#b9bfc2',g,ox,y,oz,{ry:-a,ao:false});B.bar('s',st2,[ox*.6,y,oz*.6],[ox,y,oz],.5,{ao:false});}
+  for(const a of[1.6,3.7,5.5]){const y=H1*.93,ox=Math.cos(a)*2.6,oz=Math.sin(a)*2.6;B.box('m','#aeb4b7',1.1,8,.7,ox,y,oz,{ry:-a+Math.PI/2,ao:false,b:.2});}   // panel aerials near the top
+  B.box('s',st,.45,13,.45,0,H1+6.5,0,{ao:false});B.box('s','#3a4148',2.4,.5,2.4,0,H1+.2,0,{ao:false});   // the whip
+  for(let y=4;y<H1*.6;y+=3)B.box('s','#3a4148',2.4,.35,.35,0,y,half(y)+.3,{ao:false});                  // a ladder up one face
+}
+function propRelayBase(B,cx,cz){   // what stays standing: the plinth, the cabinet, the cable run
+  B.box('m','#565b60',15,1.6,15,cx,.8,cz,{b:.5});for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])B.box('m','#4b5055',3.2,1.2,3.2,cx+sx*5.4,2.1,cz+sz*5.4,{b:.3,ao:false});
+  const x=cx+15,z=cz+4;B.box('m','#565b60',11,1,9,x,.5,z,{b:.3});B.box('s','#3c4a3b',9,12,7,x,7,z,{b:.5});B.box('s','#2f3b2e',9.3,.6,7.3,x,13.2,z,{ao:false});
+  B.box('s','#263025',.3,9.6,5.6,x-4.56,6.8,z,{ao:false});B.box('s','#263025',4.2,.25,.1,x,4,z+3.56,{ao:false});B.box('s','#263025',.2,10,.1,x,7,z+3.56,{ao:false});   // a vent, the doors' seams
+  for(let k=0;k<4;k++)B.box('s','#263025',.2,.5,5,x-4.6,4+k*1.6,z,{ao:false});
+  B.box('m','#3a4047',cx+7.6>x-4.5?1:x-4.5-(cx+7.6),.7,1.4,(cx+7.6+x-4.5)/2,.5,z-1,{ao:false});   // the cable tray across to the mast
+}
+
+/* ---------- the lab under Depot 9 (interior.js builds it; one batch for the whole floor): clean panelled walls with a blue
+   band and a pale coping, and its furniture: lockers, benches with glassware, server and canister racks, desks, a workbench ---------- */
+const LAB_COL={wall:'#aeb6bd',outer:'#7b848c',skirt:'#5f6870',band:'#2f6f9f',cap:'#d9dfe4',steel:'#59636d',dark:'#20262c',top:'#2a3138',white:'#c3cad0'};
+function propLabObj(B,o,cx,cz,hgt,cold){
+  const C=LAB_COL,hz=o.w>=o.h,len=hz?o.w:o.h,th=hz?o.h:o.w,r=rng(propSeed(o)+11),
+    P=(cls,col,a,y,c,w,h,d,opt)=>hz?B.box(cls,col,w,h,d,cx+a,y,cz+c,opt):B.box(cls,col,d,h,w,cx+c,y,cz+a,opt);
+  const k=o.kind;
+  if(k==='owall'||k==='iwall'||k==='pillar'||k==='liftwall'){
+    const body=k==='owall'?C.outer:k==='liftwall'?C.steel:C.wall;
+    P('m',body,0,hgt/2,0,len,hgt,th,{ao:[0,6,.3],top:1});P('m',C.skirt,0,1,0,len+.3,2,th+.5,{ao:false});
+    if(k!=='liftwall')P('m',C.band,0,hgt*.62,0,len+.1,1.1,th+.35,{ao:false});
+    P('m',k==='liftwall'?'#7c868e':C.cap,0,hgt+.5,0,len+.4,1,th+.6,{ao:false,b:.25});
+    return true;
+  }
+  if(k==='cabinet'){   // lockers: a row of doors with vents and handles (or a single steel cabinet)
+    P('s',C.steel,0,hgt/2,0,len,hgt,th,{b:.3,ao:[0,6,.3]});P('s','#465059',0,hgt+.3,0,len+.4,.6,th+.4,{ao:false});
+    const n=Math.max(1,Math.round(len/9.5)),w=len/n;
+    for(let i=0;i<n;i++){const a=-len/2+w*(i+.5);for(const s of[-1,1]){P('s','#3a434c',a-w/2+.15,hgt/2,s*(th/2+.02),.3,hgt-1.4,.1,{ao:false});for(let v=0;v<3;v++)P('s','#3a434c',a,hgt-2.6-v*.9,s*(th/2+.03),w*.5,.3,.1,{ao:false});P('s','#aab2b8',a+w*.3,hgt*.5,s*(th/2+.12),.5,1.6,.25,{ao:false});}}
+    return true;
+  }
+  if(k==='counter'){   // a desk-height counter: pale front, a dark top, screens and a keyboard on it
+    P('m',C.white,0,(hgt-1)/2,0,len-1,hgt-1,th-1,{b:.3,ao:[0,6,.3]});P('s',C.top,0,hgt-.4,0,len+.6,.9,th+1.6,{b:.25,ao:false});
+    for(const a of[-len*.22,len*.18]){P('s',C.dark,a,hgt+3.4,-th*.2,9,5.4,.7,{ao:false,b:.15});P('e','#4fb6dc',a,hgt+3.4,-th*.2+.42,8,4.5,.15,{ao:false});P('s',C.dark,a,hgt+.6,-th*.2,2,1.2,1.6,{ao:false});P('s','#3a434c',a,hgt+.2,th*.2,6,.3,2.2,{ao:false});}
+    return true;
+  }
+  if(k==='lab'){   // a bench: white carcass, a dark top, glassware that glows, a centrifuge, a laptop
+    P('m',C.white,0,(hgt-1)/2,0,len,hgt-1,th,{b:.3,ao:[0,6,.3]});P('s',C.top,0,hgt-.4,0,len+.8,.9,th+.8,{b:.25,ao:false});
+    for(let i=0;i<Math.round(len/14);i++)P('s','#7c868e',-len/2+7+i*14,hgt*.45,th/2+.05,5,.4,.1,{ao:false});
+    for(let i=0;i<5;i++){const a=-len*.42+i*len*.085+(r()-.5)*2,c=(r()-.5)*th*.4,h=2.4+r()*2.6,col=['#63e3a0','#59c8ee','#e6d34a','#63e3a0','#c58cf0'][i%5],x=hz?cx+a:cx+c,z=hz?cz+c:cz+a;
+      B.cyl('e',col,.9,1.1,h*.7,x,hgt+h*.35,z,8,{ao:false,k:.8});B.cyl('g','#b7c9d0',.5,.9,h*.3,x,hgt+h*.85,z,8,{ao:false});B.cyl('s','#2a3138',.55,.55,.3,x,hgt+h+.1,z,8,{ao:false});}   // flasks: what's in them glows, a glass neck, a stopper
+    P('s','#d0d5d8',len*.12,hgt+2.4,0,6.5,4.8,6.5,{b:.8,ao:false});P('s',C.dark,len*.12,hgt+5,0,4.6,.5,4.6,{ao:false});          // a centrifuge
+    P('s',C.dark,len*.34,hgt+.3,th*.1,7,.4,4.8,{ao:false});P('s',C.dark,len*.34,hgt+2.6,-th*.2,7,4.4,.4,{rx:hz?-.2:0,ao:false});P('e','#bfe2f2',len*.34,hgt+2.6,-th*.2+.3,6.2,3.6,.1,{rx:hz?-.2:0,ao:false});   // a laptop, open
+    return true;
+  }
+  if(k==='rack'){
+    if(cold){   // cold storage: open steel shelving of canisters, a lit green band on each
+      for(const a of[-len/2+.8,0,len/2-.8])for(const s of[-1,1])P('s','#8a939a',a,hgt/2,s*(th/2-.7),1.1,hgt,1.1);
+      for(const y of[1.2,7.4,13.6]){P('s','#6c757c',0,y,0,len,.6,th,{ao:false});
+        for(let a=-len/2+4;a<len/2-2;a+=5.2){if(r()<.12)continue;const x=hz?cx+a:cx,z=hz?cz:cz+a;B.cyl('s','#93a4a9',1.9,1.9,4.6,x,y+2.7,z,10,{ao:false});B.cyl('e','#58e09a',1.95,1.95,.7,x,y+3.4,z,10,{ao:false,open:true});B.cyl('s','#3a434c',1,1,.7,x,y+5.3,z,8,{ao:false});}}
+      P('s','#6c757c',0,hgt-.3,0,len,.6,th,{ao:false});return true;
+    }
+    // the archive: server cabinets, a column of lights and vents down each door
+    P('s','#22282e',0,hgt/2,0,len,hgt,th,{b:.4,ao:[0,6,.3]});P('s','#30373e',0,hgt+.3,0,len+.3,.6,th+.3,{ao:false});
+    const n=Math.max(1,Math.round(len/14)),w=len/n;
+    for(let i=0;i<n;i++){const a=-len/2+w*(i+.5);for(const s of[-1,1]){P('s','#12161a',a,hgt/2,s*(th/2+.02),w-1.2,hgt-2.4,.1,{ao:false});
+      for(let v=0;v<6;v++){P('s','#30373e',a-.8,3+v*2.6,s*(th/2+.06),w-4.6,.35,.1,{ao:false});if(r()<.75)P('e',r()<.75?'#49d58c':'#e2b93a',a+w/2-2,3+v*2.6,s*(th/2+.1),.7,.5,.1,{ao:false});}}}
+    return true;
+  }
+  if(k==='terminal'){   // the archive's terminal: a console desk, one big screen, a tower of drives
+    P('s','#3a434c',0,(hgt-1)/2,0,len,hgt-1,th,{b:.4,ao:[0,6,.3]});P('s',C.top,0,hgt-.4,0,len+.6,.9,th+1,{b:.25,ao:false});
+    P('s',C.dark,-len*.12,hgt+5,-th*.25,len*.5,8.4,.8,{ao:false,b:.2});P('e','#5cc6ea',-len*.12,hgt+5,-th*.25+.46,len*.5-1.4,7,.15,{ao:false});P('s',C.dark,-len*.12,hgt+.5,-th*.25,3,1.2,2,{ao:false});
+    P('s','#3a434c',-len*.12,hgt+.25,th*.18,10,.4,3,{ao:false});P('s','#22282e',len*.34,hgt+3.4,0,6,6.8,th-4,{b:.3,ao:false});for(let v=0;v<3;v++)P('e','#49d58c',len*.34,hgt+1.6+v*1.8,th/2-1.94,3.6,.4,.1,{ao:false});
+    return true;
+  }
+  if(k==='desk'){   // a wooden desk: a monitor, papers, a lamp, the chair pushed back
+    P('m','#6a543a',0,hgt-.5,0,len,1,th,{b:.3,ao:false});for(const s of[-1,1])P('m','#59462f',s*(len/2-3),(hgt-1)/2,0,5.4,hgt-1,th-1.4,{b:.2});
+    P('s',C.dark,-len*.15,hgt+3.6,-th*.22,10,6,.7,{ao:false,b:.15});P('e','#4fb6dc',-len*.15,hgt+3.6,-th*.22+.42,9,5,.15,{ao:false});P('s',C.dark,-len*.15,hgt+.5,-th*.22,2.2,1,1.8,{ao:false});
+    for(let i=0;i<3;i++)P('m','#c9c6b8',len*.18+(r()-.5)*6,hgt+.08+i*.06,(r()-.5)*th*.4,5,.08,6.6,{ry:(r()-.5)*.8,ao:false});
+    P('s','#2a3138',len*.38,hgt+.4,-th*.3,2.6,.8,2.6,{ao:false});P('s','#2a3138',len*.38,hgt+3,-th*.3,.5,4.6,.5,{ao:false});P('e','#ffd9a0',len*.34,hgt+5.2,-th*.24,3.4,.8,2.2,{ao:false});   // the lamp, lit
+    {const a=(r()-.5)*len*.3,c=th/2+7,x=hz?cx+a:cx+c,z=hz?cz+c:cz+a;B.box('m','#1c2126',6,1.2,6,x,5.2,z,{b:.4,ao:false});B.box('m','#1c2126',6,7,1.2,x,8.6,z+(hz?2.6:0),{b:.3,ao:false});B.cyl('s','#3a434c',.6,.6,4.6,x,2.4,z,6);B.cyl('s','#3a434c',3,3,.5,x,.3,z,8);}
+    return true;
+  }
+  if(k==='table'){   // the armory's workbench: a steel top, cases, rifles laid out, a vise
+    P('s','#48525c',0,hgt-.5,0,len,1,th,{b:.25,ao:false});for(const a of[-len/2+2,len/2-2])for(const s of[-1,1])P('s','#2a3138',a,(hgt-1)/2,s*(th/2-1.4),1.4,hgt-1,1.4);P('s','#2a3138',0,2.4,0,len-4,.6,th-3,{ao:false});
+    P('m','#3c4732',-len*.3,hgt+1.7,0,13,3.4,th-4,{b:.5,ao:false});P('s','#98a0a6',-len*.3,hgt+1.7,th/2-1.9,1.6,1.2,.3,{ao:false});
+    for(let i=0;i<3;i++){const a=len*(-.02+i*.14);P('s','#16191c',a,hgt+.5,0,1.5,1,th-3,{ao:false});P('m','#6a543a',a,hgt+.5,th*.26,1.7,1.2,3.4,{ao:false});}
+    P('s','#59636d',len*.42,hgt+1.6,th*.1,3.4,3.2,5,{b:.3,ao:false});
+    return true;
+  }
+  if(k==='bars'){const n=Math.max(2,Math.round(len/4));for(let i=0;i<=n;i++){const a=-len/2+len*i/n;B.cyl('s','#59636d',.5,.5,hgt,hz?cx+a:cx,hgt/2,hz?cz:cz+a,6);}P('s','#3a434c',0,hgt,0,len+1,1,1.2,{ao:false});P('s','#3a434c',0,.4,0,len+1,.8,1.2,{ao:false});return true;}
+  return false;
+}
+
+/* ---------- flames over a fire barrel: three cones one inside the other, the hottest innermost; scene.js's lampLights makes
+   them flicker (they were one orange cone beside the barrel) ---------- */
+function propFlame(L,sc,y0){
+  // (colours as you'd name them, turned into light: three cones adding up to yellow at the heart and red-orange at the edge; as plain
+  // hex and seen from both sides they added up to a white cone)
+  const g=new T.Group(),mk=(r,h,col,op,y)=>{const m=new T.Mesh(new T.ConeGeometry(r,h,9,1,true),new T.MeshBasicMaterial({color:new T.Color(col).convertSRGBToLinear(),transparent:true,opacity:op,toneMapped:false,depthWrite:false,blending:T.AdditiveBlending}));m.position.y=y;m.renderOrder=3;g.add(m);return m;};
+  mk(3.7,8.5,0xff5a19,.42,4.2);mk(2.6,6.4,0xff8c2a,.5,3.3);mk(1.5,4.2,0xffc85a,.6,2.4);
+  const em=new T.Mesh(new T.CylinderGeometry(5.2,5.2,.3,14),new T.MeshBasicMaterial({color:new T.Color(0xff7a2a).convertSRGBToLinear(),toneMapped:false}));em.position.y=-.4;g.add(em);   // the embers in its mouth
+  g.position.set(L.x,y0??9.9,L.y);(sc||scene).add(g);L.flame=g;return g;
+}

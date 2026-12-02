@@ -26,6 +26,7 @@ const L1_LAMPS=[
   {x:284,y:596,h:30,c:0xc4d6ff,i:2.4,d:240,pole:1},{x:376,y:596,h:30,c:0xc4d6ff,i:2.4,d:240,pole:1},   // the gate
   {x:120,y:432,h:36,c:0xffa860,i:2.4,d:280,pole:1},{x:646,y:330,h:36,c:0xffa860,i:2.4,d:280,pole:1},   // the yard
   {x:360,y:254,h:20,c:0xffd9a8,i:2,d:180},            // over the hut's door
+  {x:264,y:353,h:7,c:0xff8a3a,i:1.5,d:130,flick:1,fire:1},   // the fire in the barrel the yard's guards stand round (since v129: it was a barrel with no fire in it)
 ];
 const l1={};   // the run: {yardClear,words,scoutDead,diedT,scoutUp,relayHP,relayDown,won,t0}
 const l1Done=()=>{try{return localStorage.getItem(L1_DONE_KEY)==='1';}catch(e){return false;}};
@@ -47,7 +48,7 @@ function l1Objects(){
   O1('truck',560,440,46,90,{col:'#3a4433'});O1('sandbag',150,470,60,12);O1('sandbag',468,540,50,12);
   // the guards' sandbags at the north end, and the fire barrel two of them stand round
   O1('sandbag',178,388,56,12);O1('sandbag',298,372,56,12);O1('sandbag',440,380,56,12);O1('sandbag',572,398,56,12);
-  O1('barrel',257,346,14,14,{col:'#4a3a2a'});
+  O1('barrel',257,346,14,14,{col:'#4a3a2a',fire:true});
   // the low wall between the yard and the relay compound, a gap in the middle
   O1('wall',40,292,240,10);O1('wall',360,292,320,10);
   // the relay hut (its door in the south wall) and the relay mast beside it
@@ -135,7 +136,7 @@ function buildLevel1(){
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
     if(typeof edgeWood==='function')edgeWood(sc,{x0:L1B.x0,y0:L1B.y0,x1:L1B.x1,y1:862},['n','w','e'],4101);   // (a pine wood beyond the fences: terrain.js)
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(138,.1,858);d.rotation.y=.4;d.rotation.z=.05;L1.boat=d;   // pulled up on the beach: the way out (l1Exfil)
-    for(const L of L1.lamps){const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);lampGlow(L,sc);if(L.pole)propLampPole(L,sc);}
+    for(const L of L1.lamps){if(L.fire){propFlame(L,sc);continue;}const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);lampGlow(L,sc);if(L.pole)propLampPole(L,sc);}
     // the scout, dying by the hut's door (a soldier's model, no torch; Bryan, after v125: "the scout is alive, dying: his last
     // words are to take out the radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to
     // take."): down, his breath laboured (critical, figure.js), until one of ours gets to him (scoutTalk)
@@ -412,7 +413,7 @@ function drawL1(now){
   // (the way out, the boat on the beach, is a marker with the other ways through since v116: interior.js's boatExit and drawGather)
   const R=L1.relay,cx=R.x+R.w/2,cy=R.y+R.h/2;
   if(l1.scoutUp&&!l1.relayDown&&!(tip&&tip.k==='rpg')){const p=(Math.sin(now*3)+1)/2;toSBack=false;gPath(cx,cy,30+p*3);if(!toSBack){ox.strokeStyle='rgba(255,138,106,.85)';ox.lineWidth=2.4;ox.setLineDash([7,5]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);}}   // the ring under the tower: what to aim at (Bryan)
-  if(!l1.relayDown){const[lx,ly]=below(cx,cy+R.h/2,10);label(l1.relayHP<100?`RADIO TOWER · C4 OR RPG · ${Math.max(0,Math.round(l1.relayHP))}%`:'RADIO TOWER · C4 OR RPG',lx,ly,'#ff8a6a',10,700);}   // (Bryan: "it should say Radio Tower - RPG")
+  if(!l1.relayDown){toSBack=false;const[lx,ly]=below(cx,cy+R.h/2,10);if(!toSBack)labelAt(l1.relayHP<100?`RADIO TOWER · C4 OR RPG · ${Math.max(0,Math.round(l1.relayHP))}%`:'RADIO TOWER · C4 OR RPG',lx,ly,'#ff8a6a',10,700);}   // (Bryan: "it should say Radio Tower - RPG")
 }
 
 /* ---------- the tutorial (docs/tutorial.md): the boot camp on the beach, then tips the first time things come up ----------

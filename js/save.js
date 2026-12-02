@@ -6,13 +6,13 @@
    dead unless the game is restarted, and wounds are kept. A soldier who is down when it saves is stored badly wounded
    (5 HP) rather than bleeding out. XP and ranks are saved separately (progress.js) and survive a New game. */
 const SAVE_KEY='warehouseYard.save.v3';   // (v3: the checkpoints rework; older saves are ignored)
-const STAGES={wh:'Warehouse cleared',br:'Bridge cleared',maze:'Container yard cleared',dco:DEPOT?'Gate line cleared':'Bio Lab front cleared',dci:'Inside the Bio Lab',sci:'Scientists detained',hqf:'In front of the Headquarters',dc:'Drawbridge down',gate:'The gate cleared',won:'The Brood Mother dead',base:'The Headquarters',road:'The road east',hill:'Inside the hill',summit:'The summit',home:'Down from the tower'};   // (the last three: Level 4, level4.js)
-const STAGE_OBJ={wh:3,br:3,maze:3,dco:3,dci:3,sci:4,hqf:4,dc:5,gate:5,won:5,base:6,road:7,hill:8,summit:8,home:9};   // obj (mission.js) after each
-const STAGE_AT={wh:{x:300,y:430},br:{x:350,y:30},maze:{x:140,y:-10},dco:{x:600,y:-330},dci:{x:245,y:-410},sci:{x:245,y:-410},hqf:{x:860,y:-462},dc:{x:700,y:-470},gate:{x:850,y:-470},won:{x:850,y:-470},base:{x:500,y:600},road:{x:850,y:-392},hill:{x:1520,y:-275},summit:{x:1520,y:-275},home:{x:1290,y:-280}};   // (hqf: at the drawbridge with the scientists, before the bio scanner: monsters.js's hqfTick)
+const STAGES={wh:'Warehouse cleared',br:'Bridge cleared',maze:'Container yard cleared',dco:DEPOT?'Gate line cleared':'Bio Lab front cleared',dci:'Inside the Bio Lab',sci:'Scientists detained',hqf:'In front of the Headquarters',dc:'Drawbridge down',gate:'The gate cleared',won:'The Brood Mother dead',base:'The Headquarters',road:'The road east',hill:'Inside the hill',summit:'The summit',home:'Down from the tower',lab:'Up from the lab',line:'The line blown'};   // (the three before the last two: Level 4, level4.js; the last two: inside Depot 9, depot.js's depSave)
+const STAGE_OBJ={wh:3,br:3,maze:3,dco:3,dci:3,sci:4,hqf:4,dc:5,gate:5,won:5,base:6,road:7,hill:8,summit:8,home:9,lab:3,line:3};   // obj (mission.js) after each
+const STAGE_AT={wh:{x:300,y:430},br:{x:350,y:30},maze:{x:140,y:-10},dco:{x:600,y:-330},dci:{x:245,y:-410},sci:{x:245,y:-410},hqf:{x:860,y:-462},dc:{x:700,y:-470},gate:{x:850,y:-470},won:{x:850,y:-470},base:{x:500,y:600},road:{x:850,y:-392},hill:{x:1520,y:-275},summit:{x:1520,y:-275},home:{x:1290,y:-280},lab:{x:650,y:-590},line:{x:650,y:-590}};   // (lab, line: Depot 9's stores, then where each stood: depRestore) (hqf: at the drawbridge with the scientists, before the bio scanner: monsters.js's hqfTick)
 const AREA_STAGE=['wh','br','maze','dco'];   // the areas' checkpoints (AREAS in mission.js)
-const DEP_STAGES=['wh','br','maze','dco'];   // (the rework: Depot 9's checkpoints are the areas south of the building; a save from past the warehouse in the old game isn't read)
+const DEP_STAGES=['wh','br','maze','dco','lab','line'];   // (the rework: Depot 9's checkpoints are the areas south of the building and, since v129, two inside it; a save from past the warehouse in the old game isn't read)
 function readSave(){
-  try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&STAGES[s.stage]&&(!DEPOT||DEP_STAGES.includes(s.stage)))return s;}catch(e){}
+  try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&STAGES[s.stage]&&(DEPOT?DEP_STAGES.includes(s.stage):s.stage!=='lab'&&s.stage!=='line'))return s;}catch(e){}
   if(DEPOT)return null;
   try{const o=JSON.parse(localStorage.getItem('warehouseYard.save.v2'));if(!o)return null;   // a save from before the checkpoints: carried over (Bryan was in the data center)
     const stage={wh:'wh',br:'br',dep:'maze',dco:'dco',sci:'sci',key:'sci',dc:'dc'}[o.stage];if(!stage)return null;
@@ -22,7 +22,8 @@ function clearSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeIt
 let savedTimer=0;
 function saveGame(stage,quiet){   // (quiet: no Saved chip, the drawbridge coming down: mission.js)
   const data={v:3,stage,when:Date.now(),sci:sciOut,cleared:[0,1,2,3].filter(n=>finished[n]),   // (sci: scientists brought out of the data center: office.js; cleared: the areas that are checkpoints)
-    alert:{t:alertT,max:alertMax},crew:hqCrew,outage:outage&&!outage.lights?simT-outage.t0:null,l4:typeof l4Save==='function'&&MAPID==='l4'?l4Save():null,   // (Level 4: the parts taken, the crates, the radio log, the generator, the Crawler: level4.js)   // the base's alert level only goes up within the mission (layers.js)
+    alert:{t:alertT,max:alertMax},crew:hqCrew,dep:typeof depSave==='function'?depSave():null,   // (dep: inside Depot 9, depot.js)
+    outage:outage&&!outage.lights?simT-outage.t0:null,l4:typeof l4Save==='function'&&MAPID==='l4'?l4Save():null,   // (Level 4: the parts taken, the crates, the radio log, the generator, the Crawler: level4.js)   // the base's alert level only goes up within the mission (layers.js)
     squad:Object.fromEntries(players.map(p=>[p.id,{dead:p.dead,hp:p.dead?0:Math.max(5,Math.round(p.hp)),grenade:p.grenade,spec:p.spec,specN:p.specN,charges:p.charges,weapon:p.weapon,weapon2:p.weapon2||null,gl:!!p.gl,sil:p.weapon==='m4s'?Math.round(p.sil??silMax(p)):null,   // (gl: an M203 in his grenade's place, Level 4's find)
       ...(p.joined?{joined:true,name:p.name,weapon:p.weapon,kitted:!!p.kitted}:{})}]))};   // (joined: a freed prisoner, office.js; kitted: kitted out at the Headquarters, a soldier like the four, base.js)
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch(e){return;}
@@ -36,6 +37,7 @@ function continueGame(){
   if(s.alert){alertT=s.alert.t||0;alertMax=s.alert.max||0;}
   if(DEPOT&&s.stage&&LEVEL===3)depNight();else if(s.outage!=null)startOutage(s.outage);   // (Level 3's comms and lights still out: waves.js)
   const cleared=new Set(s.cleared||[]);
+  if(typeof depRestore==='function')depRestore(s.dep,0);   // (inside Depot 9: which of the building's men are down, before they're placed)
   hq={t0:simT,tour:null,toured:true};
   for(const n of cleared){finished[n]=true;addZones(REST_ZONES[AREA_STAGE[n]]);}
   if(cleared.has(0))for(const e of enemies){e.dead=true;e.hp=0;e.seen=false;e.gone=true;}   // the warehouse's four
@@ -63,6 +65,7 @@ function continueGame(){
     if(p.weapon==='m4s')p.sil=d.sil??silMax(p);if(p.m)figRefresh(p);   // (the silencer's wear: combat.js)
   }
   zoom=2.2;yaw=0;tilt=0;camT={x:at.x,z:at.y};clampCam();updateCamera();
+  if((s.stage==='lab'||s.stage==='line')&&typeof depRestore==='function')depRestore(s.dep,1);   // (the charges, the line, the lab's finds, everyone where he stood)
   $('#intro').hidden=true;$('#end').hidden=true;
   setStatus();buildCards();hud();if(s.stage!=='dc'&&s.stage!=='won')banner(cpNote||`Continuing: ${STAGES[s.stage]}.`,cpNote?4200:2400);cpNote=null;   // (from 'dc' they pour out again at once: nothing on screen, Bryan; from 'won', "Headquarters taken" says it; a start's own line: startCheckpoint)
   if(s.stage==='dci')setTimeout(()=>{if(state==='play'&&MAPID==='out')enterBuilding(true);},60);

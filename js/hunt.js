@@ -203,6 +203,7 @@ const BARKS={spot:['There!','Contact!','Over there!'],lost:['Lost him!','Where d
   surrender:['Don\'t shoot!','I give up!','Please, don\'t shoot!'],
   hit:['Aaagh!','I\'m hit! I\'m hit!','Argh! My leg!'],panic:['They\'re everywhere!','Where is it coming from?!','Fall back! Fall back!']};   // (the last three: layers.js)
 function bark(e,k,force){if(MAPID==='dd')return;   // (D-Day's defenders have no voices yet: ddplay.js)
+  if(typeof depBusy==='function'&&depBusy())return;   // (nor the thing out of the cold car: depot.js)
 
   if(!e||e.dead||e.dog||e.veh)return;if(!force&&(simT<(e.barkT||0)||simT<barkAllT))return;if(simT<barkHardT)return;   // (Bryan: everyone talked all the time: even urgent shouts don't pile up)
   if(!players.some(p=>alive(p)&&!p.offMap&&hyp(p.x-e.x,p.y-e.y)<340))return;   // out of earshot

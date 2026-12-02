@@ -60,8 +60,9 @@ function seedOf(u){let s=7;for(const ch of u.id+u.name)s=(s*31+ch.charCodeAt(0))
 // what someone wears and carries; the geometry key is built from it
 function figLook(u){
   const r=rng(seedOf(u)),skin=SKINS[(r()*5)|0];r();   // (the portrait draws the helmet colour next)
-  const k=u.kind==='sci'?'sci':u.kind==='prisoner'?'pri':u.side==='E'?'en':'sq';
+  const k=u.kind==='sci'?'sci':u.kind==='subject'?'sub':u.kind==='prisoner'?'pri':u.side==='E'?'en':'sq';   // (sub: one of Depot 9's test subjects, depot.js)
   const L={k,skin,hair:HAIRS[(r()*4)|0],cloth:u.cloth||(k==='sq'?'#6c7d6c':k==='pri'?'#7d8184':k==='sci'?'#d8dcd6':ECLOTH[(r()*4)|0]),hat:(r()*3)|0,team:teamCol(u)};   // (u.cloth: the dead in the tunnel, their own clothes: tunnel.js)
+  if(k==='sub'){L.skin='#7f8c7e';L.cloth=u.cloth||'#6f8782';}   // (grey with the cold, in a hospital gown gone grey-green: anything paler burnt white in the squad's torches)
   return L;
 }
 // the weapon and gear he has right now (the key changes when he picks up the sniper rifle, a freed man finds a rifle, the
@@ -85,21 +86,23 @@ function figParts(key){
   // 3 hair, 4 gun metal, 5 gun furniture, 7 lamp lens, 8 uniform (the colour multiplies the person's cloth colour)
   const add=(b,g,col,mid,x=0,y=0,z=0,rot,sc)=>{E.set(...(rot||[0,0,0]),'YZX');Q.setFromEuler(E);V.set(x,y,z);if(sc)S.set(...sc);else S.set(1,1,1);
     out.push({b:BI[b],g,c:FC(col),mid,m:new T.Matrix4().compose(V,Q,S)});};
-  const sq=k==='sq',en=k==='en',civ=k==='pri'||k==='sci',sci=k==='sci',W='#ffffff',Wd='#c9c9c9';
+  const sq=k==='sq',en=k==='en',sub=k==='sub',civ=k==='pri'||k==='sci'||sub,sci=k==='sci',W='#ffffff',Wd='#c9c9c9',BLOOD='#4a0d0d';
   // legs
   for(const s of[-1,1]){const S_=s<0?'L':'R';
     if(sci){add('thigh'+S_,cyl(1.02,.84,4.2),COL.trouser,0,0,-2,0);add('shin'+S_,cyl(.82,.7,3.9),COL.trouser,0,0,-1.95,0);}
+    else if(sub){add('thigh'+S_,cyl(1.0,.8,4.2),W,1,0,-2,0);add('shin'+S_,cyl(.76,.6,3.9),W,1,0,-1.95,0);}   // bare legs under the gown
     else{add('thigh'+S_,cyl(1.14,.9,4.2),W,8,0,-2,0);add('shin'+S_,cyl(.9,.74,3.9),W,8,0,-1.95,0);}
     if(sq||en)add('thigh'+S_,rbox(.55,1.25,.95,.18),Wd,8,.05,-1.9,s*.95);   // cargo pocket
     if(sq)add('shin'+S_,rbox(.8,1.2,1.15,.3),COL.pad,0,.62,-.12,0);           // knee pad
     if(sq&&s>0)add('thigh'+S_,rbox(.95,1.5,.55,.18),COL.web,0,.15,-1.3,1.05); // holster
     const shoe=sq?COL.boot:en?COL.eboot:sci?'#1d1d1f':COL.shoe;
-    add('foot'+S_,rbox(civ?2.3:2.6,civ?.85:1.05,civ?1.1:1.25,.32),shoe,0,.5,-.38,0);
-    add('foot'+S_,cyl(.74,.78,civ?.6:1.1),shoe,0,0,civ?0:.22,0);
+    add('foot'+S_,rbox(civ?2.3:2.6,civ?.85:1.05,civ?1.1:1.25,.32),sub?W:shoe,sub?1:0,.5,-.38,0);   // (a test subject's are bare)
+    add('foot'+S_,cyl(.74,.78,civ?.6:1.1),sub?W:shoe,sub?1:0,0,civ?0:.22,0);
   }
   // hips, belly, chest
   add('hips',rbox(2.4,1.9,3.2,.5),W,8,0,-.35,0);
   if(sci){add('hips',cyl(1.95,2.35,3.4,12,1),W,8,0,-1.5,0);}   // the lab coat's skirts
+  if(sub){add('hips',cyl(1.9,2.5,3.9,12,1),W,8,0,-1.75,0);}     // the gown, to the knee
   if(sq||en){add('hips',rbox(2.55,.6,3.35,.25),COL.web,0,0,.55,0);add('hips',rbox(.85,1.0,1.1,.25),sq?COL.pouch:COL.rig,0,-1.05,.25,0);}
   add('spine',rbox(2.1,2.6,2.9,.6),W,8,0,1.2,0);
   add('chest',rbox(2.4,3.2,3.3,.75),W,8,0,1.3,0);
@@ -119,6 +122,9 @@ function figParts(key){
     add('chest',rbox(.1,1.5,.9,.04),COL.shirt,0,1.22,1.75,0);         // shirt in the coat's V
     add('chest',rbox(.14,1.25,.3,.05),COL.tie,0,1.3,1.6,0);
     add('chest',rbox(.1,.55,.4,.03),'#e8e8e0',0,1.22,1.4,.95);        // ID badge
+  }else if(sub){
+    add('chest',rbox(.14,1.9,2.1,.06),BLOOD,0,1.2,1.0,.2);add('spine',rbox(.14,1.3,1.2,.06),BLOOD,0,1.02,1.5,-.25);   // blood down the gown's front
+    add('chest',rbox(.1,.5,.9,.03),'#2a3332',0,1.24,2.35,-.85);       // the number stencilled on it
   }
   if(sq||(en&&helm))for(const s of[-1,1])add('clav'+(s<0?'L':'R'),rbox(1.3,.95,1.5,.4),sq?COL.vest:COL.evest,0,0,-.05,s*.15);   // shoulder straps
   // the pack, or the radio
@@ -135,7 +141,7 @@ function figParts(key){
   add('neck',cyl(.8,.95,1.1),sq?COL.gaiter:en?COL.scarf:'#ffffff',sq||en?0:1,0,.35,0);
   if(en)add('neck',cyl(1.15,1.3,.9),COL.scarf,0,0,-.1,0);
   add('head',rbox(2.25,2.4,2.05,.85),W,1,.15,1.05,0);
-  for(const s of[-1,1])add('head',rbox(.18,.26,.5,.06),COL.dark,0,1.27,1.2,s*.45);   // eyes
+  for(const s of[-1,1])add('head',rbox(sub?.2:.18,sub?.3:.26,sub?.56:.5,.06),sub?W:COL.dark,sub?7:0,1.27,1.2,s*.45);   // eyes (a test subject's pale and shining)
   if(!sq)for(const s of[-1,1])add('head',rbox(.5,.7,.25,.1),Wd,1,.05,1.0,s*1.05);   // ears
   if(sq){
     add('head',dome(1.68,12,5),COL.helm,0,-.05,1.38,0,null,[1.1,.95,1.08]);   // helmet
@@ -148,17 +154,18 @@ function figParts(key){
     else{add('head',dome(1.42,10,5),COL.cap,0,-.05,1.72,0,null,[1.05,.75,1.05]);add('head',rbox(1.25,.14,1.5,.06),COL.cap,0,1.3,1.78,0);}   // cap and brim
     if(hat===2)add('head',rbox(.9,1.0,2.0,.4),COL.scarf,0,.95,.35,0);       // shemagh over the face
   }else{
-    add('head',dome(1.28,10,4),W,3,0,1.95,0,null,[1.12,.62,1.08]);          // hair
+    if(!sub)add('head',dome(1.28,10,4),W,3,0,1.95,0,null,[1.12,.62,1.08]);  // hair (a test subject's shaved)
     if(sci)add('head',rbox(.2,.26,1.55,.05),'#111111',0,1.28,1.22,0);       // glasses
+    if(sub)add('head',rbox(.16,.8,1.15,.06),BLOOD,0,1.25,.36,0);            // blood round the mouth and down the chin
   }
   // arms
   for(const s of[-1,1]){const S_=s<0?'L':'R';
     add('arm'+S_,cyl(.8,.7,3.1),W,8,0,-1.5,0);
     if(sq)add('arm'+S_,rbox(.95,.8,.14,.05),W,2,0,-1.0,s*.78);                // team patch (glows)
     if(en&&s<0)add('arm'+S_,cyl(.84,.84,.55),COL.red,0,0,-.95,0);             // red armband
-    add('fore'+S_,cyl(.7,.6,2.7),W,8,0,-1.35,0);
+    add('fore'+S_,cyl(sub?.64:.7,sub?.54:.6,2.7),W,sub?1:8,0,-1.35,0);
     if(sq)add('fore'+S_,rbox(.85,.85,.9,.3),COL.pad,0,-.35,-.15,0);           // elbow pad
-    add('hand'+S_,rbox(.72,1.05,.62,.25),sq?COL.glove:'#ffffff',sq?0:1,0,-.5,0);
+    add('hand'+S_,rbox(.72,1.05,.62,.25),sq?COL.glove:sub?BLOOD:'#ffffff',sq||sub?0:1,0,-.5,0);
   }
   // the weapon (the gun bone: receiver at 0, barrel along +x)
   const G=(g,c,mid,x,y,z,rot,sc)=>add('gun',g,c,mid,x,y,z,rot,sc);
@@ -259,7 +266,7 @@ function figMaterial(L,side){
 function makeFigure(u){
   const L=figLook(u),key=figKitKey(u,L),P=u.side==='P'&&L.k==='sq';
   const g=new T.Group(),pose=new T.Group();g.add(pose);
-  const mat=figMaterial(L,L.k==='sq'?'P':L.k==='en'?'E':'C'),mesh=new T.SkinnedMesh(figGeometry(key),mat);
+  const mat=figMaterial(L,L.k==='sq'?'P':L.k==='en'||L.k==='sub'?'E':'C'),mesh=new T.SkinnedMesh(figGeometry(key),mat);
   const bones=FB.map(([n,,o])=>{const b=new T.Bone();b.name=n;b.position.set(...o);return b;});
   FB.forEach(([,p],i)=>{if(p>=0)bones[p].add(bones[i]);});
   mesh.add(bones[0]);mesh.bind(new T.Skeleton(bones));mesh.castShadow=true;pose.add(mesh);
@@ -541,6 +548,7 @@ function poseTorso(u,F,st,gait,P){
   }else if(crouch){P.hipsP.set(-.55,5.5,.1);P.spineE[2]=-.12;P.chestE[2]=-.05+breathe;}
   else{P.hipsP.set(0,8.85+Math.sin(t*1.7+sd*9)*.05,0);P.hipsE[0]=Math.sin(t*.4+sd*6)*.03;P.chestE[2]=breathe;}
   if(u.detained&&!gait.run){P.spineE[2]-=.18;P.headE[2]-=.25;}
+  if(u.zombie){P.spineE[2]-=.2;P.chestE[2]-=.12;P.headE[2]+=.3;P.headE[0]=Math.sin(t*6.3+sd*5)*.3;}   // (a test subject: bent forward, its head lolling)
   // the head looks about while he's at ease
   if(!aim&&!gait.run){const at=u.side==='E'&&!u.alerted?1:.35;P.headE[1]=Math.sin(t*.37+sd*7)*.38*at;P.headE[2]+=Math.sin(t*.23+sd*3)*.07*at;}
   // leaning out round a corner: the body tilts toward his side
@@ -641,6 +649,7 @@ function poseLimbs(u,F,st,gait,P){
     hand(0,lerp(a0[0],b0[0],k),lerp(a0[1],b0[1],k),lerp(a0[2],b0[2],k));hand(1,lerp(a1[0],b1[0],k),lerp(a1[1],b1[1],k),lerp(a1[2],b1[2],k));return;
   }
   if(u.vaultK>.2)hand(0,3.2,7.0,-1.2);   // a hand down on the sill
+  if(u.zombie){const c=Math.sin(t*12+sd*4)*.6;fromSh(0,4.9,.3+c,.6);fromSh(1,5.1,-.4-c,-.6);EL[0].set(-.2,-1,-.6);EL[1].set(-.2,-1,.6);return;}   // (a test subject: its arms out for whoever it's after)
   if(!armed){   // nothing in his hands: they swing as he walks
     if(gait.mv){const c=Math.sin(F.phase*TAU2)*(gait.run?2.4:1.6);fromSh(0,.3+c,-5.3+Math.abs(c)*.25,.45);fromSh(1,.3-c,-5.3+Math.abs(c)*.25,-.45);}
     else{fromSh(0,.35,-5.4,.35);fromSh(1,.35,-5.4,-.35);}

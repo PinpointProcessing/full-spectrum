@@ -301,7 +301,8 @@ function retTick(){
   }
 }
 
-function callout(u,text,col){callouts.push({x:u.x,y:u.y,text,col:col||'#e6ecf0',t:0});if(u.side==='P'&&CALLOUT_VOICE[text])say(u,CALLOUT_VOICE[text]);}   // soldiers say their callouts over the radio (voice.js)
+function callout(u,text,col){if(typeof depBusy==='function'&&depBusy())return;   // (on the train out and in its ending nobody calls anything out: "Tango down" over the talk, depot.js)
+  callouts.push({x:u.x,y:u.y,text,col:col||'#e6ecf0',t:0});if(u.side==='P'&&CALLOUT_VOICE[text])say(u,CALLOUT_VOICE[text]);}   // soldiers say their callouts over the radio (voice.js)
 /* A soldier who can't do what he's told says why in a speech bubble over his head (Bryan, after v104: "The only time someone
    can't do an action is if they are pinned and it would say I'm Pinned, I can't do that! And it should be a voice bubble above
    them, maybe even have them say it"): drawn by overlay.js's drawBubbles, timed in real seconds (slow-mo doesn't stretch it),
@@ -1107,6 +1108,7 @@ function updateUnit(u,dt){
   }
   u.cool-=dt*(u.sup>0.65?0.4:1);
   if(u.rpg&&u.alerted&&u.aimAt)rpgThink(u);   // mid-aim: fire when ready
+  if(u.side==='E'&&!u.zombie&&typeof depBusy==='function'&&depBusy())u.cool=Math.max(u.cool,.5);   // (nobody fires on the train as it pulls out: depot.js; until v129 that was a stun, which only laid them down and left them shooting)
   if(u.cool<=0&&!u.vaultK&&!u.carry&&!u.cargo&&!u.dog&&!(u.reloadT>simT)&&!(u.dazeT>simT)&&u.weapon!==null){   // (dazed by a flashbang: skills.js)   // (carrying a man: hands full; a freed prisoner without a rifle yet: office.js)
     if(u.side==='E'&&!u.alerted)u.cool=.3;
     else if(u.rpg)rpgThink(u);

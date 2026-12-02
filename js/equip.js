@@ -36,10 +36,10 @@ function eqWave(x,z,t){   // the swell: a few long waves crossing (units: 10 cm)
 function buildEquipScene(){
   const sc=new T.Scene();sc.background=new T.Color(0x04070a);sc.fog=new T.FogExp2(0x060a0e,.0021);
   const hemi=new T.HemisphereLight(0x5d7590,0x05080a,.5);sc.add(hemi);
-  const moonL=new T.DirectionalLight(0xa9bfdc,.75);moonL.position.set(-260,300,-420);sc.add(moonL);
+  const moonL=new T.DirectionalLight(0xa9bfdc,.62);moonL.position.set(-260,300,-420);sc.add(moonL);
   const geo=new T.PlaneGeometry(EQ_SEA,EQ_SEA,EQ_N,EQ_N);geo.rotateX(-Math.PI/2);
   const nt=detailNormalTex().clone();nt.needsUpdate=true;nt.wrapS=nt.wrapT=T.RepeatWrapping;nt.repeat.set(70,70);
-  const sea=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x0a1a22,roughness:.2,metalness:.45,normalMap:nt,normalScale:new T.Vector2(.55,.55)}));sc.add(sea);
+  const sea=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x07141b,roughness:.33,metalness:.35,normalMap:nt,normalScale:new T.Vector2(.4,.4)})   /* (since v129 a softer moon path: at .2 rough it burnt a white patch into the sea under the boat) */);sc.add(sea);
   const base=Float32Array.from(geo.attributes.position.array);
   const boat=makeDinghy();if(boat.parent)boat.parent.remove(boat);sc.add(boat);
   const wake=new T.Mesh(new T.PlaneGeometry(26,90),new T.MeshBasicMaterial({color:0x9fb8c8,transparent:true,opacity:.08,depthWrite:false}));wake.rotation.x=-Math.PI/2;wake.position.set(0,.6,60);sc.add(wake);   // a faint wake behind

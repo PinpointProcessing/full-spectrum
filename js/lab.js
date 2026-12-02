@@ -122,6 +122,7 @@ function labExit(){   // back up into the stores: as interior.js's exitBuilding,
     contact=false;clearTeams();sel=[];cardGroup=[];floorChip();lab.in=false;
     updateObjUI();setStatus();buildCards();hud();
     banner(lab.intel?(dep.blown?'Out of the lab with the intel. To the train.':'Out of the lab with the intel. Now the charges on the line.'):'Back up in the stores.',3000);
+    if(!dep.blown&&typeof saveGame==='function')saveGame('lab');   // (a checkpoint since v129, depot.js's depSave; after the blast the line's own stands)
   });
 }
 function labHint(){

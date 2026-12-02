@@ -50,7 +50,7 @@ function l2Objects(){
   for(const y of[200,270,340])for(let k=0;k<5;k++)O2('xfmr',240+k*62,y,40,26);   // the transformer yard (full: they block sight)
   // the generator hall: its door south (x 150-190), two generators inside
   O2('wall',80,60,170,8);O2('wall',80,68,8,102);O2('wall',242,68,8,102);O2('wall',80,170,70,8);O2('wall',190,170,60,8);
-  O2('rack',100,76,56,16);O2('rack',172,76,56,16);
+  O2('rack',100,76,56,16,{gen:true});O2('rack',172,76,56,16,{gen:true});   // (gen: drawn as generators, props.js's propGenerator; they were shelving)
   // the control building: two rooms; the front door into the west one (x 420-460), the back door into the east one
   // (x 530-570) off the strip along the north fence, a doorway between them (y 94-134); the panel on the east room's north wall
   O2('wall',400,64,130,8);O2('wall',570,64,10,8);O2('wall',400,72,8,92);O2('wall',572,72,8,92);O2('wall',400,156,20,8);O2('wall',460,156,120,8);
@@ -136,7 +136,7 @@ function buildLevel2(){
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(912,.2,742);d.rotation.y=-Math.PI/2+.15;L2.boat=d;
     const ld=makeDinghy();if(ld.parent)ld.parent.remove(ld);sc.add(ld);ld.position.set(110,.2,1000);L2.landBoat=ld;   // the one they come in on
     for(const L of L2.lamps){
-      if(L.fire){const fl=new T.Mesh(new T.ConeGeometry(4.2,7,8,1,true),new T.MeshBasicMaterial({color:0xff7a2a,transparent:true,opacity:.75,toneMapped:false,depthWrite:false}));fl.position.set(L.x-7,13.5,L.y);sc.add(fl);L.flame=fl;continue;}   // flames over the fire barrel
+      if(L.fire){propFlame(L,sc);continue;}   // flames over the fire barrel (props.js; it was one orange cone 7 units west of the barrel)
       const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);L.head=hd;if(!L.fire)lampGlow(L,sc);
       if(L.pole)propLampPole(L,sc);
     }
@@ -276,7 +276,6 @@ function l2Tick(dt){
   if(MAPID!=='l2'||!L2)return;
   l2LandTick(dt);stationTick(dt);useTick(dt);patrolTick();l2ExfilTick(dt);
   if(l2.powerDown&&!l2.exfil&&simT-l2.darkT>1.6){l2.exfil=true;banner('Every light’s gone. They’re hunting you in the dark. Get to the boat on the bay, south-east.',3600);updateObjUI();hud();}   // (game time: a pause holds it)
-  for(const L of L2.lamps)if(L.flame){L.flame.scale.set(1+Math.sin(simT*9)*.08,1+Math.sin(simT*13.3)*.18,1);}
   if(!l2.yardClear&&[...L2.gate,...L2.yard].every(beaten)&&simT-lastNoiseT>3){   // the yard quiet: a checkpoint inside the gate
     l2.yardClear=true;addZones(L2_REST);bigText('Checkpoint','clear');banner('Yard clear. A medic station and an ammo drop are inside the gate.',3200);chatSecured();updateObjUI();
   }

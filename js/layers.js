@@ -147,6 +147,7 @@ function zipTick(dt){
 /* ---------- enemy grenades ---------- */
 function enemyNade(e){
   if(e.dog||e.gunner||e.rpg||e.surr||!e.alerted||(e.nade??1)<1||simT<(e.nadeT||0))return false;
+  if(typeof depBusy==='function'&&depBusy())return false;   // (not at the train as it pulls out: depot.js)
   const tg=players.filter(p=>alive(p)&&!p.offMap&&(!contact||caught(p))&&!p.path.length&&simT-(p.stillT??simT)>=ENADE.camp&&hyp(p.x-e.x,p.y-e.y)<=ENADE.range&&los(e.x,e.y,p.x,p.y))[0];
   if(!tg)return false;
   e.nade=0;e.nadeT=simT+20;e.throwT=simT;const tx=tg.x+(Math.random()-.5)*20,ty=tg.y+(Math.random()-.5)*20;

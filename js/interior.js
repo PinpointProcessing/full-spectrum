@@ -54,6 +54,21 @@ function paintFloors(g,L){
       for(const r of f.rooms||[]){const w=r.x1-r.x0,h=r.y1-r.y0,hall=/hall/i.test(r.name),rr=rng(Math.round(r.x0*5+r.y0*11));g.fillStyle=hall?'#8b939a':'#a4abb2';g.fillRect(r.x0,r.y0,w,h);   // (since v129 pale grey under strong light, which reads as white with its tiles and shadows showing; near-white paint under the same light was a blank white screen)
         for(let x=r.x0;x<r.x1;x+=20)for(let y=r.y0;y<r.y1;y+=20){g.fillStyle=`rgba(0,0,0,${(rr()*.035).toFixed(3)})`;g.fillRect(x,y,20,20);}
         g.strokeStyle='rgba(28,38,50,.42)';g.lineWidth=1;grid(r,20);if(/cold/i.test(r.name)){g.fillStyle='rgba(150,200,255,.18)';g.fillRect(r.x0,r.y0,w,h);}}
+      if(typeof GM!=='undefined'){   // (since v129: way-finding paint like any lab's: a blue line down each hall, a mat with the room's name at each doorway, hatching where it's dangerous, the range's lanes)
+        const blue='rgba(38,104,156,.8)',rooms=f.rooms||[],hall=n=>rooms.find(r=>r.name===n);
+        for(const r of rooms)if(/hall/i.test(r.name)){const w=r.x1-r.x0,h=r.y1-r.y0;if(w>=h)GM.line(g,[[r.x0+4,(r.y0+r.y1)/2],[r.x1-4,(r.y0+r.y1)/2]],1.5,blue);else GM.line(g,[[(r.x0+r.x1)/2,r.y0+4],[(r.x0+r.x1)/2,r.y1-4]],1.5,blue);}
+        const mh=hall('Main hall');
+        if(mh)for(const r of rooms){if(/hall/i.test(r.name))continue;const north=r.y1<=mh.y0,south=r.y0>=mh.y1;if(!north&&!south)continue;
+          const gaps=[];let x=r.x0+2;   // its doorway: the gap in the wall between it and the hall
+          const wy=north?r.y1+5:r.y0-5,walls=f.objects.filter(o=>/wall/.test(o.kind)&&o.y<=wy&&o.y+o.h>=wy&&o.x<r.x1&&o.x+o.w>r.x0).sort((a,b)=>a.x-b.x);
+          for(const o of walls){if(o.x-x>24)gaps.push([x,o.x]);x=Math.max(x,o.x+o.w);}if(r.x1-2-x>24)gaps.push([x,r.x1-2]);
+          for(const[a,b]of gaps){const cx=(a+b)/2,y=north?mh.y0-10:mh.y1+10,hz=/cold|armory|test/i.test(r.name);
+            if(hz)GM.hatch(g,a+3,north?r.y1-9:r.y0+1,b-a-6,8,GM.yellow,7);else{g.fillStyle=blue;g.fillRect(a+3,north?r.y1-7:r.y0+1,b-a-6,6);}
+            GM.line(g,[[cx,(mh.y0+mh.y1)/2],[cx,north?mh.y0+1:mh.y1-1]],1.5,blue);
+            GM.text(g,r.name.replace(/Office Dr Brandt/,'Dr Brandt').replace(/ test chamber/,'').toUpperCase(),cx,north?mh.y0+7:mh.y1-7,5.2,'rgba(30,44,58,.8)');}}
+        const tr=rooms.find(r=>/test range/i.test(r.name));if(tr){for(let k=1;k<4;k++)GM.line(g,[[tr.x0+(tr.x1-tr.x0)*k/4,tr.y0+16],[tr.x0+(tr.x1-tr.x0)*k/4,tr.y1-22]],1,'rgba(30,44,58,.55)',[6,5]);GM.line(g,[[tr.x0+6,tr.y1-24],[tr.x1-6,tr.y1-24]],2,GM.yellow);}
+        const ob=rooms.find(r=>/observation/i.test(r.name)),cell=f.objects.find(o=>o.kind==='bars');if(ob&&cell)GM.hatch(g,cell.x-2,cell.y+cell.h+2,cell.w+4,ob.y1-cell.y-cell.h-6,'rgba(196,60,44,.7)',8);
+      }
       continue;}
     for(const r of f.rooms||[]){
       const n=(r.name||'').toLowerCase(),w=r.x1-r.x0,h=r.y1-r.y0,rr=rng(Math.round(r.x0*7+r.y0*3)+99);
@@ -132,8 +147,12 @@ function buildInterior(){
     sofa:ML(0x2c3440),leaf:ML(0x2f5a34),bag:ML(0x8a7a5a),screen:new T.MeshBasicMaterial({color:0x5fb8e8,toneMapped:false}),led:new T.MeshBasicMaterial({color:0x37e08a,toneMapped:false}),glow:new T.MeshBasicMaterial({color:0xa8e6ff,toneMapped:false}),
     bars:M(0x2c3034,{metalness:.7,roughness:.4}),hazard:M(0xc8a02a),chair:ML(0x1c2126),door:ML(0x7a5a3c),doorTop:ML(0xc0925a)};
   let tgt=sc;const box=(w,h,d,m,x,y,z)=>{const b=new T.Mesh(new T.BoxGeometry(w,h,d),m);b.position.set(x,y,z);tgt.add(b);return b;};
+  // (the lab, since v129: its walls and furniture from props.js's blocks, the whole floor one mesh a surface: propLabObj)
+  const labB={},labF=new Set(L.floors.filter(f=>f.lab).map(f=>f.id)),coldR=[];for(const f of L.floors)if(f.lab)for(const r of f.rooms||[])if(/cold/i.test(r.name))coldR.push(r);
   for(const o of IN.objs){
-    if(o.kind==='void')continue;const cx=o.x+o.w/2,cz=o.y+o.h/2,hgt=objHeight(o);tgt=new T.Group();(IN.groups[o.floor]||sc).add(tgt);o.mesh=o.grp=tgt;   // (its own group: doors sink away, gates vanish)
+    if(o.kind==='void')continue;const cx=o.x+o.w/2,cz=o.y+o.h/2,hgt=objHeight(o);
+    if(labF.has(o.floor)&&!o.door&&typeof propLabObj==='function'&&propLabObj(labB[o.floor]||(labB[o.floor]=propBatch()),o,cx,cz,hgt,coldR.some(r=>cx>r.x0&&cx<r.x1&&cz>r.y0&&cz<r.y1)))continue;
+    tgt=new T.Group();(IN.groups[o.floor]||sc).add(tgt);o.mesh=o.grp=tgt;   // (its own group: doors sink away, gates vanish)
     if(o.kind==='owall'||o.kind==='iwall'||o.kind==='pillar'||o.kind==='liftwall'){   // cut away at waist height with a dark top, like Dark Descent
       box(o.w,hgt,o.h,o.kind==='liftwall'?mat.metal:o.kind==='owall'?mat.owall:mat.wall,cx,hgt/2,cz);box(o.w+.2,1.2,o.h+.2,mat.cap,cx,hgt+.6,cz);
     }else if(o.kind==='steeldoor'){box(o.w,hgt,o.h,mat.steel,cx,hgt/2,cz);for(let k=0;k<3;k++)box(o.w>o.h?o.w:1.2,1.4,o.w>o.h?1.2:o.h,mat.hazard,cx,3+k*4,cz);}
@@ -167,6 +186,7 @@ function buildInterior(){
     else if(o.kind==='bars'){const n=Math.max(2,Math.round(Math.max(o.w,o.h)/4));for(let k=0;k<=n;k++){const t=k/n,b=new T.Mesh(new T.CylinderGeometry(.5,.5,hgt,5),mat.bars);b.position.set(o.w>=o.h?o.x+o.w*t:cx,hgt/2,o.w>=o.h?cz:o.y+o.h*t);tgt.add(b);}box(o.w>=o.h?o.w:1,1,o.w>=o.h?1:o.h,mat.bars,cx,hgt,cz);}
     else box(o.w,Math.max(4,hgt),o.h,mat.light,cx,Math.max(4,hgt)/2,cz);
   }
+  for(const id in labB)labB[id].flush(IN.groups[id]||sc);
   {const fm={step:ML(0x50555b),nose:ML(0xb79a3c),pit:ML(0x16191c),rail:M(0x8a9097,{metalness:.6,roughness:.4})};for(const z of IN.flights)buildFlight(z,IN.groups[z.floor]||sc,fm);}
   const lb=L.floors.some(f=>f.lab),hemi2=new T.HemisphereLight(lb?0xe8eef6:0x7d8aa0,lb?0x9aa0a8:0x120e0a,lb?.42:.15);hemi2.userData.base=lb?.42:.15;sc.add(hemi2);   // dark inside: the lit rooms and the torches carry it (more ambient zoomed out)
   const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}
@@ -401,7 +421,7 @@ function drawActs(now){
   for(const a of actsHere()){
     if(a.floor&&a.floor!==curFloor)continue;
     gPath(a.x,a.y,a.r+pulse*3);ox.strokeStyle=a.pickup?'#7ff0ff':a.col||'#ffcf4a';ox.lineWidth=2;ox.setLineDash([5,5]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);
-    const[lx,ly]=below(a.x,a.y+a.r,6);if(act&&!a.pickup)pill(a.label,lx,ly,C.good);else label(a.label,lx,ly,a.pickup?'#7ff0ff':a.col||'#ffcf4a',9,700);
+    toSBack=false;const[lx,ly]=below(a.x,a.y+a.r,6);if(toSBack)continue;if(act&&!a.pickup)pillAt(a.label,lx,ly,C.good);else labelAt(a.label,lx,ly,a.pickup?'#7ff0ff':a.col||'#ffcf4a',9,700);   // (since v129 kept off each other: overlay.js's LBL)
   }
   for(const g of useGos)if(!g.u.path.length&&(g.secs||g.a.secs)){const u=g.u,T2=g.secs||g.a.secs;gPath(u.x,u.y,14,-Math.PI/2,-Math.PI/2+g.prog/T2*TAU);ox.strokeStyle='#ffcf4a';ox.lineWidth=2.4;ox.stroke();}
 }

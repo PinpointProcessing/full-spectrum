@@ -164,6 +164,7 @@ function nextVariant(id,key,n){const k=id+key;let q=vOrder[k];if(!q||!q.length){
 // speak line `key` as soldier u (urgent lines cut in; others wait their turn or are dropped)
 function say(u,key){
   if(!u||u.side!=='P'||!sndOn||!VOICE_LINES[key]||state!=='play'||MAPID==='dd')return;   // (D-Day: the Warehouse squad's radio lines don't belong there; its own voices are to come)
+  if(typeof depBusy==='function'&&depBusy())return;   // (the train out of Depot 9 and its ending: they talk in bubbles, depot.js)
   const now=performance.now()/1000,k=u.id+key;
   if(voiceLast[k]&&now-voiceLast[k]<(key==='cant'||key==='far'?4:SAY_AGAIN))return;
   if(key==='far'&&VSPR&&!(VSPR.speakers[u.id]&&VSPR.speakers[u.id].clips.far_1))return;   // (not in his file: the bubble says it)

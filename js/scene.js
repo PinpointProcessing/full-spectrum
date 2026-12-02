@@ -261,23 +261,9 @@ function paintDecal(d){
 const HGT={container:26,wall:24,crate:11,barrel:10,truck:22,pallet:7,barrier:8,rack:20};
 // a checkpoint's station (Bryan: make them look like what they are): a field medic station (a stretcher, white crates with red
 // crosses, a flag on a pole) or an ammo drop (olive ammo crates strapped on a pallet, a parachute heap, an orange strobe)
-let crossTex=null;
-function stationMesh(z){
-  const g=new T.Group();g.position.set(z.x,0,z.y);
-  const B=(w,h,d,m,x,y,zz,ry)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,zz);if(ry)o.rotation.y=ry;o.castShadow=o.receiveShadow=true;g.add(o);return o;};
-  if(z.k==='med'){
-    crossTex=crossTex||canvasTex(32,32,(c,w,h)=>{c.fillStyle='#e8ece8';c.fillRect(0,0,w,h);c.fillStyle='#d4231c';c.fillRect(12,5,8,22);c.fillRect(5,12,22,8);});
-    const white=new T.MeshStandardMaterial({map:crossTex,roughness:.7}),metal=new T.MeshStandardMaterial({color:0x8d9499,roughness:.4,metalness:.6}),canvas=new T.MeshStandardMaterial({color:0x5d6b4a,roughness:.9});
-    B(22,1,8,canvas,-4,5,6);for(const sx of[-1,1])for(const sz of[-1,1])B(.8,5,.8,metal,-4+sx*10,2.5,6+sz*3.5);   // the stretcher
-    B(9,7,7,white,8,3.5,-4);B(8,6,6,white,8.5,10,-4.5,.3);B(10,6,7,white,-9,3,-6,-.2);   // crates
-    B(.6,24,.6,metal,13,12,6);const flag=new T.Mesh(new T.PlaneGeometry(8,6),new T.MeshStandardMaterial({map:crossTex,side:T.DoubleSide,roughness:.8}));flag.position.set(17,21,6);g.add(flag);
-  }else{
-    const wood=new T.MeshStandardMaterial({color:0x9a7650,roughness:.9}),olive=new T.MeshStandardMaterial({color:0x4b5534,roughness:.75,metalness:.1}),strap=new T.MeshStandardMaterial({color:0x22262a,roughness:.6});
-    B(22,2,16,wood,0,1,0);
-    for(const[x,y,zz,ry]of[[-5,5,-3,0],[5.5,5,-3,0],[0,5,4,0],[-1,12,-.5,.15]]){B(10,6,6,olive,x,y,zz,ry);B(10.4,6.2,.8,strap,x,y,zz,ry);}
-    const chute=new T.Mesh(new T.SphereGeometry(7,10,6,0,TAU,0,Math.PI/2),new T.MeshStandardMaterial({color:0xd8d4c4,roughness:.95}));chute.scale.set(1.2,.35,.9);chute.position.set(-15,0,6);g.add(chute);
-    const strobe=new T.Mesh(new T.BoxGeometry(1.6,1.6,1.6),new T.MeshBasicMaterial({color:0xff9a3a,toneMapped:false}));strobe.position.set(6,16,4);g.add(strobe);g.userData.strobe=strobe;
-  }
+function stationMesh(z){   // (since v129 built from props.js's blocks, propStation: a stretcher on trestles, hard cases with red crosses, a pack, a drip stand, a sign; or strapped ammo crates on a pallet, cans, the chute in a heap)
+  const g=new T.Group();g.position.set(z.x,0,z.y);propStation(g,z);
+  if(z.k!=='med'){const strobe=new T.Mesh(new T.BoxGeometry(1.6,1.6,1.6),new T.MeshBasicMaterial({color:0xff9a3a,toneMapped:false}));strobe.position.set(6,20.6,4);g.add(strobe);g.userData.strobe=strobe;}
   return g;
 }
 // the pillbox: a slab, waist-high concrete walls, window glass above them in thin frames, a roof on corner posts, the back open,
@@ -485,12 +471,9 @@ function buildWorld(){
       if(o.explosive)own(B=>propBarrel(B,o,cx,cz),{s:propMat('s').clone(),m:propMat('m').clone()});   // (its own materials: it's blackened when it blows, mission.js's tankExplode)
       else propBarrel(LOW,o,cx,cz);
     }else if(o.kind==='barrier'){propBarrier(LOW,o,cx,cz,len,th,hz);
-    }else if(o.kind==='rail'){   // a guardrail: a steel beam on short posts (half cover)
-      const steel=new T.MeshStandardMaterial({color:0x9aa2a8,roughness:.45,metalness:.7});
-      addMesh(new T.BoxGeometry(len,2.4,1.2),steel,cx,6,cz,ry);addMesh(new T.BoxGeometry(len,1.2,1),steel,cx,3.6,cz,ry);
-      for(let t=4;t<len;t+=12){const px=hz?o.x+t:cx,pz=hz?cz:o.y+t;addMesh(new T.BoxGeometry(1.6,7,1.6),darkMetal,px,3.5,pz);}
+    }else if(o.kind==='rail'){propRail(LOW,o,cx,cz,len,th,hz);   // a guardrail: a W-beam on posts (half cover)
     }else if(o.kind==='rack'){
-      own(B=>propRack(B,o,cx,cz,len,th,hz));
+      own(B=>o.gen?propGenerator(B,o,cx,cz,len,th,hz):propRack(B,o,cx,cz,len,th,hz));   // (gen: Hollis Station's two generators, level2.js)
     }else if(o.kind==='truck'&&!o.van&&typeof modelPlace==='function'&&modelPlace('delivery',cx,0,cz,Math.PI,{s:[o.w/1.5,o.w/1.5*.8,o.h/3.25],tint:0x4b5236,tintK:.92})){
       // (since v128: Kenney's box truck in this truck's paint, its nose to the north: models.js; what follows is the hand-built one, kept for when the model data isn't there)
     }else if(o.kind==='truck'&&!o.van){
@@ -539,17 +522,9 @@ function buildWorld(){
       const win=new T.Mesh(new T.BoxGeometry(o.w-3.4,4,o.h-3.4),o.dark?new T.MeshStandardMaterial({color:0x101417,roughness:.3,metalness:.4}):new T.MeshBasicMaterial({color:0xffcf8a,toneMapped:false}));win.position.set(cx,23,cz);scene.add(win);   // (dark: an empty one, the road east's)
       addMesh(new T.BoxGeometry(o.w+4,2,o.h+4),darkMetal,cx,29,cz);
     }else if(o.kind==='tower'||o.kind==='wtower'){   // watchtower: four legs, a railed platform, a pitched roof, a ladder and a searchlight down the road
-      const leg=new T.BoxGeometry(1.8,40,1.8),wood=new T.MeshStandardMaterial({color:0x4a3b2c,roughness:.9});
-      for(const sx of[-1,1])for(const sz of[-1,1])addMesh(leg,wood,cx+sx*8,20,cz+sz*8);
-      addMesh(new T.BoxGeometry(24,1.6,24),wood,cx,40,cz);
-      for(const[w2,d2,ox,oz]of[[24,1,0,-12],[24,1,0,12],[1,24,-12,0],[1,24,12,0]])addMesh(new T.BoxGeometry(w2,5,d2),wood,cx+ox,43.3,cz+oz);
-      const roof=addMesh(new T.ConeGeometry(18,7,4),new T.MeshStandardMaterial({color:0x2a2d30,roughness:.7,metalness:.4}),cx,53,cz);roof.rotation.y=Math.PI/4;
-      if(o.kind==='wtower'){const lx=Math.sign(TOWER.ladder.x-TOWER.x),lz=Math.sign(TOWER.ladder.y-TOWER.y);   // the watchtower: its ladder on the side TOWER says (map.js), a lamp (no real light: phones)
-        addMesh(lx?new T.BoxGeometry(1,40,5):new T.BoxGeometry(5,40,1),darkMetal,cx+lx*11,20,cz+lz*11);
-        const lamp=new T.Mesh(new T.CylinderGeometry(1.4,2,2.6,10),new T.MeshBasicMaterial({color:0xfff4d6,toneMapped:false}));lamp.position.set(cx+9,46,cz-9);scene.add(lamp);
-      }else{addMesh(new T.BoxGeometry(1,40,5),darkMetal,cx-10.5,20,cz);
-      const lamp=new T.Mesh(new T.CylinderGeometry(1.6,2.2,3,10),new T.MeshBasicMaterial({color:0xfff4d6,toneMapped:false}));lamp.position.set(cx-6,46,cz+11);scene.add(lamp);
-      const sl=new T.SpotLight(0xfff1d6,2.4,420,.22,.5,1.1);sl.position.set(cx-6,46,cz+11);sl.target.position.set(CKPT.x,0,CKPT.y+330);scene.add(sl,sl.target);}
+      const wt=o.kind==='wtower',lx=wt?Math.sign(TOWER.ladder.x-TOWER.x):-1,lz=wt?Math.sign(TOWER.ladder.y-TOWER.y):0;   // (its ladder on the side TOWER says, map.js)
+      own(B=>propTower(B,o,cx,cz,lx,lz,!wt));   // (since v129: braced legs, a planked deck with rails and a canvas screen, a pitched tin roof, a ladder with rungs, a searchlight: props.js)
+      if(!wt){const sl=new T.SpotLight(0xfff1d6,2.4,420,.22,.5,1.1);sl.position.set(cx-6,46,cz+11);sl.target.position.set(CKPT.x,0,CKPT.y+330);scene.add(sl,sl.target);}
     }else if(o.kind==='tank'){   // fuel tank: white cylinder, domed top, a red band, a ladder and a pipe
       const r=o.w/2;
       o.meshes=[addMesh(new T.CylinderGeometry(r,r,30,28),new T.MeshStandardMaterial({color:o.col,roughness:.55,metalness:.35}),cx,15,cz)];   // blackened when it blows (depot.js)
@@ -642,15 +617,10 @@ function buildWorld(){
       addMesh(new T.BoxGeometry(o.w,18,o.h),new T.MeshStandardMaterial({color:0x1d2328,roughness:.4,metalness:.6}),cx,9,cz);
       const glow=new T.Mesh(new T.BoxGeometry(o.w+.4,3,o.h+.4),new T.MeshStandardMaterial({color:0x0b2a36,emissive:0x0a5a7a,emissiveIntensity:1.4,roughness:.3}));glow.position.set(cx,14,cz);scene.add(glow);o.mesh=glow;
     }else if(o.kind==='relay'){   // Level 1's radio relay (level1.js): a lattice mast with dishes, a blinking red light on top, its equipment cabinet
-      const grp=new T.Group();grp.position.set(cx,0,cz);scene.add(grp);o.mesh=grp;const H1=72,st=new T.MeshStandardMaterial({color:0x6c7176,roughness:.5,metalness:.6});
-      const bar=(w,h,d,x,y,z,rz,rx)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),st);m.position.set(x,y,z);if(rz)m.rotation.z=rz;if(rx)m.rotation.x=rx;m.castShadow=true;grp.add(m);return m;};
-      for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])bar(1.1,H1,1.1,sx*3.4,H1/2,sz*3.4,-sx*.05,sz*.05);   // four legs leaning in
-      for(let k=1;k<8;k++){const y=k*H1/8,s=5.2-3.6*y/H1;bar(s*2,.5,.5,0,y,s,0,0);bar(s*2,.5,.5,0,y,-s,0,0);bar(.5,.5,s*2,s,y,0,0,0);bar(.5,.5,s*2,-s,y,0,0,0);}   // the rungs
-      for(const[a,y]of[[0,52],[2.1,60],[4.2,46]]){const dish=new T.Mesh(new T.CylinderGeometry(3.2,2.4,1.2,14),new T.MeshStandardMaterial({color:0xd8dcdc,roughness:.6}));dish.position.set(Math.cos(a)*4,y,Math.sin(a)*4);dish.rotation.z=Math.PI/2;dish.rotation.y=-a;grp.add(dish);}
-      bar(.5,12,.5,0,H1+6,0,0,0);   // the whip aerial
-      const li=new T.Mesh(new T.SphereGeometry(1.3,10,8),new T.MeshBasicMaterial({color:0xff2a1a,toneMapped:false}));li.position.set(0,H1+1,0);grp.add(li);o.light=li;
-      const cab=new T.Mesh(new T.BoxGeometry(9,12,7),new T.MeshStandardMaterial({color:0x3d4a3a,roughness:.7,metalness:.3}));cab.position.set(15,6,4);cab.castShadow=true;scene.add(cab);cab.position.add(grp.position);
-      const led=new T.Mesh(new T.BoxGeometry(5,1,.4),new T.MeshBasicMaterial({color:0x37e08a,toneMapped:false}));led.position.set(cx+15,9,cz+7.7);scene.add(led);o.led=led;
+      const grp=new T.Group();grp.position.set(cx,0,cz);scene.add(grp);o.mesh=grp;const H1=72;   // (the group buckles when it's brought down: level1.js's relayDown)
+      {const B=propBatch();propRelayMast(B,H1);B.flush(grp);}{const B=propBatch();propRelayBase(B,cx,cz);B.flush(scene);}   // (since v129: a braced lattice, a work platform, dishes and panels, a plinth, its cabinet: props.js)
+      const li=new T.Mesh(new T.SphereGeometry(1.3,10,8),new T.MeshBasicMaterial({color:0xff2a1a,toneMapped:false}));li.position.set(0,H1+1.4,0);grp.add(li);o.light=li;
+      const led=new T.Mesh(new T.BoxGeometry(5,1,.3),new T.MeshBasicMaterial({color:0x37e08a,toneMapped:false}));led.position.set(cx+15,10.6,cz+7.7);scene.add(led);o.led=led;
     }else if(o.kind==='fence'){
       const fm=texMat(linkTex,len/6,3,{color:0x9aa2a8,transparent:true,alphaTest:.35,side:T.DoubleSide,roughness:.6,metalness:.6});
       const pl=new T.Mesh(new T.PlaneGeometry(len,18),fm);pl.position.set(cx,9,cz);pl.rotation.y=ry;scene.add(pl);o.fencePl=pl;   // (the east fence's piece across the road comes out when the road east opens: road.js)
@@ -684,13 +654,10 @@ function buildWorld(){
   addMesh(new T.BoxGeometry(100,5,6),wallMat,310,21.5,555);
   // decoration: the checkpoint's striped boom barrier across the road
   for(const d of decor){
-    if(d.kind==='wire'){   // coiled razor wire on low stakes
-      const wm=new T.MeshStandardMaterial({color:0x9aa2a8,roughness:.4,metalness:.8}),n=Math.round((d.x1-d.x0)/6);
-      for(let k=0;k<n;k++){const t=new T.Mesh(new T.TorusGeometry(3.2,.25,4,10),wm);t.position.set(d.x0+k*6+3,3.4,d.y);t.rotation.y=Math.PI/2+.4;scene.add(t);}
-      for(let x=d.x0;x<=d.x1;x+=30)addMesh(new T.BoxGeometry(.8,7,.8),darkMetal,x,3.5,d.y);continue;}
+    if(d.kind==='wire'){const B=propBatch();propWire(B,d);B.flush(scene);continue;}   // coiled razor wire on stakes, one mesh since v129 (a draw call a coil before: 57 of them)
     if(d.kind==='flood'){   // floodlight mast with a bank of lamps aimed at the approach (glow only, no extra light)
-      addMesh(new T.CylinderGeometry(1,1.4,44,6),darkMetal,d.x,22,d.y);
-      const lm=new T.MeshBasicMaterial({color:0xfff3d6,toneMapped:false});FLOOD_HEADS.push({material:lm});for(const o of[-4,0,4]){const m=new T.Mesh(new T.BoxGeometry(3.4,2.6,1),lm);m.position.set(d.x+o,44,d.y+1.6);m.rotation.x=-.5;scene.add(m);}
+      {const B=propBatch();propFloodMast(B,d);B.flush(scene);}
+      const lm=new T.MeshBasicMaterial({color:0xfff3d6,toneMapped:false});FLOOD_HEADS.push({material:lm});for(const o of[-4,0,4]){const m=new T.Mesh(new T.BoxGeometry(3.2,2.4,.3),lm);m.position.set(d.x+o,43.5,d.y+2.2);m.rotation.x=-.5;scene.add(m);}
       continue;}
     const ax=d.dir==='x';   // the arm runs along x (across a north-south road) or along y
     addMesh(new T.BoxGeometry(3,11,3),darkMetal,ax?d.x-2:d.x,5.5,ax?d.y:d.y-2);
@@ -837,7 +804,7 @@ function lampGlow(L,sc){
   const h=L.h+1,m=new T.Mesh(new T.ConeGeometry(h*.85,h,20,1,true),LAMP_GLOW_MAT.get(L.c));m.position.set(L.x,h/2,L.y);m.renderOrder=2;(sc||scene).add(m);L.glow=m;
 }
 function lampLights(now){   // hand the pooled lights to the lamps nearest the view's centre
-  for(const L of lamps)if(L.glow)L.glow.visible=!L.off&&!L.fire;
+  for(const L of lamps){if(L.glow)L.glow.visible=!L.off&&!L.fire;if(L.flame&&!reduced){const t=now||0;L.flame.scale.set(1+Math.sin(t*9+L.x)*.1,1+Math.sin(t*13.3)*.2+Math.sin(t*5.1)*.09,1+Math.cos(t*7.7)*.1);L.flame.rotation.y=t*1.3;}}   // (a fire's flames flicker: props.js's propFlame)
   const by=lamps.filter(L=>!L.floor||L.floor===curFloor).map(L=>({L,d:hyp(L.x-camT.x,L.y-camT.z)})).sort((a,b)=>a.d-b.d),edge=by[LAMP_POOL]?by[LAMP_POOL].d:1e9;
   lampPool.forEach((p,k)=>{const q=by[k];if(!q){p.intensity=0;return;}const L=q.L;let i=L.off?0:L.i*clamp((edge-q.d)/80,0,1);   /* (off: Level 2's lamps once the power's cut, the data center's front after it) */
     if(L.flick&&!reduced){const f=Math.sin(now*13.1)+Math.sin(now*7.3);if(f>1.85)i*=.3;}
