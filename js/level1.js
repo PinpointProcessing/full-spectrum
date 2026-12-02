@@ -60,26 +60,32 @@ function l1Objects(){
 function paintL1Ground(g){
   const w=L1B.x1-L1B.x0,h=L1B.y1-L1B.y0,r=rng(4242),X=L1B.x0,Y=L1B.y0;
   g.setTransform(L1S,0,0,L1S,-X*L1S,-Y*L1S);
-  g.fillStyle='#363935';g.fillRect(X,Y,w,h);   // dark wet gravel and mud
-  for(let i=0;i<11000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.055)':'rgba(0,0,0,.22)';g.fillRect(X+r()*w,Y+r()*h,r()*1.8+.4,r()*1.8+.4);}
+  g.fillStyle='#2e332f';g.fillRect(X,Y,w,h);   // dark wet scrub and mud
+  for(let i=0;i<11000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.026)':'rgba(0,0,0,.1)';g.fillRect(X+r()*w,Y+r()*h,r()*1.8+.4,r()*1.8+.4);}   // (a faint tooth; the speckle and the blots turned well down in v129)
   const blot=(x,y,rad,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();};
-  for(let i=0;i<46;i++)blot(X+r()*w,Y+r()*h,10+r()*40,.35);
+  for(let i=0;i<46;i++)blot(X+r()*w,Y+r()*h,30+r()*90,.13);
   // the beach: sand darkening to the waterline, then the river (a glossy plane over it in the scene)
   {const gr=g.createLinearGradient(0,766,0,862);gr.addColorStop(0,'rgba(168,146,106,0)');gr.addColorStop(.3,'rgba(168,146,106,.7)');gr.addColorStop(1,'rgba(74,66,50,.95)');g.fillStyle=gr;g.fillRect(X,766,w,96);}
   for(let i=0;i<900;i++){g.fillStyle=`rgba(${150+r()*40|0},${135+r()*30|0},${100+r()*30|0},.12)`;g.fillRect(X+r()*w,780+r()*76,1.2,1.2);}
   g.fillStyle='#161918';g.fillRect(X,855,w,8);g.fillStyle='#0b1216';g.fillRect(X,862,w,40);
+  g.strokeStyle='rgba(196,212,228,.3)';g.lineWidth=1.3;g.beginPath();for(let x=X;x<=X+w;x+=6)g.lineTo(x,859.6+Math.sin(x*.07)*1.2+Math.sin(x*.19)*.6);g.stroke();   // the waterline's foam (since v129)
   // the yard: compacted gravel, a little lighter, with tyre tracks round the truck
-  g.fillStyle='rgba(130,134,136,.16)';g.fillRect(40,302,640,296);
-  g.strokeStyle='rgba(0,0,0,.28)';g.lineWidth=5;
-  for(const o of[-12,12]){g.beginPath();g.moveTo(583+o,598);g.bezierCurveTo(590+o,560,585+o,520,583+o,440);g.stroke();}
+  // (since v129 the yard is an asphalt apron with a kerb and paint on it, not a lighter patch of the same gravel: a lane from
+  //  the gate to the wall's gap, bays where the truck stands, a hatched keep-clear box inside the gate: post.js's GM)
+  GM.slab(g,null,14,302,692,296,{col:'#262b31',kerb:true});
+  g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=4;
+  for(const o of[-12,12]){g.beginPath();g.moveTo(583+o,596);g.bezierCurveTo(590+o,560,585+o,520,583+o,440);g.stroke();}
+  GM.line(g,[[292,596],[292,306]],1.4,GM.white);GM.line(g,[[368,596],[368,306]],1.4,GM.white);GM.line(g,[[330,570],[330,316]],1.3,GM.yellow,[9,9]);
+  GM.hatch(g,296,560,68,26,GM.yellow,9);GM.arrow(g,330,470,-Math.PI/2,26);
+  GM.bays(g,516,426,3,46,112,'x',GM.white);GM.text(g,'P',539,444,13,GM.white);
+  GM.bays(g,30,330,4,40,70,'y',GM.white);
   // the relay compound: a concrete pad, and the hut's floor
-  g.fillStyle='#4f5255';g.fillRect(40,150,640,142);
-  g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=1;for(let x=40;x<=680;x+=40){g.beginPath();g.moveTo(x+.5,150);g.lineTo(x+.5,292);g.stroke();}for(let y=150;y<=292;y+=40){g.beginPath();g.moveTo(40,y+.5);g.lineTo(680,y+.5);g.stroke();}
-  g.fillStyle='#424548';g.fillRect(310,170,100,70);
+  GM.slab(g,null,40,130,650,162,{col:'#474c53',joint:40,kerb:true});   // (and since v129 out to the landing pad north-east of the mast, where the helicopter comes back for them)
+  g.fillStyle='#3a3f45';g.fillRect(310,170,100,70);
+  GM.pad(g,LZ_HOVER.x,LZ_HOVER.y+4,31);GM.rect(g,446,160,60,56,GM.yellow,1.4);
   // worn tracks: up from the beach to the gate, through the yard to the hut
-  g.strokeStyle='#2c2f2c';g.lineWidth=26;g.lineCap='round';g.lineJoin='round';
-  g.beginPath();g.moveTo(200,826);g.lineTo(300,720);g.lineTo(330,640);g.lineTo(330,560);g.lineTo(326,420);g.lineTo(320,300);g.lineTo(360,252);g.stroke();
-  g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;for(const o of[-7,7]){g.beginPath();g.moveTo(200+o,826);g.lineTo(300+o,720);g.lineTo(330+o,640);g.lineTo(330+o,560);g.lineTo(326+o,420);g.lineTo(320+o,300);g.stroke();}
+  GM.track(g,[[200,826],[300,720],[330,640],[330,606]],28,'#4b4d48');   // (compacted gravel, lighter than the scrub round it and soft at its edges; a dark band until v129)
+  g.strokeStyle='rgba(0,0,0,.14)';g.lineWidth=18;g.lineCap='round';g.beginPath();g.moveTo(322,300);g.lineTo(360,256);g.stroke();
   // hazard stripes across the gate
   g.save();g.beginPath();g.rect(290,606,80,8);g.clip();g.fillStyle='rgba(228,182,40,.8)';for(let x=280;x<380;x+=10){g.beginPath();g.moveTo(x,614);g.lineTo(x+5,614);g.lineTo(x+14,606);g.lineTo(x+9,606);g.fill();}g.restore();
   groundDecals(g,902,X,Y,X+w,850);   // (wear: post.js)
@@ -97,7 +103,7 @@ function paintL1Rough(q){
   const w=L1B.x1-L1B.x0,h=L1B.y1-L1B.y0,X=L1B.x0,Y=L1B.y0;q.setTransform(1,0,0,1,-X,-Y);
   q.fillStyle='rgb(186,186,186)';q.fillRect(X,Y,w,h);
   q.fillStyle='rgb(232,232,232)';q.fillRect(X,780,w,82);   // dry sand up the beach
-  q.fillStyle='rgb(150,150,150)';q.fillRect(40,150,640,142);   // the concrete pad
+  q.fillStyle='rgb(172,172,172)';q.fillRect(14,302,692,296);q.fillStyle='rgb(160,160,160)';q.fillRect(40,130,650,162);   // the yard's asphalt, the concrete pad
   // (the puddles: replay paintL1Ground's random numbers up to its puddles)
   const r=rng(4242);for(let i=0;i<11000;i++){r();r();r();r();r();}for(let i=0;i<46;i++){r();r();r();}for(let i=0;i<900;i++){r();r();r();r();r();}
   for(let i=0;i<24;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-140),rx=8+r()*26,ry=5+r()*12;puddle(q,'rough',x,y,rx,ry,r()*3);}
@@ -113,7 +119,7 @@ function buildLevel1(){
   L1={objs:objsL,lamps:L1_LAMPS.map(l=>Object.assign({},l)),hq:[],scene:null,lights:null,canvas:null,tex:null,relay:null,scout:null,fence:[],gate:[],yard:[]};
   const sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,NIGHT.fogK);L1.scene=sc;
   const fc=document.createElement('canvas');fc.width=Math.round((L1B.x1-L1B.x0)*L1S);fc.height=Math.round((L1B.y1-L1B.y0)*L1S);
-  paintL1Ground(fc.getContext('2d'));
+  paintL1Ground(fc.getContext('2d'));groundAO(fc.getContext('2d'),objsL,L1S);   // (soft contact shadows round everything: post.js, since v129)
   const tex=new T.CanvasTexture(fc);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;L1.canvas=fc;L1.tex=tex;
   const rc=document.createElement('canvas');rc.width=L1B.x1-L1B.x0;rc.height=L1B.y1-L1B.y0;paintL1Rough(rc.getContext('2d'));L1.rtex=new T.CanvasTexture(rc);
   const keep=scene;scene=sc;   // build into Level 1's scene (addMesh, meshObjs, makeDinghy and makeSoldier add to `scene`)
@@ -129,8 +135,7 @@ function buildLevel1(){
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
     if(typeof edgeWood==='function')edgeWood(sc,{x0:L1B.x0,y0:L1B.y0,x1:L1B.x1,y1:862},['n','w','e'],4101);   // (a pine wood beyond the fences: terrain.js)
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(138,.1,858);d.rotation.y=.4;d.rotation.z=.05;L1.boat=d;   // pulled up on the beach: the way out (l1Exfil)
-    const poleM=new T.MeshStandardMaterial({color:0x1d2124,roughness:.6,metalness:.6});
-    for(const L of L1.lamps){const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);lampGlow(L,sc);if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);}
+    for(const L of L1.lamps){const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);lampGlow(L,sc);if(L.pole)propLampPole(L,sc);}
     // the scout, dying by the hut's door (a soldier's model, no torch; Bryan, after v125: "the scout is alive, dying: his last
     // words are to take out the radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to
     // take."): down, his breath laboured (critical, figure.js), until one of ours gets to him (scoutTalk)
@@ -149,9 +154,9 @@ function buildLevel1(){
     s.m.g.position.set(s.x,0,s.y);s.m.g.rotation.y=-s.ang;L1.scout=s;extraFigs.length=0;extraFigs.push(s);   // (figure.js animates him)
     // the lights: a dark night like Level 2's, the lamps sharing a pool of six, two for muzzle flashes, one for blasts
     const hemi1=new T.HemisphereLight(NIGHT.sky,NIGHT.gnd,NIGHT.hemi);hemi1.userData.base=NIGHT.hemi;sc.add(hemi1);
-    const moon1=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon1.position.set(360-300,620,500-400);moon1.target.position.set(360,0,500);
+    const moon1=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon1.position.set(360+NIGHT.mx,NIGHT.my,500+NIGHT.mz);moon1.target.position.set(360,0,500);
     const phone=matchMedia('(pointer:coarse)').matches;moon1.castShadow=true;moon1.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);
-    Object.assign(moon1.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:50,far:1900});moon1.shadow.bias=-0.0008;sc.add(moon1,moon1.target);
+    Object.assign(moon1.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:50,far:1900});moon1.shadow.bias=-0.0008;moon1.shadow.radius=NIGHT.soft;sc.add(moon1,moon1.target);
     const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}
     const mz=[];for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);sc.add(m);mz.push(m);}
     const bl=new T.PointLight(0xffa050,0,280,1.6);sc.add(bl);

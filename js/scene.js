@@ -7,7 +7,7 @@ const T=window.THREE;
 // didn't read. Now a moonlit night: a blue sky light strong enough to show the ground, walls and props, a cool moon that throws
 // shadows, a blue haze for depth; the lamps' warm pools and the torches sit on top of it. `dark`: the sky light once the power's
 // cut (Hollis Station after its panel, Depot 9 with the grid down): dimmer and colder, still readable.
-const NIGHT={sky:0x7f9fe0,gnd:0x222b3d,hemi:.56,dark:.4,moon:0xb4c8ff,moonK:.85,fog:0x0c1622,fogK:.00028};
+const NIGHT={sky:0x7f9fe0,gnd:0x222b3d,hemi:.56,dark:.4,moon:0xb4c8ff,moonK:.85,fog:0x0c1622,fogK:.00028,mx:400,my:600,mz:-280,soft:2.4};   // (mx..mz: where the moon stands from what it lights. Since v129 in the north-east: from the north-west its glint off every half-smooth surface came straight back at the camera, a pale sheen over the ground and every roof; soft: the blur on its shadows' edges)
 const FOG=NIGHT.fog;
 let renderer,scene,camera,_v,_o,_d,gtex,rtex,SG;
 function initGL(){
@@ -31,7 +31,7 @@ function initGL(){
   {const L=120,g=new T.ConeGeometry(L*Math.tan(.3),L,18,1,true);g.rotateZ(Math.PI/2);g.translate(L/2,0,0);SG.beam=g;   // apex at the lens, opening along +x
    const c=document.createElement('canvas');c.width=4;c.height=128;const x=c.getContext('2d'),gr=x.createLinearGradient(0,0,0,128);
    gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,4,128);
-   SG.beamMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),color:0xcfe0ff,transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false});}
+   SG.beamMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),color:0xcfe0ff,transparent:true,opacity:.13,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false});}
   return true;
 }
 
@@ -169,15 +169,15 @@ function drawGround(){
   gcan.width=Math.round(W*GS);gcan.height=Math.round(MH*GS);rcan.width=W;rcan.height=MH;
   const g=gcan.getContext('2d'),q=rcan.getContext('2d');g.setTransform(GS,0,0,GS,0,-TOP*GS);q.setTransform(1,0,0,1,0,-TOP);
   const r=rng(1337);
-  g.fillStyle='#4c4f52';g.fillRect(0,TOP,W,MH);q.fillStyle='rgb(182,182,182)';q.fillRect(0,TOP,W,MH);
-  for(let y=TOP;y<H;y+=75)for(let x=0;x<W;x+=75){g.fillStyle=(r()<.5?'rgba(255,255,255,':'rgba(0,0,0,')+(0.03+r()*0.07).toFixed(3)+')';g.fillRect(x,y,75,75);}
-  g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=1;
-  for(let x=0;x<=W;x+=75){g.beginPath();g.moveTo(x+.5,TOP);g.lineTo(x+.5,H);g.stroke();}
-  for(let y=TOP;y<=H;y+=75){g.beginPath();g.moveTo(0,y+.5);g.lineTo(W,y+.5);g.stroke();}
-  for(let i=0;i<15000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.22)';g.fillRect(r()*W,TOP+r()*MH,r()*1.6+.4,r()*1.6+.4);}
-  for(let i=0;i<60;i++){const x=r()*W,y=TOP+r()*MH,rad=8+r()*34,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,'rgba(0,0,0,.4)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();}
+  g.fillStyle='#3f444a';g.fillRect(0,TOP,W,MH);q.fillStyle='rgb(190,190,190)';q.fillRect(0,TOP,W,MH);   // (since v129 a cooler, calmer slab: the speckle, the patchwork and the blots turned well down)
+  for(let y=TOP;y<H;y+=75)for(let x=0;x<W;x+=75){g.fillStyle=(r()<.5?'rgba(255,255,255,':'rgba(0,0,0,')+(0.008+r()*0.028).toFixed(3)+')';g.fillRect(x,y,75,75);}
+  for(const[col,off]of[['rgba(0,0,0,.4)',.5],['rgba(255,255,255,.035)',1.5]]){g.strokeStyle=col;g.lineWidth=1;   // the slabs' joints: a dark line and a faint lit edge beside it
+    for(let x=0;x<=W;x+=75){g.beginPath();g.moveTo(x+off,TOP);g.lineTo(x+off,H);g.stroke();}
+    for(let y=TOP;y<=H;y+=75){g.beginPath();g.moveTo(0,y+off);g.lineTo(W,y+off);g.stroke();}}
+  for(let i=0;i<15000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.028)':'rgba(0,0,0,.09)';g.fillRect(r()*W,TOP+r()*MH,r()*1.6+.4,r()*1.6+.4);}
+  for(let i=0;i<60;i++){const x=r()*W,y=TOP+r()*MH,rad=30+r()*90,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,i%3?'rgba(0,0,0,.13)':'rgba(190,205,225,.05)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();}   // (big soft tone, not blots)
   groundDecals(g,901,0,TOP,W,H);   // (wear: post.js)
-  for(let i=0;i<56;i++){   // puddles: darker, and smooth enough to catch the lamps
+  for(let i=0;i<34;i++){   // puddles: dark mirrors, smooth enough to catch the lamps (56 until v129)
     const x=20+r()*(W-40),y=TOP+20+r()*(MH-40),rx=10+r()*32,ry=6+r()*16,a=r()*Math.PI;
     puddle(g,'col',x,y,rx,ry,a);puddle(q,'rough',x,y,rx,ry,a);
   }
@@ -187,27 +187,32 @@ function drawGround(){
   g.save();g.beginPath();g.rect(260,560,100,9);g.clip();g.fillStyle='rgba(228,182,40,.85)';
   for(let x=250;x<370;x+=10){g.beginPath();g.moveTo(x,569);g.lineTo(x+5,569);g.lineTo(x+14,560);g.lineTo(x+9,560);g.fill();}
   g.restore();
-  g.fillStyle='#64676b';g.fillRect(180,270,260,280);q.fillStyle='rgb(150,150,150)';q.fillRect(180,270,260,280);
+  g.fillStyle='#565b62';g.fillRect(180,270,260,280);q.fillStyle='rgb(168,168,168)';q.fillRect(180,270,260,280);
   g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=1;
   for(let x=180;x<=440;x+=26){g.beginPath();g.moveTo(x+.5,270);g.lineTo(x+.5,550);g.stroke();}
   for(let y=270;y<=550;y+=28){g.beginPath();g.moveTo(180,y+.5);g.lineTo(440,y+.5);g.stroke();}
-  for(let i=0;i<8;i++){const x=190+r()*240,y=280+r()*260,rad=8+r()*18,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,'rgba(0,0,0,.45)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();}
+  for(let i=0;i<8;i++){const x=190+r()*240,y=280+r()*260,rad=8+r()*18,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,'rgba(0,0,0,.14)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();}
   g.strokeStyle='rgba(225,185,60,.6)';g.lineWidth=2;g.strokeRect(194,284,232,252);
   // north of the warehouse: worn tracks from the bridge to the depot, the data center and the fortress
-  for(const c of[g,q]){c.strokeStyle=c===g?'#34373b':'rgb(90,90,90)';c.lineWidth=34;c.lineCap='round';c.lineJoin='round';
-    for(const pa of PATHS){c.beginPath();pa.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));c.stroke();}}
-  g.strokeStyle='rgba(0,0,0,.22)';g.lineWidth=2;for(const pa of PATHS)for(const o of[-7,7]){g.beginPath();pa.forEach((p,i)=>i?g.lineTo(p.x+o,p.y):g.moveTo(p.x+o,p.y));g.stroke();}
+  // (since v129 the way over the main bridge is a road with its lines, from the yard up to the runway; the other three are worn
+  //  lanes, soft at the edges: post.js's GM. They were all one dark polished band that shone like foil under a lamp.)
+  GM.road(g,q,[[476,246],[476,138]],40);GM.line(g,[[458,240],[494,240]],2.2,GM.white);
+  GM.road(g,q,[[PATHS[0][0].x,66],[PATHS[0][1].x,PATHS[0][1].y],[PATHS[0][2].x,PATHS[0][2].y-2]],40);
+  for(const pa of PATHS.slice(1))GM.track(g,pa.map(p=>[p.x,p.y]),30,'#343a41');
+  for(const o of objs)if(o.kind==='container')GM.rect(g,o.x-5,o.y-5,o.w+10,o.h+10,'rgba(214,170,42,.6)',1.2);   // every container stands in a painted bay
+  GM.rect(g,386,630,66,110,GM.yellow,1.4);GM.hatch(g,386,742,66,14,GM.yellow,8);GM.text(g,'LOADING',419,622,7,GM.yellow);   // the truck's
   // the canal: dark water between concrete banks (a glossy plane over it, see buildWorld)
   for(const c of[g,q]){c.fillStyle=c===g?'#0b1216':'rgb(20,20,20)';c.fillRect(0,CANAL.y0,W,CANAL.y1-CANAL.y0);}
-  g.fillStyle='#8a8b86';g.fillRect(0,CANAL.y0-5,W,5);g.fillRect(0,CANAL.y1,W,5);g.fillStyle='rgba(228,182,40,.7)';g.fillRect(0,CANAL.y1+5,W,1.2);g.fillRect(0,CANAL.y0-6,W,1.2);
+  g.fillStyle='#6d7278';g.fillRect(0,CANAL.y0-5,W,5);g.fillRect(0,CANAL.y1,W,5);g.fillStyle='rgba(228,182,40,.7)';g.fillRect(0,CANAL.y1+5,W,1.2);g.fillRect(0,CANAL.y0-6,W,1.2);
   // the runway road in front of the data center (Bryan: "like a runway road, not small"): dark asphalt, smoother (wetter) than
   // the ground round it, white edge lines, a dashed centre line, threshold stripes at both ends, tyre marks. The container
   // yard's floor darker and oil-stained.
   {const R_=ROAD,rh=R_.y1-R_.y0,cy=(R_.y0+R_.y1)/2;
-   for(const c of[g,q]){c.fillStyle=c===g?'#26282b':'rgb(118,118,118)';c.fillRect(R_.x0,R_.y0,R_.x1-R_.x0,rh);}
-   for(let i=0;i<2600;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.035)':'rgba(0,0,0,.18)';g.fillRect(r()*W,R_.y0+r()*rh,r()*1.4+.3,r()*1.4+.3);}
-   g.strokeStyle='rgba(0,0,0,.26)';g.lineWidth=3;for(const yy of[cy-30,cy-17,cy+17,cy+30]){g.beginPath();g.moveTo(0,yy);for(let x=0;x<=W;x+=50)g.lineTo(x,yy+Math.sin(x*.013+yy)*2);g.stroke();}
-   g.fillStyle='rgba(225,228,230,.78)';g.fillRect(R_.x0,R_.y0+5,W,2);g.fillRect(R_.x0,R_.y1-7,W,2);
+   for(const c of[g,q]){c.fillStyle=c===g?'#1d2025':'rgb(158,158,158)';c.fillRect(R_.x0,R_.y0,R_.x1-R_.x0,rh);}   // (darker and less polished since v129)
+   g.fillStyle='#565c63';g.fillRect(R_.x0,R_.y0-3,R_.x1-R_.x0,3);g.fillRect(R_.x0,R_.y1,R_.x1-R_.x0,3);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(R_.x0,R_.y0,R_.x1-R_.x0,1);g.fillRect(R_.x0,R_.y1-1,R_.x1-R_.x0,1);   // a kerb either side
+   for(let i=0;i<2600;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.022)':'rgba(0,0,0,.1)';g.fillRect(r()*W,R_.y0+r()*rh,r()*1.4+.3,r()*1.4+.3);}
+   g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=3;for(const yy of[cy-30,cy-17,cy+17,cy+30]){g.beginPath();g.moveTo(0,yy);for(let x=0;x<=W;x+=50)g.lineTo(x,yy+Math.sin(x*.013+yy)*2);g.stroke();}
+   g.fillStyle='rgba(214,220,226,.82)';g.fillRect(R_.x0,R_.y0+5,W,2);g.fillRect(R_.x0,R_.y1-7,W,2);
    for(let x=40;x<W-40;x+=40)g.fillRect(x,cy-1.2,22,2.4);
    for(const x0 of[10,W-36])for(let k=0;k<6;k++)g.fillRect(x0,R_.y0+14+k*18,26,9);}
   g.fillStyle='rgba(0,0,0,.14)';g.fillRect(CONT_ZONE.x0,CONT_ZONE.y0,CONT_ZONE.x1-CONT_ZONE.x0,CONT_ZONE.y1-CONT_ZONE.y0);
@@ -219,7 +224,7 @@ function drawGround(){
   g.save();g.beginPath();g.rect(DC.x,DC.y+DC.h,DC.w,7);g.clip();g.fillStyle='rgba(228,182,40,.7)';for(let x=DC.x;x<DC.x+DC.w;x+=14){g.beginPath();g.moveTo(x,DC.y+DC.h+7);g.lineTo(x+7,DC.y+DC.h+7);g.lineTo(x+14,DC.y+DC.h);g.lineTo(x+7,DC.y+DC.h);g.fill();}g.restore();}
   // the dock: dark water (a lit plane over it, see buildWorld), a concrete quay edge and bollards
   for(const c of[g,q]){c.fillStyle=c===g?'#0b1216':'rgb(20,20,20)';c.fillRect(0,DOCK.quay,175,H-DOCK.quay);}
-  g.fillStyle='#8a8b86';g.fillRect(0,DOCK.quay-6,178,6);g.fillRect(175,DOCK.quay-6,4,H-DOCK.quay+6);
+  g.fillStyle='#6d7278';g.fillRect(0,DOCK.quay-6,178,6);g.fillRect(175,DOCK.quay-6,4,H-DOCK.quay+6);
   g.fillStyle='rgba(228,182,40,.8)';g.fillRect(0,DOCK.quay-7,178,1.4);
   // the fortress approach: a concrete apron before the moat
   if(!DEPOT){  for(const c of[g,q]){c.fillStyle=c===g?'#57595a':'rgb(150,150,150)';c.beginPath();c.arc(FORT.cx,FORT.cy,FORT.r1+70,0,TAU);c.arc(FORT.cx,FORT.cy,FORT.r1,0,TAU,true);c.fill('evenodd');}
@@ -230,7 +235,7 @@ function drawGround(){
   g.lineWidth=5;g.strokeStyle='#8a8b86';g.beginPath();g.arc(FORT.cx,FORT.cy,FORT.r1+2.5,0,TAU);g.stroke();
   g.lineWidth=2;g.setLineDash([8,8]);g.strokeStyle='rgba(228,182,40,.85)';g.beginPath();g.arc(FORT.cx,FORT.cy,FORT.r1+6,0,TAU);g.stroke();g.setLineDash([]);}
   if(typeof depotPaint==='function')depotPaint(g,q);   // (Depot 9's floors, the platform and the rails: depot.js)
-  for(const o of objs){if(o.kind==='fence'||o.kind==='water'||o.kind==='pit'||o.kind==='fortwall')continue;g.fillStyle='rgba(0,0,0,.32)';g.fillRect(o.x-3,o.y-3,o.w+6,o.h+6);}
+  groundAO(g,objs,GS);   // (soft contact shadows round everything: post.js; a hard dark rectangle 3 units out until v129)
   // alpha: the moat is cut out of the ground so you look down into it
   acan.width=Math.round(W/2);acan.height=Math.round(MH/2);const a=acan.getContext('2d');a.setTransform(.5,0,0,.5,0,-TOP*.5);
   a.fillStyle='#fff';a.fillRect(0,TOP,W,MH);if(!DEPOT){a.fillStyle='#000';a.beginPath();a.arc(FORT.cx,FORT.cy,FORT.r1,0,TAU);a.arc(FORT.cx,FORT.cy,FORT.r0,0,TAU,true);a.fill('evenodd');}
@@ -279,18 +284,19 @@ function stationMesh(z){
 // and the machine gun on a post in the front window (PBOX.mesh turns to follow whoever's on it: aimTurret in waves.js)
 function buildPillbox(){
   const{x0,y0,x1,y1,gun}=PBOX,w=x1-x0,d=y1-y0,cx=(x0+x1)/2,cz=(y0+y1)/2;
-  const conc=new T.MeshStandardMaterial({color:0x8a8c86,roughness:.95}),frame=new T.MeshStandardMaterial({color:0x2c3033,roughness:.6,metalness:.5});
-  const glass=new T.MeshStandardMaterial({color:0x8fb3c4,roughness:.15,metalness:.2,transparent:true,opacity:.28,depthWrite:false});
-  addMesh(new T.BoxGeometry(w,1,d),conc,cx,.5,cz);
-  const WALL=11,TOPH=24;
+  const frame=new T.MeshStandardMaterial({color:0x121416,roughness:.6,metalness:.5});
+  const glass=new T.MeshStandardMaterial({color:0x4d6876,roughness:.15,metalness:.2,transparent:true,opacity:.26,depthWrite:false});
+  const WALL=11,TOPH=24,B=propBatch(),CONC='#70757b',FR='#22272c';   // (since v129 in props.js's blocks: bevelled concrete shaded toward the ground; it was near white under its lamp)
+  B.box('m','#5d6166',w+2,1,d+2,cx,.5,cz,{b:.3});
   const walls=[[w,4,cx,y1-2],[4,d-4,x0+2,y0+(d-4)/2],[4,d-4,x1-2,y0+(d-4)/2]];
   for(const[ww,dd,px,pz]of walls){
-    addMesh(new T.BoxGeometry(ww,WALL,dd),conc,px,WALL/2,pz);
+    B.box('m',CONC,ww,WALL,dd,px,WALL/2,pz,{b:.5,ao:[0,8,.4]});
     const g=new T.Mesh(new T.BoxGeometry(ww-1,TOPH-WALL,dd-1),glass);g.position.set(px,(WALL+TOPH)/2,pz);g.renderOrder=2;scene.add(g);
-    addMesh(new T.BoxGeometry(ww+.4,1,dd+.4),frame,px,TOPH,pz);addMesh(new T.BoxGeometry(ww+.4,1,dd+.4),frame,px,WALL+.4,pz);
+    B.box('s',FR,ww+.4,1,dd+.4,px,TOPH,pz,{ao:false});B.box('s',FR,ww+.4,1,dd+.4,px,WALL+.4,pz,{ao:false});
   }
-  for(const[px,pz]of[[x0+2,y0+2],[x1-2,y0+2],[x0+2,y1-2],[x1-2,y1-2],[cx-9,y1-2],[cx+9,y1-2]])addMesh(new T.BoxGeometry(2.2,TOPH,2.2),frame,px,TOPH/2,pz);
-  addMesh(new T.BoxGeometry(w+6,2.4,d+6),conc,cx,TOPH+1.6,cz);   // the roof: well above a man's head
+  for(const[px,pz]of[[x0+2,y0+2],[x1-2,y0+2],[x0+2,y1-2],[x1-2,y1-2],[cx-9,y1-2],[cx+9,y1-2]])B.box('s',FR,2.2,TOPH,2.2,px,TOPH/2,pz,{b:.3});
+  B.box('m','#565b61',w+6,2.4,d+6,cx,TOPH+1.6,cz,{b:.7,ao:false});B.box('m','#454a50',w+2,.5,d+2,cx,TOPH+3,cz,{ao:false});   // the roof: well above a man's head
+  B.flush(scene);
   addMesh(new T.CylinderGeometry(.8,1.2,12,8),frame,gun.x,6,gun.y);   // the post
   const g=new T.Group(),dm=new T.MeshStandardMaterial({color:0x1b1e1b,roughness:.6,metalness:.5});
   const body=new T.Mesh(new T.BoxGeometry(9,3,3),dm);body.position.set(1.5,0,0);g.add(body);
@@ -304,20 +310,20 @@ function buildPillbox(){
 // the back; the roof fades while one of our men is inside so you can see him (like the sewer pipe)
 let ourRoofs=[];
 function buildOurBoxes(){
-  const conc=new T.MeshStandardMaterial({color:0x8f918b,roughness:.95}),frame=new T.MeshStandardMaterial({color:0x2c3033,roughness:.6,metalness:.5});
-  const glass=new T.MeshStandardMaterial({color:0x8fb3c4,roughness:.15,metalness:.2,transparent:true,opacity:.28,depthWrite:false});
-  ourRoofs=[];
+  const glass=new T.MeshStandardMaterial({color:0x4d6876,roughness:.15,metalness:.2,transparent:true,opacity:.26,depthWrite:false});
+  ourRoofs=[];const CONC='#747a80',FR='#22272c';
   for(const b of OUR_BOXES){
-    const{x0,y0,x1,y1}=b,w=x1-x0,d=y1-y0,cx=(x0+x1)/2,cz=(y0+y1)/2,WALL=11,TOPH=24;
-    addMesh(new T.BoxGeometry(w,1,d),conc,cx,.5,cz);
+    const{x0,y0,x1,y1}=b,w=x1-x0,d=y1-y0,cx=(x0+x1)/2,cz=(y0+y1)/2,WALL=11,TOPH=24,B=propBatch();
+    B.box('m','#5d6166',w+2,1,d+2,cx,.5,cz,{b:.3});
     for(const[ww,dd,px,pz]of[[w,4,cx,y0+2],[4,d-4,x0+2,y0+4+(d-4)/2],[4,d-4,x1-2,y0+4+(d-4)/2]]){
-      addMesh(new T.BoxGeometry(ww,WALL,dd),conc,px,WALL/2,pz);
+      B.box('m',CONC,ww,WALL,dd,px,WALL/2,pz,{b:.5,ao:[0,8,.4]});
       const g=new T.Mesh(new T.BoxGeometry(ww-1,TOPH-WALL,dd-1),glass);g.position.set(px,(WALL+TOPH)/2,pz);g.renderOrder=2;scene.add(g);
-      addMesh(new T.BoxGeometry(ww+.4,1,dd+.4),frame,px,TOPH,pz);addMesh(new T.BoxGeometry(ww+.4,1,dd+.4),frame,px,WALL+.4,pz);
+      B.box('s',FR,ww+.4,1,dd+.4,px,TOPH,pz,{ao:false});B.box('s',FR,ww+.4,1,dd+.4,px,WALL+.4,pz,{ao:false});
     }
-    for(const[px,pz]of[[x0+2,y0+2],[x1-2,y0+2],[x0+2,y1-2],[x1-2,y1-2],[cx-9,y0+2],[cx+9,y0+2]])addMesh(new T.BoxGeometry(2.2,TOPH,2.2),frame,px,TOPH/2,pz);
-    const rm=new T.MeshStandardMaterial({color:0x8f918b,roughness:.95,transparent:true,opacity:1});
-    const roof=addMesh(new T.BoxGeometry(w+6,2.4,d+6),rm,cx,TOPH+1.6,cz);ourRoofs.push({roof,b});
+    for(const[px,pz]of[[x0+2,y0+2],[x1-2,y0+2],[x0+2,y1-2],[x1-2,y1-2],[cx-9,y0+2],[cx+9,y0+2]])B.box('s',FR,2.2,TOPH,2.2,px,TOPH/2,pz,{b:.3});
+    B.flush(scene);
+    const R=propBatch();R.box('m','#565b61',w+6,2.4,d+6,cx,TOPH+1.6,cz,{b:.7,ao:false});R.box('m','#454a50',w+2,.5,d+2,cx,TOPH+3,cz,{ao:false});   // its roof, a mesh of its own: it fades while one of ours is inside
+    const rm=propMat('m').clone();rm.transparent=true;rm.opacity=1;const roof=R.flush(scene,{m:rm})[0];ourRoofs.push({roof,b});
   }
 }
 function addMesh(geo,mat,x,y,z,ry){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);if(ry)m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;scene.add(m);if(meshOwner)(meshOwner.meshes=meshOwner.meshes||[]).push(m);return m;}
@@ -368,11 +374,11 @@ const lamps=[   // (front: the data center's front, dark once Level 2's power is
 let hemi,muzzle=[],boomL,jeepLight=null,moon,dinghy,tunnelRoof=null,meshObjs=null,SKY=null;const BEYOND_E=[];const FLOOD_HEADS=[];   // (the floodlights' lamp material: darkFront)   // (meshObjs: set by buildWorld)
 // Every light costs every pixel on screen (a phone feels it), so the street lamps share LAMP_POOL lights: each frame the lamps
 // nearest the middle of the view get them, the one at the edge of the set fading so nothing pops (lampLights in render)
-const LAMP_POOL=6;let lampPool=[];   // (the interior has its own pool and lights: interior.js swaps these)
+const LAMP_POOL=6,LAMP_K=1;let lampPool=[];   // (LAMP_K: a trim for the outdoor lamps. What burnt white under them until v129 was the things, whose colours were three times too light; with those put right the lamps keep their strength)   // (the interior has its own pool and lights: interior.js swaps these)
 function buildWorld(){
   const corrTex=canvasTex(64,64,(g,w,h)=>{
-    for(let x=0;x<w;x+=8){const gr=g.createLinearGradient(x,0,x+8,0);gr.addColorStop(0,'#8a8a8a');gr.addColorStop(.5,'#f0f0f0');gr.addColorStop(1,'#8a8a8a');g.fillStyle=gr;g.fillRect(x,0,8,h);}
-    const r=rng(5);for(let i=0;i<46;i++){g.fillStyle=`rgba(${120+r()*40|0},${62+r()*20|0},30,${.15+r()*.3})`;g.fillRect(r()*w,r()*h,1+r()*3,1+r()*6);}
+    for(let x=0;x<w;x+=8){const gr=g.createLinearGradient(x,0,x+8,0);gr.addColorStop(0,'#8e8e8e');gr.addColorStop(.5,'#eeeeee');gr.addColorStop(1,'#8e8e8e');g.fillStyle=gr;g.fillRect(x,0,8,h);}
+    {const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.8,'rgba(0,0,0,.08)');gr.addColorStop(1,'rgba(0,0,0,.3)');g.fillStyle=gr;g.fillRect(0,0,w,h);}   // (since v129: no rust speckle, it read as noise; a little shade toward the ground instead)
   });
   const woodTex=canvasTex(64,64,(g,w,h)=>{
     g.fillStyle='#c9a578';g.fillRect(0,0,w,h);const r=rng(9);
@@ -380,7 +386,6 @@ function buildWorld(){
       for(let i=0;i<5;i++){g.strokeStyle='rgba(90,60,30,.25)';g.beginPath();const yy=y+3+r()*10;g.moveTo(0,yy);g.lineTo(w,yy+r()*2-1);g.stroke();}}
   });
   const hazTex=canvasTex(64,16,(g,w,h)=>{g.fillStyle='#b9b9b2';g.fillRect(0,0,w,h);g.fillStyle='#d9772e';for(let x=-16;x<w+16;x+=16){g.beginPath();g.moveTo(x,h);g.lineTo(x+8,h);g.lineTo(x+16,0);g.lineTo(x+8,0);g.fill();}});
-  const shelfTex=canvasTex(128,32,(g,w,h)=>{g.fillStyle='#2a2f34';g.fillRect(0,0,w,h);const r=rng(3);for(let x=2;x<w-8;x+=10+r()*6){const t=110+r()*80|0;g.fillStyle=`rgb(${t},${t*.75|0},${t*.5|0})`;g.fillRect(x,4,8+r()*4,h-8);}g.fillStyle='#55606a';g.fillRect(0,0,w,2);g.fillRect(0,h-2,w,2);});
   const linkTex=canvasTex(32,32,(g,w,h)=>{g.strokeStyle='#c8cdd2';g.lineWidth=1.6;g.beginPath();g.moveTo(0,0);g.lineTo(w,h);g.moveTo(w,0);g.lineTo(0,h);g.stroke();});
   drawGround();
   const atex=new T.CanvasTexture(acan);
@@ -404,7 +409,7 @@ function buildWorld(){
   // the dock: glossy black water running off the map's south-west corner, a wooden pier with bollards, and the dinghy the squad lands in (landing in state.js)
   const water=new T.Mesh(new T.PlaneGeometry(420,330),waterMat());
   water.rotation.x=-Math.PI/2;water.position.set(175-210,.15,DOCK.quay+165);water.receiveShadow=true;scene.add(water);
-  {const pr=DOCK.pier,wm=texMat(woodTex,1,2,{color:0x7a6248,roughness:.9});
+  {const pr=DOCK.pier,wm=texMat(woodTex,1,2,{color:0x4a3a28,roughness:.9});
    addMesh(new T.BoxGeometry(pr.w,1.2,pr.h+4),wm,pr.x+pr.w/2,.6,pr.y+pr.h/2-2);
    for(const sx of[pr.x+1.5,pr.x+pr.w-1.5])for(const sz of[pr.y+8,pr.y+pr.h-2])addMesh(new T.CylinderGeometry(1.4,1.4,6,8),wm,sx,-1.5,sz);
    for(const bx of[30,80,165])addMesh(new T.CylinderGeometry(1.6,2,3,10),new T.MeshStandardMaterial({color:0x2a2e33,roughness:.6,metalness:.5}),bx,1.5,DOCK.quay-3);}
@@ -414,13 +419,16 @@ function buildWorld(){
   // on a twisted girder with gaps)
   {const cw2=CANAL.y1-CANAL.y0,wm=waterMat();
    const cv=new T.Mesh(new T.PlaneGeometry(W+400,cw2),wm);cv.rotation.x=-Math.PI/2;cv.position.set(W/2,.15,(CANAL.y0+CANAL.y1)/2);cv.receiveShadow=true;scene.add(cv);CANAL_PLANE=cv;   // (it stops at the shore once the road east is open: road.js's canalEnd)
-   const bw=MAINBR.x1-MAINBR.x0,conc=new T.MeshStandardMaterial({color:0x7d7f7a,roughness:.9}),rail=new T.MeshStandardMaterial({color:0x2a2e33,roughness:.6,metalness:.5});
+   const bw=MAINBR.x1-MAINBR.x0,conc=new T.MeshStandardMaterial({color:0x2c2f33,roughness:.9}),rail=new T.MeshStandardMaterial({color:0x121416,roughness:.6,metalness:.5});   // (colours are light here: these were 0x7d7f7a and came out white under the bridge's lamp)
    addMesh(new T.BoxGeometry(bw,2,cw2+14),conc,(MAINBR.x0+MAINBR.x1)/2,1,(CANAL.y0+CANAL.y1)/2);
+   {const B=propBatch(),bx=(MAINBR.x0+MAINBR.x1)/2,z0=CANAL.y0-7,L=cw2+14;   // (since v129 the road's lines carry on over the deck: props.js)
+    B.box('m','#191c20',40,.12,L,bx,2.06,z0+L/2,{ao:false,top:1});for(const s of[-1,1])B.box('m','#b9bfc6',1.2,.1,L,bx+s*17.6,2.14,z0+L/2,{ao:false,top:1});
+    for(let z=z0+3;z<z0+L-8;z+=19)B.box('m','#c29a28',1.5,.1,10,bx,2.14,z+5,{ao:false,top:1});B.flush(scene);}
    addMesh(new T.BoxGeometry(bw+8,8,6),conc,(MAINBR.x0+MAINBR.x1)/2,-3,(CANAL.y0+CANAL.y1)/2);
    {const tw=TUNNEL.x1-TUNNEL.x0,tl=TUNNEL.y1-TUNNEL.y0,tx=(TUNNEL.x0+TUNNEL.x1)/2,tz=(TUNNEL.y0+TUNNEL.y1)/2,R=tw/2-.5,cy=R-3.5;   // a crawl-sized pipe, half sunk
-    const tc=new T.MeshStandardMaterial({color:0x6f716d,roughness:.95}),dark=new T.MeshBasicMaterial({color:0x050607});
+    const tc=new T.MeshStandardMaterial({color:0x2a2d31,roughness:.95}),dark=new T.MeshBasicMaterial({color:0x050607});
     addMesh(new T.BoxGeometry(tw-3,.5,tl),new T.MeshStandardMaterial({color:0x26282a,roughness:.9}),tx,.3,tz);         // the wet floor inside
-    const pipe=new T.Mesh(new T.CylinderGeometry(R,R,tl,20,1,true),new T.MeshStandardMaterial({color:0x6a6c68,roughness:.95,side:T.DoubleSide,transparent:true,opacity:1}));
+    const pipe=new T.Mesh(new T.CylinderGeometry(R,R,tl,20,1,true),new T.MeshStandardMaterial({color:0x282b2f,roughness:.95,side:T.DoubleSide,transparent:true,opacity:1}));
     pipe.rotation.x=Math.PI/2;pipe.position.set(tx,cy,tz);pipe.castShadow=pipe.receiveShadow=true;scene.add(pipe);tunnelRoof=pipe;
     for(let k=1;k<5;k++){const ring=new T.Mesh(new T.TorusGeometry(R+.4,.7,6,20),tc);ring.position.set(tx,cy,TUNNEL.y0+tl*k/5);scene.add(ring);}   // the joints between pipe sections
     for(const z of[TUNNEL.y0,TUNNEL.y1]){   // the mouths: a low concrete headwall round a dark opening
@@ -432,28 +440,29 @@ function buildWorld(){
    for(let k=0;k<6;k++){if(k===2)continue;const z=CANAL.y0-4+k*(cw2+8)/6;const m=addMesh(new T.BoxGeometry(rw,2,(cw2+8)/6-2),steel,(RAILBR.x0+RAILBR.x1)/2,1+(k===3?-1.2:0),z+(cw2+8)/12);m.rotation.z=k===3?.12:0;}
    for(const x of[RAILBR.x0+8,RAILBR.x1-8])addMesh(new T.BoxGeometry(1.4,1.4,cw2+8),rail,x,2.6,(CANAL.y0+CANAL.y1)/2);}
 
-  const wallMat=texMat(corrTex,1,1,{color:0x59616a,roughness:.65,metalness:.35}),wallCap=new T.MeshStandardMaterial({color:0x5f6a74,roughness:.85,metalness:.1});
-  const concrete=new T.MeshStandardMaterial({color:0x8d8e8a,roughness:.95});
-  const darkMetal=new T.MeshStandardMaterial({color:0x2a2e33,roughness:.6,metalness:.5});
-  const bagGeo=new T.SphereGeometry(1,10,6);
+  const wallMat=new T.MeshStandardMaterial({color:new T.Color(WALL_COL.body).convertSRGBToLinear(),roughness:.88,metalness:.03});   // (the walls themselves are props.js's since v129; this is the roll door's housing)
+  const concrete=new T.MeshStandardMaterial({color:0x2e3135,roughness:.95});
+  const darkMetal=new T.MeshStandardMaterial({color:0x14171a,roughness:.6,metalness:.5});
   // every map object by its kind, into the current scene (a function so Level 1's own map can use it: level1.js)
   meshObjs=list=>{
-  const bagList=[];
+  const bagList=[],LOW=propBatch();   // (LOW: every crate, pallet, drum and barrier of this map in one mesh a surface: props.js, since v129)
   for(const o of list){
     meshOwner=o;o.meshes=null;   // (see-through cover: seeThrough)
     const cx=o.x+o.w/2,cz=o.y+o.h/2,hz=o.w>=o.h,len=hz?o.w:o.h,th=hz?o.h:o.w,ry=hz?0:Math.PI/2;
+    const own=(fn,mats)=>{const B=propBatch();fn(B);for(const m of B.flush(scene,mats))(o.meshes=o.meshes||[]).push(m);};   // a prop with meshes of its own (it fades, or burns)
     if(o.kind==='container'){
-      const m=texMat(corrTex,len/7,1,{color:o.col,roughness:.6,metalness:.35});
+      const paint=h=>new T.Color(h).convertSRGBToLinear().multiplyScalar(2.3),c0=paint(o.col),c1=paint(new T.Color(o.col).offsetHSL(.09,-.05,.06));   // (its colour as paint, since v129: taken as light it came out pastel, and near white under a torch)
+      const m=texMat(corrTex,len/7,1,{color:c0,roughness:.62,metalness:.3});
       addMesh(new T.BoxGeometry(len,26,th),m,cx,13,cz,ry);
       if(o.stack>1){   // a second container stacked on top, a different colour
-        const m2=texMat(corrTex,len/7,1,{color:new T.Color(o.col).offsetHSL(.09,-.05,.06),roughness:.6,metalness:.35});
+        const m2=texMat(corrTex,len/7,1,{color:c1,roughness:.62,metalness:.3});
         addMesh(new T.BoxGeometry(len-2,26,th),m2,cx,39,cz,ry);
       }
       // (since v127, the look pass: a container reads as one: corner posts and rails in a darker shade of its paint, two doors
       //  with lock rods at one end, a blank end panel at the other; all of it one merged mesh a material, road.js's meshBatch)
-      {const B=meshBatch(),fr=new T.MeshStandardMaterial({color:new T.Color(o.col).multiplyScalar(.62),roughness:.65,metalness:.4}),rod=darkMetal;
+      {const B=meshBatch(),fr=new T.MeshStandardMaterial({color:c0.clone().multiplyScalar(.5),roughness:.65,metalness:.4}),rod=darkMetal;
        const along=(a,y,c,w,h,d,m)=>hz?B.box(m,w,h,d,cx+a,y,cz+c):B.box(m,d,h,w,cx+c,y,cz+a);   // a box at `a` along its length, `c` across it
-       for(let lv=0;lv<(o.stack||1);lv++){const y0=lv*26,L=len-(lv?2:0),fm=lv?new T.MeshStandardMaterial({color:new T.Color(o.col).offsetHSL(.09,-.05,.06).multiplyScalar(.62),roughness:.65,metalness:.4}):fr;
+       for(let lv=0;lv<(o.stack||1);lv++){const y0=lv*26,L=len-(lv?2:0),fm=lv?new T.MeshStandardMaterial({color:c1.clone().multiplyScalar(.5),roughness:.65,metalness:.4}):fr;
          for(const sa of[-1,1])for(const sc of[-1,1])along(sa*(L/2-.6),y0+13,sc*(th/2-.6),1.8,26.4,1.8,fm);          // corner posts
          for(const sc of[-1,1]){along(0,y0+25.6,sc*(th/2-.5),L,1.2,1.6,fm);along(0,y0+.8,sc*(th/2-.5),L,1.6,1.6,fm);}   // top and bottom rails
          along(L/2+.3,y0+13,0,.8,24,th-3,fm);                                                                        // the doors' end: the two leaves
@@ -461,36 +470,27 @@ function buildWorld(){
          along(-L/2-.3,y0+13,0,.8,24,th-3,fm);}                                                                      // the blank end
        for(const m of B.flush(scene)){(o.meshes=o.meshes||[]).push(m);}}
     }else if(o.kind==='wall'){
-      const m=texMat(corrTex,len/5,1,{color:0x59616a,roughness:.65,metalness:.35});
-      addMesh(new T.BoxGeometry(len,24,th),m,cx,12,cz,ry);
-      addMesh(new T.BoxGeometry(len+1.2,3.2,th+1.2),concrete,cx,1.6,cz,ry);addMesh(new T.BoxGeometry(len+.8,1.4,th+.8),wallCap,cx,24.7,cz,ry);   // (since v127: a concrete footing and a pale cap: a building's outline reads from above)
+      own(B=>propWall(B,o,cx,cz,len,th,hz));   // (since v129: cladding with ribs and seams, a footing and a coping, one mesh: props.js)
     }else if(o.kind==='window'){
-      addMesh(new T.BoxGeometry(len,9,th),concrete,cx,4.5,cz,ry);
-      addMesh(new T.BoxGeometry(len,5,th),wallMat,cx,21.5,cz,ry);
+      own(B=>propSill(B,o,cx,cz,len,th,hz));
       // the glass is broken out (they get shot and climbed through): a few jagged bits left in the frame
       const shardM=new T.MeshStandardMaterial({color:0x9fc4dd,transparent:true,opacity:.32,roughness:.1,metalness:.2,depthWrite:false,side:T.DoubleSide}),rnd=rng(o.x*7+o.y);
       for(let k=0;k<Math.round(len/7);k++){
         const along=-len/2+3+rnd()*(len-6),top=rnd()<.5,hh=2+rnd()*3.2,sh=new T.Mesh(new T.ConeGeometry(1.4+rnd()*1.4,hh,3),shardM);
         sh.scale.z=.18;sh.rotation.z=top?Math.PI:0;sh.position.set(hz?cx+along:cx,top?19-hh/2:9+hh/2,hz?cz:cz+along);sh.rotation.y=ry;scene.add(sh);
       }
-    }else if(o.kind==='crate'){
-      const hh=o.w*o.h>=400?14:11;
-      addMesh(new T.BoxGeometry(o.w,hh,o.h),texMat(woodTex,1,1,{color:0x9a7650,roughness:.9}),cx,hh/2,cz);
-    }else if(o.kind==='pallet'){
-      addMesh(new T.BoxGeometry(o.w,7,o.h),texMat(woodTex,1,.5,{color:0xb89a6e,roughness:.95}),cx,3.5,cz);
+    }else if(o.kind==='crate'){propCrate(LOW,o,cx,cz);
+    }else if(o.kind==='pallet'){propPallet(LOW,o,cx,cz);
     }else if(o.kind==='barrel'){
-      addMesh(new T.CylinderGeometry(o.w/2,o.w/2,10,16),new T.MeshStandardMaterial({color:o.col,roughness:.45,metalness:.55}),cx,5,cz);
-      addMesh(new T.TorusGeometry(o.w/2-.6,.5,6,16),darkMetal,cx,10,cz).rotation.x=Math.PI/2;
-    }else if(o.kind==='barrier'){
-      const m=texMat(hazTex,len/16,1,{roughness:.9});
-      addMesh(new T.BoxGeometry(len,8,th),m,cx,4,cz,ry);
+      if(o.explosive)own(B=>propBarrel(B,o,cx,cz),{s:propMat('s').clone(),m:propMat('m').clone()});   // (its own materials: it's blackened when it blows, mission.js's tankExplode)
+      else propBarrel(LOW,o,cx,cz);
+    }else if(o.kind==='barrier'){propBarrier(LOW,o,cx,cz,len,th,hz);
     }else if(o.kind==='rail'){   // a guardrail: a steel beam on short posts (half cover)
       const steel=new T.MeshStandardMaterial({color:0x9aa2a8,roughness:.45,metalness:.7});
       addMesh(new T.BoxGeometry(len,2.4,1.2),steel,cx,6,cz,ry);addMesh(new T.BoxGeometry(len,1.2,1),steel,cx,3.6,cz,ry);
       for(let t=4;t<len;t+=12){const px=hz?o.x+t:cx,pz=hz?cz:o.y+t;addMesh(new T.BoxGeometry(1.6,7,1.6),darkMetal,px,3.5,pz);}
     }else if(o.kind==='rack'){
-      const m=texMat(shelfTex,len/80,1,{roughness:.8});
-      addMesh(new T.BoxGeometry(len,20,th),m,cx,10,cz,ry);
+      own(B=>propRack(B,o,cx,cz,len,th,hz));
     }else if(o.kind==='truck'&&!o.van&&typeof modelPlace==='function'&&modelPlace('delivery',cx,0,cz,Math.PI,{s:[o.w/1.5,o.w/1.5*.8,o.h/3.25],tint:0x4b5236,tintK:.92})){
       // (since v128: Kenney's box truck in this truck's paint, its nose to the north: models.js; what follows is the hand-built one, kept for when the model data isn't there)
     }else if(o.kind==='truck'&&!o.van){
@@ -522,7 +522,7 @@ function buildWorld(){
       for(let L=0;L<3;L++)for(let i=0;i<n;i++){
         const c=(i+.5)*bl+(L%2?bl*.25:0);if(c>len)continue;
         const lx=-len/2+c;
-        bagList.push({x:cx+(hz?lx:0),z:cz+(hz?0:lx),y:1.7+L*3,sx:hz?bl/2+.6:th/2,sz:hz?th/2:bl/2+.6});
+        bagList.push({x:cx+(hz?lx:0),z:cz+(hz?0:lx),y:1.7+L*3,hz,L:bl/2+.5,D:th/2-(L===2?.9:L===1?.3:0)});   // (a bag's half length along the row, its half depth; the rows narrow a little as they go up)
       }
     }else if(o.kind==='gate'){   // chain-link gate in a steel frame; the wave-two gun jeep knocks it flat (smashGate in hq.js)
       const gg=new T.Group();gg.position.set(cx,0,cz);scene.add(gg);o.mesh=gg;
@@ -630,22 +630,14 @@ function buildWorld(){
       addMesh(new T.BoxGeometry(o.w-2,5,1),new T.MeshStandardMaterial({color:0x0b1216,roughness:.2,metalness:.4}),cx,10,cz+o.h/2+.3);
       const b=new T.Mesh(new T.CylinderGeometry(1.6,1.6,1.2,12),new T.MeshStandardMaterial({color:0x7a1510,emissive:0x000000,roughness:.4}));b.position.set(cx,12.6,cz);scene.add(b);PANEL.button=b;
     }else if(o.kind==='desk'){   // office desk with a monitor
-      addMesh(new T.BoxGeometry(o.w,8,o.h),new T.MeshStandardMaterial({color:0x5a4c3e,roughness:.8}),cx,4,cz);
-      const mon=new T.Mesh(new T.BoxGeometry(8,5,1),new T.MeshBasicMaterial({color:0x6fb8e0,toneMapped:false}));mon.position.set(cx,11,cz);scene.add(mon);
+      own(B=>propDesk(B,o,cx,cz));
     }else if(o.kind==='xfmr'){   // Level 2's transformer: a ribbed steel tank on a plinth, cooling fins down its long sides, three insulators on top
-      const steel=new T.MeshStandardMaterial({color:0x5b6458,roughness:.55,metalness:.55}),hz2=o.w>=o.h;
-      addMesh(new T.BoxGeometry(o.w,2,o.h),concrete,cx,1,cz);addMesh(new T.BoxGeometry(o.w-4,15,o.h-6),steel,cx,9.5,cz);
-      for(let k=0;k<6;k++){const t=-((hz2?o.w:o.h)-8)/2+k*((hz2?o.w:o.h)-8)/5;for(const sd of[-1,1])addMesh(new T.BoxGeometry(hz2?1:3,12,hz2?3:1),steel,hz2?cx+t:cx+sd*(o.w/2-1.5),8.5,hz2?cz+sd*(o.h/2-1.5):cz+t);}
-      const por=new T.MeshStandardMaterial({color:0xc9c2b0,roughness:.35,metalness:.1});for(const k of[-1,0,1])addMesh(new T.CylinderGeometry(1.1,1.5,6,8),por,hz2?cx+k*(o.w/4):cx,20,hz2?cz:cz+k*(o.h/4));
-      addMesh(new T.BoxGeometry(hz2?7:.4,5,hz2?.4:7),new T.MeshStandardMaterial({color:0xd8b23a,roughness:.6}),cx,10,hz2?cz+o.h/2-2.8:cz);   // the warning plate
+      own(B=>propXfmr(B,o,cx,cz));
     }else if(o.kind==='ctank'){   // Level 2's cooling tank: a pale steel drum, two bands, a pipe off its top
-      const tm=new T.MeshStandardMaterial({color:0xa9adaa,roughness:.5,metalness:.45}),R=Math.min(o.w,o.h)/2;
-      addMesh(new T.CylinderGeometry(R,R,28,20),tm,cx,14,cz);for(const y of[8,20])addMesh(new T.CylinderGeometry(R+.4,R+.4,1.4,20),darkMetal,cx,y,cz);
-      addMesh(new T.CylinderGeometry(R*.9,R,2,20),tm,cx,29,cz);const p=addMesh(new T.CylinderGeometry(1.4,1.4,R*1.6,8),darkMetal,cx+R*.5,30,cz);p.rotation.z=Math.PI/2;
+      own(B=>propCtank(B,o,cx,cz));
     }else if(o.kind==='console'){   // Level 2's generator panel: a steel desk of switches and dials, screens above, a big red lever
-      addMesh(new T.BoxGeometry(o.w,10,o.h),new T.MeshStandardMaterial({color:0x4a5155,roughness:.6,metalness:.5}),cx,5,cz);
-      for(const k of[-1,0,1]){const m=new T.Mesh(new T.BoxGeometry(o.w/3-2,5,1),new T.MeshBasicMaterial({color:0x6fb8e0,toneMapped:false}));m.position.set(cx+k*o.w/3,14,cz-o.h/2+1);scene.add(m);}
-      const lv=new T.Mesh(new T.BoxGeometry(1,5,1),new T.MeshStandardMaterial({color:0xb01e14,roughness:.4}));lv.position.set(cx+o.w/2-4,12.5,cz);scene.add(lv);o.lever=lv;
+      own(B=>propConsole(B,o,cx,cz));
+      const lv=new T.Mesh(new T.BoxGeometry(1,5,1),new T.MeshStandardMaterial({color:0x5a0f0a,roughness:.4}));lv.position.set(cx+o.w/2-4,12.5,cz+1);scene.add(lv);o.lever=lv;
     }else if(o.kind==='core'){   // the server core: a glowing cabinet bank, the sabotage target
       addMesh(new T.BoxGeometry(o.w,18,o.h),new T.MeshStandardMaterial({color:0x1d2328,roughness:.4,metalness:.6}),cx,9,cz);
       const glow=new T.Mesh(new T.BoxGeometry(o.w+.4,3,o.h+.4),new T.MeshStandardMaterial({color:0x0b2a36,emissive:0x0a5a7a,emissiveIntensity:1.4,roughness:.3}));glow.position.set(cx,14,cz);scene.add(glow);o.mesh=glow;
@@ -662,17 +654,18 @@ function buildWorld(){
     }else if(o.kind==='fence'){
       const fm=texMat(linkTex,len/6,3,{color:0x9aa2a8,transparent:true,alphaTest:.35,side:T.DoubleSide,roughness:.6,metalness:.6});
       const pl=new T.Mesh(new T.PlaneGeometry(len,18),fm);pl.position.set(cx,9,cz);pl.rotation.y=ry;scene.add(pl);o.fencePl=pl;   // (the east fence's piece across the road comes out when the road east opens: road.js)
-      const pg=new T.CylinderGeometry(.9,.9,20,6);
-      for(let k=0;k<=len;k+=50){const px=hz?o.x+k:cx,pz=hz?cz:o.y+k;addMesh(pg,darkMetal,px,10,pz);}
+      own(B=>propFence(B,o,cx,cz,len,th,hz));   // (posts with caps and feet, a top and a bottom rail: props.js)
     }else if(typeof depotMesh==='function')depotMesh(o,cx,cz,len,th,ry,hz);   // (Depot 9's kinds: depot.js)
   }
-  // sandbags as one instanced mesh
   meshOwner=null;
+  LOW.flush(scene);
+  // sandbags as one instanced mesh (since v129 a stuffed bag's shape in burlap's colours, each a little askew: props.js; they
+  // were pale flattened balls)
   if(!bagList.length)return;
-  const bagMat=new T.MeshStandardMaterial({color:0xffffff,roughness:1});
-  const bags=new T.InstancedMesh(bagGeo,bagMat,bagList.length);
-  const m4=new T.Matrix4(),q=new T.Quaternion(),pv=new T.Vector3(),sv=new T.Vector3(),col=new T.Color(),br=rng(21);
-  bagList.forEach((b,i)=>{pv.set(b.x,b.y,b.z);sv.set(b.sx,1.9,b.sz);m4.compose(pv,q,sv);bags.setMatrixAt(i,m4);col.setRGB(.55+br()*.08,.49+br()*.07,.34+br()*.05);bags.setColorAt(i,col);});
+  const bagMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});
+  const bags=new T.InstancedMesh(sandbagGeo(),bagMat,bagList.length);
+  const m4=new T.Matrix4(),q=new T.Quaternion(),e3=new T.Euler(),pv=new T.Vector3(),sv=new T.Vector3(),col=new T.Color(),br=rng(21);
+  bagList.forEach((b,i)=>{pv.set(b.x+(br()-.5)*.7,b.y,b.z+(br()-.5)*.7);e3.set((br()-.5)*.08,(b.hz?0:Math.PI/2)+(br()-.5)*.2,(br()-.5)*.08);q.setFromEuler(e3);sv.set(b.L,1.75+br()*.25,b.D);m4.compose(pv,q,sv);bags.setMatrixAt(i,m4);bags.setColorAt(i,sandbagCol(col,br));});
   bags.castShadow=bags.receiveShadow=true;scene.add(bags);
   };
   buildPillbox();buildOurBoxes();
@@ -708,14 +701,13 @@ function buildWorld(){
 
   // lights
   hemi=new T.HemisphereLight(NIGHT.sky,NIGHT.gnd,NIGHT.hemi);hemi.userData.base=NIGHT.hemi;scene.add(hemi);   // a moonlit night (NIGHT, above)
-  moon=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon.position.set(FIT.w/2-300,620,FIT.h/2-400);moon.target.position.set(FIT.w/2,0,FIT.h/2);   // follows the camera (render)
+  moon=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon.position.set(FIT.w/2+NIGHT.mx,NIGHT.my,FIT.h/2+NIGHT.mz);moon.target.position.set(FIT.w/2,0,FIT.h/2);   // follows the camera (render)
   const phone=matchMedia('(pointer:coarse)').matches;moon.castShadow=true;moon.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);   // a smaller shadow map on phones
-  Object.assign(moon.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:50,far:1900});moon.shadow.bias=-0.0008;
+  Object.assign(moon.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:50,far:1900});moon.shadow.bias=-0.0008;moon.shadow.radius=NIGHT.soft;
   scene.add(moon,moon.target);
-  const poleM=new T.MeshStandardMaterial({color:0x1d2124,roughness:.6,metalness:.6});
   for(const L of lamps){   // the lamp heads and poles; their light comes from the shared pool (lampLights)
     const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);scene.add(hd);L.head=hd;lampGlow(L,scene);
-    if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);
+    if(L.pole)propLampPole(L,scene);   // (a base, a tapered pole, a hood over the head: props.js)
   }
   for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);scene.add(p);lampPool.push(p);}
   for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);scene.add(m);muzzle.push(m);}
@@ -849,7 +841,7 @@ function lampLights(now){   // hand the pooled lights to the lamps nearest the v
   const by=lamps.filter(L=>!L.floor||L.floor===curFloor).map(L=>({L,d:hyp(L.x-camT.x,L.y-camT.z)})).sort((a,b)=>a.d-b.d),edge=by[LAMP_POOL]?by[LAMP_POOL].d:1e9;
   lampPool.forEach((p,k)=>{const q=by[k];if(!q){p.intensity=0;return;}const L=q.L;let i=L.off?0:L.i*clamp((edge-q.d)/80,0,1);   /* (off: Level 2's lamps once the power's cut, the data center's front after it) */
     if(L.flick&&!reduced){const f=Math.sin(now*13.1)+Math.sin(now*7.3);if(f>1.85)i*=.3;}
-    p.color.setHex(L.c);p.intensity=i;p.distance=L.d;p.position.set(L.x,L.h,L.y);});
+    p.color.setHex(L.c);p.intensity=i*(MAPID==='out'||MAPID==='l1'||MAPID==='l2'?LAMP_K:1);p.distance=L.d;p.position.set(L.x,L.h,L.y);});
 }
 let shakeK=0;
 function shake(k){if(!reduced)shakeK=Math.min(1.2,Math.max(shakeK,k*(timeScale()<1?.4:1)));}   // blasts and machine guns nearby (muted in slow-mo)
@@ -860,8 +852,8 @@ function render(rdt,now){
   if(tunnelRoof){const m=tunnelRoof.material,inside=players.some(p=>alive(p)&&hideAt(p.x,p.y));m.opacity+=((inside?.22:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in the sewer pipe
   for(const{roof,b}of ourRoofs){const m=roof.material,inside=players.some(p=>alive(p)&&p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1);m.opacity+=((inside?.15:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in our pillboxes
   if(dinghy){dinghy.rotation.z=reduced?0:Math.sin(now*1.7)*.035;dinghy.rotation.x=reduced?0:Math.sin(now*1.1)*.02;}   // bobbing on the water
-  if(moon){moon.position.set(camT.x-300,620,camT.z-400);moon.target.position.set(camT.x,0,camT.z);}   // the shadow box follows the view: the map is bigger than one shadow map (no moon indoors)
-  lampLights(now);
+  if(moon){moon.position.set(camT.x+NIGHT.mx,NIGHT.my,camT.z+NIGHT.mz);moon.target.position.set(camT.x,0,camT.z);}   // the shadow box follows the view: the map is bigger than one shadow map (no moon indoors)
+  lampLights(now);if(!reduced&&now>0)WATER_U.uT.value=now;   // (the water's ripple drifts: post.js)
   hemi.intensity=(hemi.userData.base??.24)+storm*1.6+(MAPID==='in'?Math.max(0,2.2-zoom)*.16:MAPID==='tun'?Math.max(0,2.2-zoom)*.05:l4In()?Math.max(0,2.2-zoom)*(curFloor==='PL'?.1:.07):0);   // inside: more ambient light zoomed out, where the pooled lamps can't reach every room (the tunnel only a little: pitch black, road.js)
   const fl=flashes.slice(-2);
   for(let k=0;k<2;k++){const m=muzzle[k],f=fl[k];if(f){m.position.set(f.x,13+gndH(f.x,f.y),f.y);m.intensity=(MAPID==='in'||MAPID==='tun'?6:4.5)*(1-f.t/.07);}else m.intensity=0;}   // muzzle flashes light the scene up (most of all indoors)

@@ -139,18 +139,18 @@ function depotPaint(g,q){
   if(!DEPOT)return;
   const D=DEP;
   // the building's concrete floor, worn lanes and the line's yellow safety band
-  g.fillStyle='#3d4246';g.fillRect(D.x0,D.y0,D.x1-D.x0,D.y1-D.y0);q.fillStyle='rgb(120,120,120)';q.fillRect(D.x0,D.y0,D.x1-D.x0,D.y1-D.y0);
-  g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=1;for(let x=D.x0;x<D.x1;x+=30){g.beginPath();g.moveTo(x+.5,D.y0);g.lineTo(x+.5,D.y1);g.stroke();}
-  for(let y=D.y0;y<D.y1;y+=30){g.beginPath();g.moveTo(D.x0,y+.5);g.lineTo(D.x1,y+.5);g.stroke();}
-  g.fillStyle='rgba(228,182,40,.75)';g.fillRect(84,-600,350,2.4);g.fillRect(84,-664,350,2.4);
-  g.fillStyle='rgba(30,30,30,.35)';g.fillRect(560,-480,70,180);   // the truck lane out of the bay door
+  GM.slab(g,q,D.x0,D.y0,D.x1-D.x0,D.y1-D.y0,{col:'#3c4249',joint:30,rough:170});   // (since v129 through post.js's GM; its roughness was 120, a polished floor that shone like foil)
+  GM.hatch(g,84,-600,350,7,GM.yellow,7);g.fillStyle='rgba(214,170,42,.8)';g.fillRect(84,-664,350,2.4);            // the line's safety band, hatched on the walking side
+  for(const o of objs)if(o.kind==='mrack')GM.rect(g,o.x-4,o.y-4,o.w+8,o.h+8,GM.yellow,1.3);                      // each missile rack in a painted bay
+  GM.line(g,[[D.x0+16,-520],[D.mid-20,-520]],1.3,GM.white,[9,9]);GM.line(g,[[D.mid+20,-520],[D.x1-16,-520]],1.3,GM.white,[9,9]);GM.arrow(g,150,-532,0,22);GM.arrow(g,520,-532,Math.PI,22);   // a walkway down the hall
+  GM.road(g,q,[[595,-300],[595,-468]],46);   // the truck lane out of the bay door
   // the platform: pale concrete with a yellow edge
-  g.fillStyle='#6a6c6a';g.fillRect(380,-722,600,42);q.fillStyle='rgb(140,140,140)';q.fillRect(380,-722,600,42);
-  g.fillStyle='rgba(228,182,40,.85)';g.fillRect(380,-724,600,2.6);
+  GM.slab(g,q,380,-722,600,42,{col:'#555a61',joint:30,rough:170});
+  g.fillStyle='rgba(214,170,42,.9)';g.fillRect(380,-722,600,3);g.fillStyle='rgba(230,232,236,.5)';for(let x=384;x<978;x+=6)g.fillRect(x,-718,3,1.6);   // its yellow edge and a row of studs
   // the rails: ballast, sleepers, two steel lines running off east
-  g.fillStyle='#3a3530';g.fillRect(0,-756,W,36);
-  g.fillStyle='#4a3d30';for(let x=0;x<W;x+=9)g.fillRect(x,-752,4,28);
-  g.fillStyle='#9aa0a4';g.fillRect(0,-745,W,1.6);g.fillRect(0,-731,W,1.6);
+  g.fillStyle='#2f2c29';g.fillRect(0,-756,W,34);
+  g.fillStyle='#463a2d';for(let x=0;x<W;x+=9)g.fillRect(x,-752,4,28);
+  g.fillStyle='#8f969c';g.fillRect(0,-745,W,1.6);g.fillRect(0,-731,W,1.6);
   // painted words by the doors
   g.save();g.fillStyle='rgba(230,230,220,.55)';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('BAY C',595,-490);g.fillText('PLATFORM',625,-690);g.restore();
 }
@@ -160,9 +160,11 @@ let DM=null;
 function depMats(){
   if(DM)return DM;
   const S=(c,r,m,e)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m||0,emissive:e||0});
-  DM={steel:S(0x6d757b,.45,.6),dark:S(0x24282c,.6,.5),yellow:S(0xc79a2a,.6,.2),olive:S(0x4a5238,.75,.2),white:S(0xd7d8d2,.5,.2),red:S(0x8c1f17,.6,.2),
-    tarp:S(0x3c4232,.95),rail:S(0x8a9096,.4,.7),screen:new T.MeshBasicMaterial({color:0x1a2a2e,toneMapped:false}),wood:S(0x6a5236,.9),
-    reefer:S(0xbfc4c2,.55,.3),loco:S(0x2f3338,.55,.5),rust:S(0x6b3c22,.85,.3),glass:new T.MeshStandardMaterial({color:0x1a2026,roughness:.15,metalness:.6})};
+  // (a colour here is light, not paint: since v129 these are what the paint reflects, about a third of what they were, so the
+  //  line's steel and its white missiles no longer burn out under the hall's lamps)
+  DM={steel:S(0x353b41,.5,.55),dark:S(0x14171a,.6,.5),yellow:S(0x7a560c,.6,.2),olive:S(0x282e1c,.75,.2),white:S(0x868882,.5,.2),red:S(0x5e120d,.6,.2),
+    tarp:S(0x23281c,.95),rail:S(0x454a50,.4,.7),screen:new T.MeshBasicMaterial({color:0x1a2a2e,toneMapped:false}),wood:S(0x3e2f1e,.9),
+    reefer:S(0x7a807e,.55,.3),loco:S(0x1c1f23,.55,.5),rust:S(0x40230f,.85,.3),glass:new T.MeshStandardMaterial({color:0x0e1216,roughness:.15,metalness:.6})};
   return DM;
 }
 function depMissile(x,y,z,len,ry,M){   // a finished missile lying on its side: body, warhead, fins

@@ -8,6 +8,7 @@
    Quality tiers (POST.tier): 2 everything, 1 one bloom level (phones start here), 0 none (straight to the screen, as before).
    A phone that can't keep up steps down by itself (postWatch, from the frame loop); key G cycles the tiers on a keyboard. */
 const POST={tier:2,ok:false,rt:null,b1:null,b2:null,c1:null,c2:null,scene:null,cam:null,quad:null,M:{},w:0,h:0,acc:0,n:0,t:0,slow:0,manual:false};
+const POST_THR=.74;   // what blooms: the lamps' heads, strobes, screens, fire and flashes (.54 until v129: every lit patch of ground bloomed too, a milky haze over the picture)
 const POST_VS='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 function postInit(){
   try{
@@ -19,7 +20,7 @@ function postInit(){
       vec3 s(vec2 o){return texture2D(tSrc,vUv+o*px).rgb;}
       void main(){vec3 c=(s(vec2(-1.,-1.))+s(vec2(1.,-1.))+s(vec2(-1.,1.))+s(vec2(1.,1.)))*.25;
         float l=max(c.r,max(c.g,c.b)),k=clamp((l-thr)/(1.-thr),0.,1.);gl_FragColor=vec4(c*k*k,1.);}`,
-      {tSrc:{value:null},px:{value:new T.Vector2()},thr:{value:.54}});
+      {tSrc:{value:null},px:{value:new T.Vector2()},thr:{value:.74}});
     // a 9-tap Gaussian in five bilinear taps, one direction at a time
     POST.M.blur=mk(`uniform sampler2D tSrc;uniform vec2 dir;varying vec2 vUv;
       void main(){vec3 c=texture2D(tSrc,vUv).rgb*.2270;
@@ -36,7 +37,7 @@ function postInit(){
         float l=dot(c,vec3(.299,.587,.114));
         c=mix(c,c*vec3(.88,1.0,1.08)+vec3(0.,.006,.012),(1.-smoothstep(0.,.42,l))*cold);   // cold shadows
         c=mix(c,c*vec3(1.08,1.0,.88),smoothstep(.3,1.,l)*.65)*1.05;                     // warm lights, a little brighter overall
-        c=clamp(mix(vec3(l),c,sat),0.,1.);c=mix(c,c*c*(3.-2.*c),.22);                  // a touch more colour and contrast
+        c=clamp(mix(vec3(l),c,sat),0.,1.);c=mix(c,c*c*(3.-2.*c),.3);                   // a touch more colour and contrast
         c=c*.975+vec3(.006,.011,.016);                                                  // blacks lifted a little, toward blue-green
         vec2 q=vUv-.5;c*=1.-vig*dot(q,q)*1.6;                                            // vignette
         c+=(h(floor(vUv*res)+fract(time*7.31)*vec2(91.7,47.3))-.5)*grain;              // film grain
@@ -62,7 +63,7 @@ function postRender(sc,cam){
   if(!POST.ok||POST.tier===0||!POST.rt){renderer.setRenderTarget(null);renderer.render(sc,cam);return;}
   const M=POST.M,Q=POST.quad,pass=(mat,dst)=>{Q.material=mat;renderer.setRenderTarget(dst);renderer.render(POST.scene,POST.cam);};
   renderer.setRenderTarget(POST.rt);renderer.render(sc,cam);
-  M.bright.uniforms.thr.value=MAPID==='dd'?.86:.54;
+  M.bright.uniforms.thr.value=MAPID==='dd'?.86:POST_THR;
   M.bright.uniforms.tSrc.value=POST.rt.texture;M.bright.uniforms.px.value.set(1/POST.w,1/POST.h);pass(M.bright,POST.b1);
   const B=M.blur.uniforms,bw=POST.b1.width,bh=POST.b1.height;
   B.tSrc.value=POST.b1.texture;B.dir.value.set(1/bw,0);pass(M.blur,POST.b2);
@@ -75,7 +76,7 @@ function postRender(sc,cam){
     B.tSrc.value=POST.c2.texture;B.dir.value.set(0,1/ch2);pass(M.blur,POST.c1);
   }
   const F=M.final.uniforms;F.tScene.value=POST.rt.texture;F.tB1.value=POST.b1.texture;F.tB2.value=wide?POST.c1.texture:POST.b1.texture;F.bloom2.value=wide?.65:0;
-  {const day=MAPID==='dd';F.sat.value=day?1.2:1.08;F.cold.value=day?.12:.55;F.vig.value=day?0:.42;F.grain.value=day?.012:.03;F.bloom1.value=day?.35:1;M.bright.uniforms.thr.value=day?.86:.54;}   // (D-Day: daylight)
+  {const day=MAPID==='dd';F.sat.value=day?1.2:1.16;F.cold.value=day?.12:.55;F.vig.value=day?0:.42;F.grain.value=day?.012:.03;F.bloom1.value=day?.35:1;M.bright.uniforms.thr.value=day?.86:POST_THR;}   // (D-Day: daylight)
   F.time.value=reduced?0:performance.now()/1000;F.res.value.set(POST.w,POST.h);
   pass(M.final,null);
 }
@@ -97,7 +98,7 @@ function detailNormalTex(){
   const oct=(cells,amp)=>{const g=new Float32Array(cells*cells);for(let i=0;i<g.length;i++)g[i]=r();const v=(i,j)=>g[(((j%cells)+cells)%cells)*cells+(((i%cells)+cells)%cells)];
     for(let y=0;y<N;y++)for(let x=0;x<N;x++){const fx=x/N*cells,fy=y/N*cells,x0=Math.floor(fx),y0=Math.floor(fy),tx=fx-x0,ty=fy-y0,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty);
       h[y*N+x]+=amp*((v(x0,y0)*(1-sx)+v(x0+1,y0)*sx)*(1-sy)+(v(x0,y0+1)*(1-sx)+v(x0+1,y0+1)*sx)*sy);}};
-  oct(8,1);oct(32,.55);oct(128,.4);
+  oct(8,1);oct(32,.5);oct(128,.12);   // (the finest octave .4 until v129: it sparkled)
   const c=document.createElement('canvas');c.width=c.height=N;const g2=c.getContext('2d'),img=g2.createImageData(N,N),H=(i,j)=>h[((j+N)%N)*N+((i+N)%N)];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=(H(x+1,y)-H(x-1,y))*3,dy=(H(x,y+1)-H(x,y-1))*3,l=Math.hypot(dx,dy,1),k=(y*N+x)*4;
     img.data[k]=(-dx/l*.5+.5)*255;img.data[k+1]=(-dy/l*.5+.5)*255;img.data[k+2]=(1/l*.5+.5)*255;img.data[k+3]=255;}
@@ -113,34 +114,95 @@ function puddle(c,kind,x,y,rx,ry,a){
   const path=sc=>{c.beginPath();for(let lobe=0;lobe<3;lobe++){const ox=lobe?(h(lobe)-.5)*rx*1.1:0,oy=lobe?(h(lobe+3)-.5)*ry*.9:0,s=(lobe?.42+h(lobe+6)*.3:1)*sc,p1=h(9+lobe)*6.3,p2=h(12+lobe)*6.3;
     for(let i=0;i<=30;i++){const t=i/30*Math.PI*2,w=1+.16*Math.sin(3*t+p1)+.09*Math.sin(5*t+p2)+.05*Math.sin(9*t+p1*2);const px=ox+Math.cos(t)*rx*s*w,py=oy+Math.sin(t)*ry*s*w;i?c.lineTo(px,py):c.moveTo(px,py);}c.closePath();}};
   c.save();c.translate(x,y);c.rotate(a);
-  // (since v127: under the moonlit sky standing water is a pale sheen with a darker damp ring, not the dark blot it was)
-  c.fillStyle=kind==='col'?'rgba(8,13,20,.16)':'rgb(112,112,112)';path(1.32);c.fill();   // the damp ring
-  c.fillStyle=kind==='col'?'rgba(104,140,186,.15)':'rgb(30,30,30)';path(1);c.fill();          // standing water
-  if(kind==='col'){c.fillStyle='rgba(170,200,235,.07)';path(.55);c.fill();}                 // the sky in the middle of it
+  // (since v129, the environment pass: a wet patch, darker and a little smoother toward its middle, feathered both ways. The
+  //  pale sheen of v127 with its hard ring read as ice under a lamp, and a true mirror with any edge at all drew a white line
+  //  round itself under the low moon.)
+  if(kind==='col'){for(const[sc,al]of[[1.3,.07],[1.14,.09],[1,.12],[.86,.13],[.7,.1]]){c.fillStyle=`rgba(4,8,13,${al})`;path(sc);c.fill();}}
+  else for(const[sc,v]of[[1.3,178],[1.14,164],[1,150],[.86,138],[.7,128]]){c.fillStyle=`rgb(${v},${v},${v})`;path(sc);c.fill();}   // (a gentle slope into the wet: any hard step in smoothness caught the low moon as a white outline round the puddle)
   c.restore();
 }
 // wear on a painted ground (since v127, the look pass: the ground was one flat grey): cracks, patched squares, oil stains, tyre
 // marks and the odd drain cover, scattered over a rectangle from a seed of its own (the painters' own random numbers, which
 // the colour and roughness pictures share, are left alone). Subtle: it's read as texture, not as things.
 function groundDecals(g,seed,x0,y0,x1,y1){
+  // (since v129 far fewer and fainter: no patched squares, a few hairline cracks, soft oil stains, tyre marks, drain covers.
+  //  The v127 set, laid over the speckle, was most of what made the ground look busy.)
   const r=rng(seed),w=x1-x0,h=y1-y0,A=w*h,R=(a,b)=>a+r()*(b-a);
   g.save();g.beginPath();g.rect(x0,y0,w,h);g.clip();
-  for(let i=0;i<A/42000;i++){const x=R(x0,x1),y=R(y0,y1),pw=R(18,60),ph=R(14,44);g.fillStyle=r()<.6?`rgba(0,0,0,${R(.06,.13).toFixed(3)})`:`rgba(255,255,255,${R(.02,.045).toFixed(3)})`;g.fillRect(x,y,pw,ph);
-    g.strokeStyle='rgba(0,0,0,.14)';g.lineWidth=.6;g.strokeRect(x+.3,y+.3,pw-.6,ph-.6);}                                     // patched squares
   g.lineCap='round';g.lineJoin='round';
-  for(let i=0;i<A/7000;i++){let x=R(x0,x1),y=R(y0,y1),a=R(0,6.28);g.beginPath();g.moveTo(x,y);const n=3+(r()*5|0);
-    for(let k=0;k<n;k++){a+=R(-.9,.9);const d=R(4,13);x+=Math.cos(a)*d;y+=Math.sin(a)*d;g.lineTo(x,y);if(r()<.25){g.moveTo(x,y);const b=a+R(.6,1.3)*(r()<.5?-1:1),e=R(3,8);g.lineTo(x+Math.cos(b)*e,y+Math.sin(b)*e);g.moveTo(x,y);}}
-    g.strokeStyle=`rgba(0,0,0,${R(.2,.38).toFixed(3)})`;g.lineWidth=R(.45,.9);g.stroke();}                                   // cracks
-  for(let i=0;i<A/26000;i++){const x=R(x0,x1),y=R(y0,y1),rad=R(3,10);g.save();g.translate(x,y);g.rotate(R(0,3.14));g.scale(1,R(.5,.9));
-    const gr=g.createRadialGradient(0,0,0,0,0,rad);gr.addColorStop(0,`rgba(8,7,6,${R(.3,.5).toFixed(3)})`);gr.addColorStop(.6,'rgba(10,9,8,.18)');gr.addColorStop(1,'rgba(10,9,8,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,rad,0,7);g.fill();g.restore();}   // oil stains
-  for(let i=0;i<A/90000;i++){const x=R(x0,x1),y=R(y0,y1),a=R(0,6.28),len=R(40,110),bend=R(-.012,.012);g.strokeStyle=`rgba(0,0,0,${R(.1,.2).toFixed(3)})`;g.lineWidth=2.2;
+  for(let i=0;i<A/26000;i++){let x=R(x0,x1),y=R(y0,y1),a=R(0,6.28);g.beginPath();g.moveTo(x,y);const n=3+(r()*5|0);
+    for(let k=0;k<n;k++){a+=R(-.7,.7);const d=R(5,14);x+=Math.cos(a)*d;y+=Math.sin(a)*d;g.lineTo(x,y);if(r()<.2){g.moveTo(x,y);const b=a+R(.6,1.3)*(r()<.5?-1:1),e=R(3,8);g.lineTo(x+Math.cos(b)*e,y+Math.sin(b)*e);g.moveTo(x,y);}}
+    g.strokeStyle=`rgba(0,0,0,${R(.14,.24).toFixed(3)})`;g.lineWidth=R(.4,.7);g.stroke();}                                   // hairline cracks
+  for(let i=0;i<A/60000;i++){const x=R(x0,x1),y=R(y0,y1),rad=R(4,11);g.save();g.translate(x,y);g.rotate(R(0,3.14));g.scale(1,R(.5,.9));
+    const gr=g.createRadialGradient(0,0,0,0,0,rad);gr.addColorStop(0,`rgba(6,6,6,${R(.18,.3).toFixed(3)})`);gr.addColorStop(.6,'rgba(8,8,8,.1)');gr.addColorStop(1,'rgba(8,8,8,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,rad,0,7);g.fill();g.restore();}   // oil stains
+  for(let i=0;i<A/120000;i++){const x=R(x0,x1),y=R(y0,y1),a=R(0,6.28),len=R(40,110),bend=R(-.012,.012);g.strokeStyle=`rgba(0,0,0,${R(.07,.13).toFixed(3)})`;g.lineWidth=2.2;
     for(const o of[-7,7]){g.beginPath();for(let t=0;t<=len;t+=6){const aa=a+bend*t,px=x+Math.cos(a+bend*t/2)*t-Math.sin(aa)*o,py=y+Math.sin(a+bend*t/2)*t+Math.cos(aa)*o;t?g.lineTo(px,py):g.moveTo(px,py);}g.stroke();}}   // tyre marks
-  for(let i=0;i<A/160000;i++){const x=R(x0+10,x1-10),y=R(y0+10,y1-10);g.fillStyle='rgba(14,16,18,.7)';g.beginPath();g.arc(x,y,4.2,0,7);g.fill();g.strokeStyle='rgba(120,126,132,.35)';g.lineWidth=.8;g.beginPath();g.arc(x,y,4.2,0,7);g.stroke();
-    g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=.5;for(const k of[-2,0,2]){g.beginPath();g.moveTo(x-3,y+k);g.lineTo(x+3,y+k);g.stroke();}}   // drain covers
+  for(let i=0;i<A/160000;i++){const x=R(x0+10,x1-10),y=R(y0+10,y1-10);g.fillStyle='rgba(10,12,14,.75)';g.fillRect(x-4,y-4,8,8);g.strokeStyle='rgba(150,158,166,.22)';g.lineWidth=.7;g.strokeRect(x-4,y-4,8,8);
+    g.strokeStyle='rgba(0,0,0,.6)';g.lineWidth=.6;for(const k of[-2,0,2]){g.beginPath();g.moveTo(x-3,y+k);g.lineTo(x+3,y+k);g.stroke();}}   // drain covers
   g.restore();
 }
+// Soft contact shadows baked into a ground picture (since v129): a dark halo round every object's footprint, tight and dark
+// right at its foot and wide and faint beyond, so things sit on the ground instead of floating over it (the moon's own shadows
+// only fall one way). g's transform maps world units; S is its px per unit (a canvas shadow's blur is in px, whatever the
+// transform). Taller things shade further. Before v129 the big map had a hard-edged dark rectangle 3 units out instead.
+const GAO_SKIP=new Set(['fence','water','pit','fortwall','void','gate','rail','window','wtower','tower','relay','cliff','drop','door']);
+function groundAO(g,list,S){
+  g.save();g.shadowOffsetX=0;g.shadowOffsetY=0;
+  for(const[k,a]of[[.38,.5],[1.25,.34]])for(const o of list){
+    if(GAO_SKIP.has(o.kind)||o.noAO||o.door)continue;const hgt=typeof objHeight==='function'?objHeight(o):12;if(!(hgt>0))continue;
+    const R=clamp(hgt*.5,3.5,13)*k;g.shadowColor=`rgba(0,0,0,${a})`;g.shadowBlur=R*S*2;g.fillStyle=`rgba(0,0,0,${a*.9})`;
+    if(o.kind==='barrel'||o.kind==='ctank'||o.kind==='tank'||o.kind==='gtower'){g.beginPath();g.arc(o.x+o.w/2,o.y+o.h/2,Math.min(o.w,o.h)/2-.5,0,7);g.fill();}
+    else g.fillRect(o.x+.6,o.y+.6,o.w-1.2,o.h-1.2);
+  }
+  g.restore();
+}
+// Painted ground, the designed kind (since v129): surfaces with an edge and a purpose instead of one grey sheet. Each takes a
+// colour picture's context g (its transform maps world units) and, where given, the roughness picture's q.
+const GM={
+  yellow:'rgba(214,170,42,.82)',white:'rgba(214,220,226,.8)',
+  // a paved surface: its colour, a kerb line round it, joints every `joint` units (a dark line with a faint lit edge)
+  slab(g,q,x,y,w,h,o){o=o||{};g.fillStyle=o.col||'#454a51';g.fillRect(x,y,w,h);if(q){const v=o.rough??168;q.fillStyle=`rgb(${v},${v},${v})`;q.fillRect(x,y,w,h);}
+    if(o.joint){for(const[col,off]of[['rgba(0,0,0,.3)',.5],['rgba(255,255,255,.04)',1.4]]){g.strokeStyle=col;g.lineWidth=.9;g.beginPath();
+      for(let X=x+o.joint;X<x+w-1;X+=o.joint){g.moveTo(X+off,y);g.lineTo(X+off,y+h);}for(let Y=y+o.joint;Y<y+h-1;Y+=o.joint){g.moveTo(x,Y+off);g.lineTo(x+w,Y+off);}g.stroke();}}
+    if(o.kerb){g.strokeStyle=o.kerb===true?'#69707a':o.kerb;g.lineWidth=2.2;g.strokeRect(x+1.1,y+1.1,w-2.2,h-2.2);g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=.8;g.strokeRect(x+2.6,y+2.6,w-5.2,h-5.2);}},
+  line(g,pts,w,col,dash){g.save();g.strokeStyle=col||GM.white;g.lineWidth=w||1.6;g.lineCap='butt';g.lineJoin='round';if(dash)g.setLineDash(dash);g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();g.restore();},
+  rect(g,x,y,w,h,col,lw){g.strokeStyle=col||GM.yellow;g.lineWidth=lw||1.6;g.strokeRect(x,y,w,h);},
+  // hazard hatching inside a rectangle
+  hatch(g,x,y,w,h,col,step){g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.strokeStyle=col||GM.yellow;g.lineWidth=(step||9)*.36;g.beginPath();for(let k=-h;k<w+h;k+=step||9){g.moveTo(x+k,y+h);g.lineTo(x+k+h,y);}g.stroke();g.restore();g.strokeStyle=col||GM.yellow;g.lineWidth=1.4;g.strokeRect(x,y,w,h);},
+  // parking bays: n of them side by side along x (dir 'x') or y, each bw wide and len deep, open on one side
+  bays(g,x,y,n,bw,len,dir,col){g.strokeStyle=col||GM.white;g.lineWidth=1.5;g.beginPath();
+    for(let k=0;k<=n;k++){if(dir==='y'){g.moveTo(x,y+k*bw);g.lineTo(x+len,y+k*bw);}else{g.moveTo(x+k*bw,y);g.lineTo(x+k*bw,y+len);}}
+    if(dir==='y'){g.moveTo(x+len,y);g.lineTo(x+len,y+n*bw);}else{g.moveTo(x,y);g.lineTo(x+n*bw,y);}g.stroke();},
+  arrow(g,x,y,ang,L,col){g.save();g.translate(x,y);g.rotate(ang);g.fillStyle=col||GM.white;g.beginPath();g.moveTo(-L/2,-1.6);g.lineTo(L*.1,-1.6);g.lineTo(L*.1,-5);g.lineTo(L/2,0);g.lineTo(L*.1,5);g.lineTo(L*.1,1.6);g.lineTo(-L/2,1.6);g.closePath();g.fill();g.restore();},
+  // a helipad: a ring, an H, and its square
+  pad(g,x,y,r){g.fillStyle='rgba(20,24,28,.55)';g.beginPath();g.arc(x,y,r+7,0,7);g.fill();g.strokeStyle=GM.yellow;g.lineWidth=2.6;g.beginPath();g.arc(x,y,r,0,7);g.stroke();
+    g.strokeStyle='rgba(214,220,226,.5)';g.lineWidth=1;g.beginPath();g.arc(x,y,r+5,0,7);g.stroke();
+    g.fillStyle=GM.white;const a=r*.36,b=r*.5,t=r*.15;g.fillRect(x-a-t/2,y-b,t,b*2);g.fillRect(x+a-t/2,y-b,t,b*2);g.fillRect(x-a,y-t/2,a*2,t);},
+  text(g,txt,x,y,size,col,ang){g.save();g.translate(x,y);if(ang)g.rotate(ang);g.fillStyle=col||GM.white;g.font=`bold ${size}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(txt,0,0);g.restore();},
+  // a track of compacted gravel through rough ground: soft at its edges, two faint ruts
+  track(g,pts,w,col){g.save();g.lineCap='round';g.lineJoin='round';for(const[k,a]of[[1.5,.22],[1.18,.4],[.9,.6]]){g.globalAlpha=a;g.strokeStyle=col||'#4a4c48';g.lineWidth=w*k;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();}
+    g.globalAlpha=1;g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=2.2;for(const o of[-w*.24,w*.24]){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0]+o,p[1]):g.moveTo(p[0]+o,p[1]));g.stroke();}g.restore();},
+  // a road: asphalt with a kerb line either side, white edge lines and a dashed centre line
+  road(g,q,pts,w,o){o=o||{};const path=()=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));};g.save();g.lineCap=o.cap||'butt';g.lineJoin='round';
+    g.strokeStyle='#5d646c';g.lineWidth=w+4;path();g.stroke();g.strokeStyle=o.col||'#1d2025';g.lineWidth=w;path();g.stroke();
+    if(q){q.save();q.lineCap=o.cap||'butt';q.lineJoin='round';q.strokeStyle='rgb(160,160,160)';q.lineWidth=w;q.beginPath();pts.forEach((p,i)=>i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]));q.stroke();q.restore();}
+    g.strokeStyle=GM.white;g.lineWidth=1.2;g.setLineDash([]);
+    for(const s of[-1,1]){g.beginPath();pts.forEach((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ox=-dy/L*s*(w/2-2.4),oy=dx/L*s*(w/2-2.4);i?g.lineTo(p[0]+ox,p[1]+oy):g.moveTo(p[0]+ox,p[1]+oy);});g.stroke();}
+    g.strokeStyle=o.mid||GM.yellow;g.lineWidth=1.5;g.setLineDash([10,9]);path();g.stroke();g.restore();}
+};
 // the water of every map (since v127): dark blue with the sky in it, not near-black
-function waterMat(){return new T.MeshStandardMaterial({color:0x040b13,roughness:.42,metalness:.15});}   // (very dark: a material's colour is taken as light, and under the moonlit night anything lighter came out a day-blue)
+// (since v129 it moves: two layers of ripple drifting across each other, laid out in the world's own units so every sheet of
+//  water has the same grain whatever its size, the lamps and the moon breaking up on them. Flat, it was one dead blue sheet
+//  over half the screen on the beach. road.js's rippleTex is the ripple; render moves WATER_U.uT.)
+const WATER_U={uT:{value:0}};
+function waterMat(){
+  const m=new T.MeshStandardMaterial({color:0x050d15,roughness:.32,metalness:.2});   // (very dark: a material's colour is taken as light, and under the moonlit night anything lighter came out a day-blue)
+  m.onBeforeCompile=s=>{s.uniforms.uT=WATER_U.uT;s.uniforms.uRip={value:rippleTex()};
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\n  vWp=(modelMatrix*vec4(position,1.)).xz;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uT;uniform sampler2D uRip;varying vec2 vWp;')
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n  {vec3 ra=texture2D(uRip,vWp/96.+vec2(uT*.007,uT*.004)).xyz*2.-1.,rb=texture2D(uRip,vWp/41.-vec2(uT*.010,-uT*.006)).xyz*2.-1.;vec2 rd=(ra.xy+rb.xy*.6)*.3;vec3 Tt=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),Bt=normalize((viewMatrix*vec4(0.,0.,-1.,0.)).xyz);normal=normalize(Tt*rd.x+Bt*rd.y+normal);}');};
+  m.customProgramCacheKey=()=>'water129';return m;
+}
 // the night the wet ground reflects: dark all round, a few dim lamp glows and a cold patch of sky (puddles show them as
 // glints; there was nothing to reflect, so they looked flat). The lights sit inside a dark dome: an empty background in a
 // scene made into a reflection map came out white here.
@@ -156,7 +218,7 @@ function nightEnv(){
 }
 // a ground plane's material (laid flat: its u along +x, v along -z): tiles of `tile` units, bumps of strength k (none on
 // standing water: a puddle is a flat mirror; its bumps made it glitter)
-function wetGround(mat,w,h,tile=24,k=.34){   // (k .6 until v127: under the brighter night the bumps read as crumpled paper)
+function wetGround(mat,w,h,tile=34,k=.12){   // (k .6 until v127, .34 until v129: the bumps read as crumpled foil wherever a lamp caught them; now a faint ripple)
   const U={uDetN:{value:detailNormalTex()},uDetRep:{value:new T.Vector2(w/tile,h/tile)},uDetK:{value:k}};
   mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uDetN;uniform vec2 uDetRep;uniform float uDetK;')

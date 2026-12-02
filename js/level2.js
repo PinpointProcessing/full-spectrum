@@ -35,7 +35,8 @@ function l2Objects(){
   O2('water',0,830,1000,70);O2('water',900,520,100,310);   // the sea along the south, the bay in the east
   // the fishermen's camp: two old containers for sheds, the fire barrel, crates; more cover on the way north
   O2('container',150,590,90,34,{col:'#6a3324',tag:'MSKU 1180'});O2('container',300,556,34,84,{col:'#4a5230',tag:'CMAU 0412'});
-  O2('barrel',229,633,14,14,{col:'#4a3a2a',explosive:true,hp:20});   // (Bryan, after v124: shoot it and it goes up, taking the men round it, and the blast brings others to look: mission.js's tankExplode)O2('crate',252,700,26,22);O2('crate',96,700,24,20);O2('pallet',56,742,30,20);
+  O2('barrel',229,633,14,14,{col:'#4a3a2a',explosive:true,hp:20});   // (Bryan, after v124: shoot it and it goes up, taking the men round it, and the blast brings others to look: mission.js's tankExplode)
+  O2('crate',252,700,26,22);O2('crate',96,700,24,20);O2('pallet',56,742,30,20);   // (v125 to v128 these three sat behind the comment above and were never built)
   O2('container',330,700,90,30,{col:'#2c4a63',tag:'OOLU 7713'});O2('sandbag',440,702,50,12);O2('crate',520,610,26,22);
   // the road checkpoint, up by the station's east gate
   O2('sandbag',660,402,12,32);O2('sandbag',672,402,40,12);O2('barrier',628,452,52,10);
@@ -64,27 +65,30 @@ const L2_ROAD=[[905,740],[800,720],[720,650],[668,560],[650,450],[642,340],[604,
 function paintL2Ground(g){
   const w=L2B.x1-L2B.x0,h=L2B.y1-L2B.y0,r=rng(5151),X=L2B.x0,Y=L2B.y0;
   g.setTransform(L2S,0,0,L2S,-X*L2S,-Y*L2S);
-  g.fillStyle='#34372f';g.fillRect(X,Y,w,h);   // wet scrub and gravel
-  for(let i=0;i<14000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.05)':'rgba(0,0,0,.22)';g.fillRect(X+r()*w,Y+r()*h,r()*1.8+.4,r()*1.8+.4);}
+  g.fillStyle='#2d322d';g.fillRect(X,Y,w,h);   // wet scrub and gravel
+  for(let i=0;i<14000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.026)':'rgba(0,0,0,.1)';g.fillRect(X+r()*w,Y+r()*h,r()*1.8+.4,r()*1.8+.4);}   // (a faint tooth; turned well down in v129)
   const blot=(x,y,rad,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();};
-  for(let i=0;i<60;i++)blot(X+r()*w,Y+r()*h,10+r()*40,.32);
+  for(let i=0;i<60;i++)blot(X+r()*w,Y+r()*h,30+r()*90,.13);
   // the shore: sand down to the sea, and along the bay
   {const gr=g.createLinearGradient(0,760,0,832);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(.35,'rgba(124,110,86,.5)');gr.addColorStop(1,'rgba(48,43,34,.95)');g.fillStyle=gr;g.fillRect(X,760,w,72);}
   {const gr=g.createLinearGradient(850,0,902,0);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(1,'rgba(60,52,40,.9)');g.fillStyle=gr;g.fillRect(850,500,52,332);}
   for(let i=0;i<1200;i++){g.fillStyle=`rgba(${150+r()*40|0},${135+r()*30|0},${100+r()*30|0},.12)`;g.fillRect(X+r()*w,772+r()*58,1.2,1.2);}
   g.fillStyle='#0b1216';g.fillRect(X,830,w,80);g.fillRect(900,520,100,320);
+  g.strokeStyle='rgba(196,212,228,.3)';g.lineWidth=1.3;g.beginPath();for(let x=X;x<=900;x+=6)g.lineTo(x,828+Math.sin(x*.07)*1.2+Math.sin(x*.19)*.6);for(let y=828;y>=520;y-=6)g.lineTo(898.5+Math.sin(y*.08)*1.1,y);g.stroke();   // the waterline's foam (since v129)
   // the station: a concrete pad inside the fence, a lighter gravel yard round the transformers, the buildings' floors
-  g.fillStyle='#4a4d4f';g.fillRect(48,28,552,462);
-  g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=1;for(let x=48;x<=600;x+=40){g.beginPath();g.moveTo(x+.5,28);g.lineTo(x+.5,490);g.stroke();}for(let y=28;y<=490;y+=40){g.beginPath();g.moveTo(48,y+.5);g.lineTo(600,y+.5);g.stroke();}
-  g.fillStyle='rgba(120,124,118,.35)';g.fillRect(228,188,326,190);for(let i=0;i<2600;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.18)';g.fillRect(228+r()*326,188+r()*190,1.2,1.2);}
-  g.fillStyle='#3d4043';g.fillRect(88,68,154,102);g.fillRect(408,72,164,84);
-  // the coast road: asphalt from the bay up to the east gate, a broken centre line
-  g.strokeStyle='#26282b';g.lineWidth=36;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...L2_ROAD[0]);for(const p of L2_ROAD.slice(1))g.lineTo(...p);g.stroke();
-  g.strokeStyle='rgba(220,200,120,.55)';g.lineWidth=1.6;g.setLineDash([10,12]);g.beginPath();g.moveTo(...L2_ROAD[0]);for(const p of L2_ROAD.slice(1))g.lineTo(...p);g.stroke();g.setLineDash([]);
-  // worn tracks: up from the cove past the shacks to the gate; to the hole in the fence; across the station
-  g.strokeStyle='#2b2e28';g.lineWidth=22;g.beginPath();g.moveTo(110,800);g.lineTo(200,700);g.lineTo(330,640);g.lineTo(335,520);g.lineTo(335,470);g.stroke();
-  g.beginPath();g.moveTo(130,700);g.lineTo(60,560);g.lineTo(30,360);g.stroke();
-  g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=14;g.beginPath();g.moveTo(335,470);g.lineTo(335,180);g.lineTo(440,150);g.stroke();g.beginPath();g.moveTo(170,175);g.lineTo(335,180);g.stroke();
+  GM.slab(g,null,48,28,552,462,{col:'#424750',joint:40,kerb:true});   // (since v129 through post.js's GM: slabs with joints and a kerb, the transformers' gravel bed kerbed and lined, a lane in from the gate, bays, a real road)
+  g.fillStyle='#4b4f4c';g.fillRect(228,188,326,190);for(let i=0;i<2600;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.12)';g.fillRect(228+r()*326,188+r()*190,1.2,1.2);}
+  g.strokeStyle='#6a717a';g.lineWidth=2.4;g.strokeRect(229.2,189.2,323.6,187.6);GM.rect(g,233,193,316,180,GM.yellow,1.3);GM.text(g,'DANGER  HIGH VOLTAGE',391,383.5,6.5,GM.yellow);   // the bed's kerb, its yellow line, its warning
+  g.fillStyle='#383d44';g.fillRect(88,68,154,102);g.fillRect(408,72,164,84);
+  // the coast road: asphalt from the bay up to the east gate, edge lines and a broken centre line, a stop line at the checkpoint
+  GM.road(g,null,L2_ROAD,34,{cap:'round'});GM.line(g,[[634,470],[668,476]],2.4,GM.white);
+  // worn tracks of compacted gravel: up from the cove past the shacks to the gate; to the hole in the fence
+  GM.track(g,[[110,800],[200,700],[330,640],[335,520],[335,499]],24,'#474a45');GM.track(g,[[130,700],[60,560],[30,372]],18,'#454843');
+  // the lane in from the main gate, the service road across the pad south of the transformers, bays by the tanks
+  GM.line(g,[[302,490],[302,440]],1.4,GM.white);GM.line(g,[[368,490],[368,440]],1.4,GM.white);
+  GM.line(g,[[66,412],[300,412]],1.3,GM.yellow,[9,9]);GM.line(g,[[370,412],[588,412]],1.3,GM.yellow,[9,9]);GM.arrow(g,335,420,-Math.PI/2,22);
+  GM.bays(g,186,444,3,34,42,'x',GM.white);GM.hatch(g,54,300,26,76,GM.yellow,9);
+  GM.line(g,[[150,178],[190,178]],2,GM.yellow);GM.line(g,[[420,164],[460,164]],2,GM.yellow);   // the doors' thresholds
   // hazard stripes across the main gate, a warning panel by the transformers
   g.save();g.beginPath();g.rect(300,492,70,6);g.clip();g.fillStyle='rgba(228,182,40,.8)';for(let x=290;x<380;x+=10){g.beginPath();g.moveTo(x,498);g.lineTo(x+5,498);g.lineTo(x+12,492);g.lineTo(x+7,492);g.fill();}g.restore();
   // scorched ground round the fire
@@ -110,7 +114,7 @@ function buildLevel2(){
   L2={objs:objsL,lamps:L2_LAMPS.map(l=>Object.assign({},l)),hq:[],scene:null,lights:null,canvas:null,tex:null,camp:[],chk:[],gate:[],yard:[],hall:[],ctrl:[]};
   const sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,NIGHT.fogK);L2.scene=sc;
   const fc=document.createElement('canvas');fc.width=Math.round((L2B.x1-L2B.x0)*L2S);fc.height=Math.round((L2B.y1-L2B.y0)*L2S);
-  paintL2Ground(fc.getContext('2d'));
+  paintL2Ground(fc.getContext('2d'));groundAO(fc.getContext('2d'),objsL,L2S);   // (soft contact shadows: post.js, since v129)
   const tex=new T.CanvasTexture(fc);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;L2.canvas=fc;L2.tex=tex;
   const rc=document.createElement('canvas');rc.width=L2B.x1-L2B.x0;rc.height=L2B.y1-L2B.y0;paintL2Rough(rc.getContext('2d'));L2.rtex=new T.CanvasTexture(rc);
   const keep=scene;scene=sc;   // build into Level 2's scene (addMesh, meshObjs, makeDinghy and makeSoldier add to `scene`)
@@ -131,16 +135,15 @@ function buildLevel2(){
     for(let x=908;x<=978;x+=14)for(const z of[705,723])addMesh(new T.CylinderGeometry(1.1,1.1,7,6),wood,x,-1,z);
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(912,.2,742);d.rotation.y=-Math.PI/2+.15;L2.boat=d;
     const ld=makeDinghy();if(ld.parent)ld.parent.remove(ld);sc.add(ld);ld.position.set(110,.2,1000);L2.landBoat=ld;   // the one they come in on
-    const poleM=new T.MeshStandardMaterial({color:0x1d2124,roughness:.6,metalness:.6});
     for(const L of L2.lamps){
       if(L.fire){const fl=new T.Mesh(new T.ConeGeometry(4.2,7,8,1,true),new T.MeshBasicMaterial({color:0xff7a2a,transparent:true,opacity:.75,toneMapped:false,depthWrite:false}));fl.position.set(L.x-7,13.5,L.y);sc.add(fl);L.flame=fl;continue;}   // flames over the fire barrel
       const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);L.head=hd;if(!L.fire)lampGlow(L,sc);
-      if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);
+      if(L.pole)propLampPole(L,sc);
     }
     const hemi2=new T.HemisphereLight(NIGHT.sky,NIGHT.gnd,NIGHT.hemi);hemi2.userData.base=NIGHT.hemi;sc.add(hemi2);
-    const moon2=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon2.position.set(500-300,620,400-400);moon2.target.position.set(500,0,400);
+    const moon2=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon2.position.set(500+NIGHT.mx,NIGHT.my,400+NIGHT.mz);moon2.target.position.set(500,0,400);
     const phone=matchMedia('(pointer:coarse)').matches;moon2.castShadow=true;moon2.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);
-    Object.assign(moon2.shadow.camera,{left:-720,right:720,top:720,bottom:-720,near:50,far:2000});moon2.shadow.bias=-0.0008;sc.add(moon2,moon2.target);
+    Object.assign(moon2.shadow.camera,{left:-720,right:720,top:720,bottom:-720,near:50,far:2000});moon2.shadow.bias=-0.0008;moon2.shadow.radius=NIGHT.soft;sc.add(moon2,moon2.target);
     const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}
     const mz=[];for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);sc.add(m);mz.push(m);}
     const bl=new T.PointLight(0xffa050,0,280,1.6);sc.add(bl);
