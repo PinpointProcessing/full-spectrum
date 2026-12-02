@@ -288,7 +288,7 @@ function addSniperCone(u){
 function sniperConePose(u){
   const g=u.cone;if(!g)return;
   if(u.dead||beaten(u)){g.visible=false;return;}
-  g.visible=true;const[fill,edge]=g.children;fill.material.opacity=.22+.1*(Math.sin(simT*2.4)+1)/2+(u.alerted?.08:0);
+  g.visible=true;const[fill,edge]=g.children;fill.material.opacity=.085+.04*(Math.sin(simT*2.4)+1)/2+(u.alerted?.05:0);   // (fainter since v127: with the guards' cones it turned the screen red; its edge and SNIPER NEST still mark it)
   if(u.coneAng!==null&&Math.abs(u.ang-u.coneAng)<.01&&simT-u.coneT<.5)return;   // (re-cut when he turns, and twice a second: a Defender's wall)
   u.coneAng=u.ang;u.coneT=simT;
   const{r:R,cone:A}=eyeOf(u),fp=fill.geometry.attributes.position,lp=edge.geometry.attributes.position,set=(i,x,y)=>{fp.setXYZ(i,x,1.2,y);lp.setXYZ(i,x,1.6,y);};

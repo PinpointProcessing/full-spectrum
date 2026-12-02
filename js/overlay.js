@@ -13,7 +13,17 @@ function gPath(x,y,r,a0=0,a1=TAU,wedge=false,h=0){   // (h: off the ground, e.g.
   ox.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)ox.lineTo(...pts[i]);
   if(wedge)ox.closePath();
 }
-// an unaware man's view cone cut off by walls: 25 rays, each stopping at the first sight-blocking cell (indoors)
+// an unaware man's view cone as points on the ground, cut off at the first sight-blocking cell along each of 20 rays, with his
+// own eyes (eyeOf: Level 1's guards, the gun jeep); worked out again when he moves or turns, at most five times a second
+function coneCut(e){
+  const c=e._cone;if(c&&simT-c.t<.2&&c.x===e.x&&c.y===e.y&&Math.abs(c.a-e.ang)<.02)return c.p;
+  const{r:R,cone:A}=eyeOf(e),n=20,p=[];
+  for(let i=0;i<=n;i++){const a=e.ang-A+2*A*i/n,dx=Math.cos(a),dy=Math.sin(a);let r=12;
+    for(;r<R;r+=6){const x=e.x+dx*r,y=e.y+dy*r,gx=Math.floor(x/CS),gy=Math.floor((y-TOP)/CS);if(gx<0||gy<0||gx>=GW||gy>=GH||sightBlk[gy*GW+gx])break;}
+    r=Math.min(r,R);p.push([e.x+dx*r,e.y+dy*r]);}
+  e._cone={t:simT,x:e.x,y:e.y,a:e.ang,p};return p;
+}
+// (the older one, kept for callers elsewhere: 25 rays at the usual reach)
 function conePath(e){
   const n=24,pts=[toS(e.x,e.y)];toSBack=false;
   for(let i=0;i<=n;i++){
@@ -97,12 +107,19 @@ function drawOverlay(rdt,now){
   ox.setTransform(dpr,0,0,dpr,0,0);ox.clearRect(0,0,cw,ch);
   if(typeof cineOn==='function'&&cineOn())return;   // (the montage after the Headquarters: just the picture, base.js)
   const pulse=(Math.sin(now*4)+1)/2;
-  // enemy view cones (unaware, seen)
-  for(const e of enemies){
-    if(e.dead||e.alerted||e.surr||!e.vis||offFloor(e))continue;
-    if(MAPID==='in')conePath(e);else{const{r:R,cone:A}=eyeOf(e);gPath(e.x,e.y,R,e.ang-A,e.ang+A,true);}   // indoors the cone stops at walls; a man with eyes of his own (Level 1's guards, the sniper) shows his own reach
-    ox.fillStyle=`rgba(255,80,60,${(.07+e.aware*.2).toFixed(3)})`;ox.fill();
-  }
+  // enemy view cones (unaware, seen). Since v127 (the look pass): each is cut off where walls and containers block his view,
+  // outdoors too (coneCut), all of them are one shape filled once, faintly, so cones that overlap don't add up to a red flood
+  // (four guards and the sniper used to turn half the screen red), each has a thin edge, and a man who's noticing something
+  // gets a stronger fill of his own
+  {const cones=[];
+   for(const e of enemies){
+     if(e.dead||e.alerted||e.surr||!e.vis||offFloor(e)||e.cone)continue;   // (e.cone: the tower's sniper has his own on the ground, mission.js)
+     toSBack=false;const s=[toS(e.x,e.y)];for(const p of coneCut(e))s.push(toS(p[0],p[1]));if(!toSBack)cones.push({e,s});}
+   const trace=c=>{ox.moveTo(c.s[0][0],c.s[0][1]);for(let i=1;i<c.s.length;i++)ox.lineTo(c.s[i][0],c.s[i][1]);ox.closePath();};
+   if(cones.length){ox.beginPath();for(const c of cones)trace(c);ox.fillStyle='rgba(255,72,52,.085)';ox.fill('nonzero');
+     const hot=cones.filter(c=>(c.e.aware||0)>.03);   // the ones noticing something: one more fill for them all, as strong as the most aware
+     if(hot.length){ox.beginPath();for(const c of hot)trace(c);ox.fillStyle=`rgba(255,80,60,${(Math.max(...hot.map(c=>c.e.aware))*.16).toFixed(3)})`;ox.fill('nonzero');}
+     for(const c of cones){ox.beginPath();trace(c);const a=c.e.aware||0;ox.strokeStyle=`rgba(255,120,96,${(.11+a*.45).toFixed(3)})`;ox.lineWidth=.8;ox.stroke();}}}
   // suppression zones
   const zones=new Map();for(const p of players)if(alive(p)&&p.supT)zones.set(p.supT.x+','+p.supT.y,p.supT);
   for(const s of zones.values()){

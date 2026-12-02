@@ -55,13 +55,13 @@ const COL={
   shoe:'#3a3c3e',trouser:'#2b2f36',shirt:'#8fa6c4',tie:'#5a2f3a',olive:'#4a4f38',
 };
 const SKINS=['#e3b896','#c99268','#a06a45','#74472b','#d6a07a'],HAIRS=['#1a1410','#3a2a1c','#6b5a44','#2b2b2b'];
-const ECLOTH=['#6e6450','#5f6048','#4f4b42','#6a5a48'];
+const ECLOTH=['#8a7552','#7c6f4c','#6c5e44','#8c6c4c'];   // (their fatigues: khaki and tan, warm against the squad's cool grey-green, since v127)
 function seedOf(u){let s=7;for(const ch of u.id+u.name)s=(s*31+ch.charCodeAt(0))|0;return s;}   // (the same as the card portraits, so skin tones match)
 // what someone wears and carries; the geometry key is built from it
 function figLook(u){
   const r=rng(seedOf(u)),skin=SKINS[(r()*5)|0];r();   // (the portrait draws the helmet colour next)
   const k=u.kind==='sci'?'sci':u.kind==='prisoner'?'pri':u.side==='E'?'en':'sq';
-  const L={k,skin,hair:HAIRS[(r()*4)|0],cloth:u.cloth||(k==='sq'?'#5d6b58':k==='pri'?'#7d8184':k==='sci'?'#d8dcd6':ECLOTH[(r()*4)|0]),hat:(r()*3)|0,team:teamCol(u)};   // (u.cloth: the dead in the tunnel, their own clothes: tunnel.js)
+  const L={k,skin,hair:HAIRS[(r()*4)|0],cloth:u.cloth||(k==='sq'?'#6c7d6c':k==='pri'?'#7d8184':k==='sci'?'#d8dcd6':ECLOTH[(r()*4)|0]),hat:(r()*3)|0,team:teamCol(u)};   // (u.cloth: the dead in the tunnel, their own clothes: tunnel.js)
   return L;
 }
 // the weapon and gear he has right now (the key changes when he picks up the sniper rifle, a freed man finds a rifle, the
@@ -196,11 +196,16 @@ const GRIP={m4:{R:[-.3,-.45,.22],L:[2.9,-.5,-.25],butt:-2.9},m4s:{R:[-.3,-.45,.2
 // runs along its bone's y), the head, hands and boots bigger; ddplay.js makes the whole man a little wider than tall on top
 const STOCKY={head:[1.5,1.5,1.5],neck:[1.3,1,1.3],arm:[1.45,1,1.45],fore:[1.45,1,1.45],hand:[1.55,1.4,1.55],thigh:[1.4,1,1.38],shin:[1.45,1,1.45],foot:[1.3,1.35,1.5],
   hips:[1.2,1,1.2],spine:[1.24,1,1.24],chest:[1.24,1,1.24],clav:[1.2,1.1,1.2],gun:[GUN_S*1.12,GUN_S*1.25,GUN_S*1.25]};
+// (since v127, the look pass: people read on a phone. Everyone is drawn FIG_S bigger than life (the weapons were already), with
+//  a dark ink line round him as wide on screen whatever the zoom (FIG_INK_W, set from the camera each frame: figInkFrame from
+//  scene.js's syncUnits), more light of his own, and a rim in his side's colour: cool blue for ours, red for theirs.)
+const FIG_S=1.25,FIG_INK_W={value:.3};
 let FIG_INK=null;
 function figInk(){   // an ink line round him: the same mesh drawn again, its back faces only, pushed out along its normals
-  if(FIG_INK)return FIG_INK;const m=new T.MeshBasicMaterial({color:0x17130f,side:T.BackSide,skinning:true});
-  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n  transformed+=normalize(normal)*.2;');};m.customProgramCacheKey=()=>'figink';return FIG_INK=m;
+  if(FIG_INK)return FIG_INK;const m=new T.MeshBasicMaterial({color:0x070a0e,side:T.BackSide,skinning:true});
+  m.onBeforeCompile=s=>{s.uniforms.uInkW=FIG_INK_W;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform float uInkW;').replace('#include <begin_vertex>','#include <begin_vertex>\n  transformed+=normalize(normal)*uInkW;');};m.customProgramCacheKey=()=>'figink2';return FIG_INK=m;
 }
+function figInkFrame(){FIG_INK_W.value=MAPID==='dd'?.2:clamp(1.25/Math.max(.5,zoom),.24,.62);}
 let FIG_INK_HOT=null;
 function figInkHot(){   // the same line in orange and thicker: the man who's doing the job just ordered (D-Day's squad bar)
   if(FIG_INK_HOT)return FIG_INK_HOT;const m=new T.MeshBasicMaterial({color:0xff5a00,side:T.BackSide,skinning:true,fog:false});
@@ -235,7 +240,7 @@ function figMaterial(L,side){
   const m=new T.MeshStandardMaterial({vertexColors:true,skinning:true,roughness:.8,metalness:.04});
   const c=h=>new T.Color(h).convertSRGBToLinear();
   const U={uSkin:{value:c(L.skin)},uHair:{value:c(L.hair)},uCloth:{value:c(L.cloth)},uTeam:{value:c(L.team)},uGlow:{value:side==='P'?1.6:0},
-    uRim:{value:c(side==='E'?'#5a3a32':side==='P'?'#3a5a80':'#4a4f55').multiplyScalar(side==='P'?.42:.32)},uFill:{value:side==='P'?.16:.12},uHit:{value:0},uLamp:{value:c('#dfeaff').multiplyScalar(2.2)}};
+    uRim:{value:c(side==='E'?'#d0503a':side==='P'?'#4f8fd8':'#7a828c').multiplyScalar(side==='P'?.62:side==='E'?.5:.32)},uFill:{value:side==='P'?.3:.26},uHit:{value:0},uLamp:{value:c('#dfeaff').multiplyScalar(2.2)}};
   m.userData.U=U;
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,U);
@@ -258,13 +263,14 @@ function makeFigure(u){
   const bones=FB.map(([n,,o])=>{const b=new T.Bone();b.name=n;b.position.set(...o);return b;});
   FB.forEach(([,p],i)=>{if(p>=0)bones[p].add(bones[i]);});
   mesh.add(bones[0]);mesh.bind(new T.Skeleton(bones));mesh.castShadow=true;pose.add(mesh);
-  let ink=null;if(key.split('|')[2].includes('S')){ink=new T.SkinnedMesh(mesh.geometry,figInk());ink.bind(mesh.skeleton,mesh.bindMatrix);ink.frustumCulled=false;pose.add(ink);}
+  let ink=null;{ink=new T.SkinnedMesh(mesh.geometry,figInk());ink.bind(mesh.skeleton,mesh.bindMatrix);ink.frustumCulled=false;pose.add(ink);}
+  pose.scale.setScalar(FIG_S);
   const col=new T.Color(teamCol(u)),civ=L.k==='pri'||L.k==='sci';
   const ring=new T.Mesh(SG.ring,new T.MeshBasicMaterial({color:u.side==='P'||!civ?col:new T.Color(L.k==='pri'?'#9aa3a8':'#e8ecef'),transparent:true,opacity:u.side==='P'||!civ?.85:.45,depthWrite:false,toneMapped:false}));
   ring.rotation.x=-Math.PI/2;ring.position.y=.5;g.add(ring);
   let spot=null,beam=null,launcher=null;
   if(P&&!u.freed){   // a light on his chest rig (not the freed men's, kitted out at the HQ: eight spot lights cost every material; base.js): the beam goes where he faces
-    const ch=bones[BI.chest];spot=new T.SpotLight(0xd8e8ff,2.6,210,.42,.5,1.2);spot.position.set(1.9,1.3,1.0);const tg=new T.Object3D();tg.position.set(60,-14,0);ch.add(spot,tg);spot.target=tg;
+    const ch=bones[BI.chest];spot=new T.SpotLight(0xe6ecff,1.5,210,.42,.5,1.2);spot.position.set(1.9,1.3,1.0);const tg=new T.Object3D();tg.position.set(60,-14,0);ch.add(spot,tg);spot.target=tg;   // (the torch 2.6 until v127: under the moonlit night it burnt the ground and walls white)
     beam=new T.Mesh(SG.beam,SG.beamMat);beam.position.set(2.0,1.2,1.0);beam.rotation.z=-.24;beam.renderOrder=2;ch.add(beam);
   }
   if(u.spec==='rpg'){   // the RPG on his back until he fires it (it rides on the chest bone, shown while he aims)

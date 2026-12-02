@@ -82,6 +82,7 @@ function paintL1Ground(g){
   g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;for(const o of[-7,7]){g.beginPath();g.moveTo(200+o,826);g.lineTo(300+o,720);g.lineTo(330+o,640);g.lineTo(330+o,560);g.lineTo(326+o,420);g.lineTo(320+o,300);g.stroke();}
   // hazard stripes across the gate
   g.save();g.beginPath();g.rect(290,606,80,8);g.clip();g.fillStyle='rgba(228,182,40,.8)';for(let x=280;x<380;x+=10){g.beginPath();g.moveTo(x,614);g.lineTo(x+5,614);g.lineTo(x+14,606);g.lineTo(x+9,606);g.fill();}g.restore();
+  groundDecals(g,902,X,Y,X+w,850);   // (wear: post.js)
   // puddles catching the lamplight
   for(let i=0;i<24;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-140),rx=8+r()*26,ry=5+r()*12;puddle(g,'col',x,y,rx,ry,r()*3);}
   l1Blood(g);   // (the scout's, in the hut: since v126)
@@ -110,7 +111,7 @@ function buildLevel1(){
   disposeL1();
   const objsL=l1Objects();
   L1={objs:objsL,lamps:L1_LAMPS.map(l=>Object.assign({},l)),hq:[],scene:null,lights:null,canvas:null,tex:null,relay:null,scout:null,fence:[],gate:[],yard:[]};
-  const sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,0.00042);L1.scene=sc;
+  const sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,NIGHT.fogK);L1.scene=sc;
   const fc=document.createElement('canvas');fc.width=Math.round((L1B.x1-L1B.x0)*L1S);fc.height=Math.round((L1B.y1-L1B.y0)*L1S);
   paintL1Ground(fc.getContext('2d'));
   const tex=new T.CanvasTexture(fc);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;L1.canvas=fc;L1.tex=tex;
@@ -123,12 +124,12 @@ function buildLevel1(){
     // beyond the edges: dark ground west, north and east; the river runs on south
     const om=new T.MeshStandardMaterial({color:0x1c1f22,roughness:1}),E=2500;
     for(const[x0,z0,x1,z1]of[[-E,L1B.y0-E,L1B.x1+E,L1B.y0],[-E,L1B.y0,L1B.x0,862],[L1B.x1,L1B.y0,L1B.x1+E,862]]){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);sc.add(m);}
-    const water=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),new T.MeshStandardMaterial({color:0x0a141b,roughness:.12,metalness:.7}));
+    const water=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),waterMat());
     water.rotation.x=-Math.PI/2;water.position.set((L1B.x0+L1B.x1)/2,.15,862+E/2);water.receiveShadow=true;sc.add(water);
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(138,.1,858);d.rotation.y=.4;d.rotation.z=.05;L1.boat=d;   // pulled up on the beach: the way out (l1Exfil)
     const poleM=new T.MeshStandardMaterial({color:0x1d2124,roughness:.6,metalness:.6});
-    for(const L of L1.lamps){const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);}
+    for(const L of L1.lamps){const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);lampGlow(L,sc);if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);}
     // the scout, dying by the hut's door (a soldier's model, no torch; Bryan, after v125: "the scout is alive, dying: his last
     // words are to take out the radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to
     // take."): down, his breath laboured (critical, figure.js), until one of ours gets to him (scoutTalk)
@@ -146,8 +147,8 @@ function buildLevel1(){
     for(const k of['spot','beam'])if(s.m[k]&&s.m[k].parent)s.m[k].parent.remove(s.m[k]);s.m.ring.visible=false;
     s.m.g.position.set(s.x,0,s.y);s.m.g.rotation.y=-s.ang;L1.scout=s;extraFigs.length=0;extraFigs.push(s);   // (figure.js animates him)
     // the lights: a dark night like Level 2's, the lamps sharing a pool of six, two for muzzle flashes, one for blasts
-    const hemi1=new T.HemisphereLight(0x5a6e96,0x140f0b,.17);hemi1.userData.base=.17;sc.add(hemi1);
-    const moon1=new T.DirectionalLight(0x9fb4ff,.24);moon1.position.set(360-300,620,500-400);moon1.target.position.set(360,0,500);
+    const hemi1=new T.HemisphereLight(NIGHT.sky,NIGHT.gnd,NIGHT.hemi);hemi1.userData.base=NIGHT.hemi;sc.add(hemi1);
+    const moon1=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon1.position.set(360-300,620,500-400);moon1.target.position.set(360,0,500);
     const phone=matchMedia('(pointer:coarse)').matches;moon1.castShadow=true;moon1.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);
     Object.assign(moon1.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:50,far:1900});moon1.shadow.bias=-0.0008;sc.add(moon1,moon1.target);
     const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}

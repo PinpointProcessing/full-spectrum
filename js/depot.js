@@ -24,7 +24,7 @@ function depNight(){   // at the start (from waves.js's landing end, and a Conti
   depDark(pw);
 }
 function depDark(on){   // every lamp on the big map off (not only the front's), the floodlights and the searchlight dead, torches on
-  darkFront(on);
+  darkFront(on);if(typeof hemi!=='undefined'&&hemi&&MAPID==='out')hemi.userData.base=on?NIGHT.dark:NIGHT.hemi;   // (the grid down: the sky light dimmer, scene.js's NIGHT)
   for(const L of lamps){L.off=!!on;if(L.head)L.head.material.color.setHex(on?0x1c1f22:L.c);}
   if(on)for(const e of enemies)if(!e.dead&&!e.dog&&typeof torchOn==='function')torchOn(e);
 }

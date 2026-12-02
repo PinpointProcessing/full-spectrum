@@ -41,17 +41,18 @@ button.on{border-color:var(--warn);color:var(--warn)}
 #cv{pointer-events:none}
 #ov,#talk,#talk *{touch-action:none}
 #nogl{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--dim);z-index:3}
-#banner{position:absolute;top:66px;left:50%;transform:translate(-50%,-6px);z-index:2;font-family:var(--font-hud);font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:6px 12px;border-radius:4px;background:rgba(8,11,14,.86);border:1px solid var(--line);color:var(--text);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;width:max-content;max-width:calc(100% - 24px);text-align:center}
+#mid{position:absolute;left:0;right:0;top:var(--mid-top,66px);z-index:4;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;padding-inline:12px}#mid>*{pointer-events:auto}
+#banner{position:relative;transform:translateY(-6px);z-index:2;font-family:var(--font-hud);font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:6px 12px;border-radius:4px;background:rgba(8,11,14,.86);border:1px solid var(--line);color:var(--text);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;width:max-content;max-width:calc(100% - 24px);text-align:center}
 /* (max-content: centred with left:50%, it otherwise wrapped at half the screen's width) */
-#banner.show{opacity:1;transform:translate(-50%,0)}
+#banner.show{opacity:1;transform:none}#banner:not(.show){height:0;padding-block:0;border-width:0;overflow:hidden}
 #tl{position:absolute;left:8px;top:8px;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(calc(50% - 42px),240px);pointer-events:none}   /* clear of the ring at the top centre and its label */
 #tl.lvl{max-width:min(calc(50% - 68px),240px)}   /* and of the base's alert line under the ring, while it shows (layers.js's alertHud) */
 #tl>*{pointer-events:auto}
 #outChip{background:rgba(10,14,18,.88);color:#ffb36b;border-color:rgba(255,163,72,.45);font-variant-numeric:tabular-nums}   /* Level 3's comms and lights (waves.js) */
-#notice{position:absolute;left:50%;top:104px;transform:translateX(-50%);z-index:4;width:min(320px,calc(100% - 32px));display:grid;gap:3px;padding:9px 12px;border:1px solid rgba(255,163,72,.55);border-radius:6px;background:rgba(10,14,18,.92);box-shadow:0 4px 18px rgba(0,0,0,.55);text-align:center;cursor:pointer}
+#notice{position:relative;z-index:4;width:min(320px,100%);display:grid;gap:3px;padding:9px 12px;border:1px solid rgba(255,163,72,.55);border-radius:6px;background:rgba(10,14,18,.92);box-shadow:0 4px 18px rgba(0,0,0,.55);text-align:center;cursor:pointer}
 #notice b{font-family:var(--font-hud);font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#ffcf8a}
 #notice span{font-size:12px;line-height:1.35;color:var(--text)}
-#notice.in{animation:noticeIn .35s ease-out}@keyframes noticeIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+#notice.in{animation:noticeIn .35s ease-out}@keyframes noticeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 #savedChip{background:rgba(10,14,18,.88);color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
 #sndBtn{min-width:40px;padding:0 9px;display:inline-grid;place-items:center}
 #sndBtn svg{width:18px;height:18px;fill:currentColor}
@@ -192,7 +193,7 @@ button.on{border-color:var(--warn);color:var(--warn)}
 @keyframes alertPop{from{transform:scale(1.8);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes alertPulse{50%{stroke-width:4.5}}
 /* big centre messages: "All clear!" (grey-blue) and "Enemy inbound!" (red), fading in and out */
-#bigText{position:absolute;left:0;right:0;top:32%;z-index:3;text-align:center;pointer-events:none;font-family:var(--font-hud);font-weight:700;font-size:34px;letter-spacing:.14em;text-transform:uppercase;opacity:0;padding-inline:12px}
+#bigText{position:absolute;left:0;right:0;top:40%;z-index:3;text-align:center;pointer-events:none;font-family:var(--font-hud);font-weight:700;font-size:34px;letter-spacing:.14em;text-transform:uppercase;opacity:0;padding-inline:12px}
 #bigText.clear{color:#bccddd;text-shadow:0 0 2px #000,0 0 3px #000,0 2px 10px rgba(0,0,0,.9),0 0 22px rgba(140,170,200,.55);animation:bigFade 2.6s ease-in-out forwards}
 #bigText.inbound{color:#ff4a3a;text-shadow:0 0 2px #000,0 0 3px #000,0 2px 10px rgba(0,0,0,.9),0 0 22px rgba(255,60,40,.7);animation:bigFade 2.6s ease-in-out forwards}
 @keyframes bigFade{0%{opacity:0;transform:scale(.96)}18%{opacity:1;transform:scale(1)}68%{opacity:1}100%{opacity:0}}
@@ -471,3 +472,35 @@ body.depcine #banner,body.depcine #status{visibility:hidden}
 .intro-ops{margin:6px 0 10px;padding-left:20px;display:grid;gap:6px;line-height:1.45}
 .intro-ops li::marker{color:var(--warn,#ffcf4a);font-weight:700}
 .intro-tip{opacity:.8;font-size:.95em}
+
+/* the top bar on a phone (since v127): the game's name fits, its small second line gone */
+@media (max-width:520px){.title{font-size:12px;letter-spacing:.07em}.title small{display:none}}
+
+/* ---------- the title screen (since v127, the look pass): a night chart behind the card (a grid fading out, a slow radar sweep,
+   thin rain), the game's name as a logo with its emblem (a crescent moon in a reticle), the three targets as numbered rows, and one
+   strong Start button. No pictures: all of it CSS, so it costs a phone nothing. ---------- */
+#intro{background:radial-gradient(120% 75% at 50% 0%,#14304a 0%,#0b1824 42%,#05080b 100%);backdrop-filter:none;isolation:isolate}
+#intro::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(130,180,220,.06) 0 1px,transparent 1px 36px),repeating-linear-gradient(90deg,rgba(130,180,220,.06) 0 1px,transparent 1px 36px);
+  -webkit-mask-image:radial-gradient(95% 70% at 50% 25%,#000 25%,transparent 100%);mask-image:radial-gradient(95% 70% at 50% 25%,#000 25%,transparent 100%)}
+#intro::after{content:"";position:fixed;left:50%;top:22%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;z-index:-1;pointer-events:none;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(94,200,255,0) 0%,rgba(94,200,255,.075) 1.5%,rgba(94,200,255,0) 16%,rgba(94,200,255,0) 100%);animation:introSweep 9s linear infinite}
+@keyframes introSweep{to{transform:rotate(360deg)}}
+#intro>.card{background:rgba(9,14,19,.78);border-color:rgba(120,160,190,.22);box-shadow:0 18px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.04);padding:22px 18px 18px;gap:13px;
+  background-image:repeating-linear-gradient(104deg,rgba(190,220,255,.035) 0 1px,transparent 1px 23px);background-size:46px 240px;animation:introRain 1.1s linear infinite}
+@keyframes introRain{to{background-position:-46px 240px}}
+#intro .logo{display:grid;justify-items:center;text-align:center;gap:6px;padding-bottom:10px;border-bottom:1px solid rgba(255,207,74,.28)}
+#intro .emblem{width:54px;height:54px;color:var(--warn);filter:drop-shadow(0 0 10px rgba(255,207,74,.35))}
+#intro .logo .eyebrow{letter-spacing:.22em;font-size:10.5px}
+#intro .logo h1{font-size:clamp(28px,9.4vw,44px);line-height:1;letter-spacing:.14em;margin-right:-.14em;color:#eef4f8;text-shadow:0 2px 0 #000,0 0 26px rgba(94,200,255,.28)}
+#intro .logo h1 span{color:var(--warn)}
+#intro .intro-ops{list-style:none;padding:0;counter-reset:op;gap:7px}
+#intro .intro-ops li{counter-increment:op;display:block;position:relative;padding:8px 10px 8px 46px;min-height:44px;border:1px solid rgba(120,160,190,.16);border-radius:6px;background:rgba(18,26,33,.6);font-size:13.5px;line-height:1.4}
+#intro .intro-ops li::before{content:counter(op);position:absolute;left:10px;top:9px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--warn);color:var(--warn);font-family:var(--font-hud);font-weight:700;font-size:13px}
+#intro .intro-ops li b{display:block;font-family:var(--font-hud);letter-spacing:.1em;text-transform:uppercase;font-size:12.5px;color:#eef4f8}
+#intro .go{min-height:54px;font-size:16px;letter-spacing:.18em;border:none;color:#1b1304;background:linear-gradient(#ffd766,#f0a63a);box-shadow:0 0 0 1px rgba(255,220,130,.5),0 8px 26px rgba(255,170,50,.28);transition:transform .08s}
+#intro .go:hover:not(:disabled){filter:brightness(1.06)}#intro .go:active{transform:translateY(1px) scale(.99)}
+@media (prefers-reduced-motion: reduce){#intro::after,#intro>.card{animation:none}}
+/* buttons everywhere: a little depth */
+button{background-image:linear-gradient(rgba(255,255,255,.035),rgba(0,0,0,.08))}
+#stage{box-shadow:0 0 0 1px rgba(120,160,190,.12)}

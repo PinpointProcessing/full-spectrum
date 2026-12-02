@@ -89,6 +89,7 @@ function paintL2Ground(g){
   g.save();g.beginPath();g.rect(300,492,70,6);g.clip();g.fillStyle='rgba(228,182,40,.8)';for(let x=290;x<380;x+=10){g.beginPath();g.moveTo(x,498);g.lineTo(x+5,498);g.lineTo(x+12,492);g.lineTo(x+7,492);g.fill();}g.restore();
   // scorched ground round the fire
   blot(236,640,26,.5);
+  groundDecals(g,903,X,Y,X+w,Y+h-150);   // (wear: post.js)
   // puddles catching the light
   for(let i=0;i<32;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-170),rx=8+r()*26,ry=5+r()*12;puddle(g,'col',x,y,rx,ry,r()*3);}
 }
@@ -107,7 +108,7 @@ function buildLevel2(){
   disposeL2();
   const objsL=l2Objects();
   L2={objs:objsL,lamps:L2_LAMPS.map(l=>Object.assign({},l)),hq:[],scene:null,lights:null,canvas:null,tex:null,camp:[],chk:[],gate:[],yard:[],hall:[],ctrl:[]};
-  const sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,0.0004);L2.scene=sc;
+  const sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,NIGHT.fogK);L2.scene=sc;
   const fc=document.createElement('canvas');fc.width=Math.round((L2B.x1-L2B.x0)*L2S);fc.height=Math.round((L2B.y1-L2B.y0)*L2S);
   paintL2Ground(fc.getContext('2d'));
   const tex=new T.CanvasTexture(fc);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;L2.canvas=fc;L2.tex=tex;
@@ -119,7 +120,7 @@ function buildLevel2(){
     ground.rotation.x=-Math.PI/2;ground.position.set((L2B.x0+L2B.x1)/2,0,(L2B.y0+L2B.y1)/2);ground.receiveShadow=true;sc.add(ground);
     const om=new T.MeshStandardMaterial({color:0x1c1f22,roughness:1}),E=2500;   // dark ground beyond the west and north edges
     for(const[x0,z0,x1,z1]of[[-E,L2B.y0-E,L2B.x1+E,L2B.y0],[-E,L2B.y0,L2B.x0,830]]){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);sc.add(m);}
-    const wm=new T.MeshStandardMaterial({color:0x0a141b,roughness:.12,metalness:.7});   // the sea: south, and the bay running off the east edge
+    const wm=waterMat();   // the sea: south, and the bay running off the east edge
     const sea=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),wm);sea.rotation.x=-Math.PI/2;sea.position.set((L2B.x0+L2B.x1)/2,.15,830+E/2);sea.receiveShadow=true;sc.add(sea);
     const bay=new T.Mesh(new T.PlaneGeometry(E,830-500+.1),wm);bay.rotation.x=-Math.PI/2;bay.position.set(900+E/2,.15,(500+830)/2);sc.add(bay);
     const bayN=new T.Mesh(new T.PlaneGeometry(E,600),om);bayN.rotation.x=-Math.PI/2;bayN.position.set(1000+E/2,-.3,200);sc.add(bayN);
@@ -132,11 +133,11 @@ function buildLevel2(){
     const poleM=new T.MeshStandardMaterial({color:0x1d2124,roughness:.6,metalness:.6});
     for(const L of L2.lamps){
       if(L.fire){const fl=new T.Mesh(new T.ConeGeometry(4.2,7,8,1,true),new T.MeshBasicMaterial({color:0xff7a2a,transparent:true,opacity:.75,toneMapped:false,depthWrite:false}));fl.position.set(L.x-7,13.5,L.y);sc.add(fl);L.flame=fl;continue;}   // flames over the fire barrel
-      const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);L.head=hd;
+      const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);L.head=hd;if(!L.fire)lampGlow(L,sc);
       if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);
     }
-    const hemi2=new T.HemisphereLight(0x5a6e96,0x140f0b,.17);hemi2.userData.base=.17;sc.add(hemi2);
-    const moon2=new T.DirectionalLight(0x9fb4ff,.24);moon2.position.set(500-300,620,400-400);moon2.target.position.set(500,0,400);
+    const hemi2=new T.HemisphereLight(NIGHT.sky,NIGHT.gnd,NIGHT.hemi);hemi2.userData.base=NIGHT.hemi;sc.add(hemi2);
+    const moon2=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon2.position.set(500-300,620,400-400);moon2.target.position.set(500,0,400);
     const phone=matchMedia('(pointer:coarse)').matches;moon2.castShadow=true;moon2.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);
     Object.assign(moon2.shadow.camera,{left:-720,right:720,top:720,bottom:-720,near:50,far:2000});moon2.shadow.bias=-0.0008;sc.add(moon2,moon2.target);
     const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}
@@ -222,7 +223,7 @@ function l2Acts(){
 function powerDown(u){
   if(l2.powerDown)return;l2.powerDown=true;l2.darkT=simT;
   for(const L of L2.lamps){if(L.fire)continue;L.off=true;if(L.head)L.head.material.color.setHex(0x1c1f22);}
-  if(L2.lights&&L2.lights.hemi){L2.lights.hemi.userData.base=.1;}
+  if(L2.lights&&L2.lights.hemi){L2.lights.hemi.userData.base=NIGHT.dark;}
   shake(.4);if(typeof sfxSiren==='function')sfxSiren();
   callout(u,'Power’s out',C.good);bigText('Lights out','inbound');
   // the guards who are left: torches on, seeing less and shooting worse in the dark; the station's own hunt round the control

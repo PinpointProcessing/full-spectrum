@@ -113,10 +113,34 @@ function puddle(c,kind,x,y,rx,ry,a){
   const path=sc=>{c.beginPath();for(let lobe=0;lobe<3;lobe++){const ox=lobe?(h(lobe)-.5)*rx*1.1:0,oy=lobe?(h(lobe+3)-.5)*ry*.9:0,s=(lobe?.42+h(lobe+6)*.3:1)*sc,p1=h(9+lobe)*6.3,p2=h(12+lobe)*6.3;
     for(let i=0;i<=30;i++){const t=i/30*Math.PI*2,w=1+.16*Math.sin(3*t+p1)+.09*Math.sin(5*t+p2)+.05*Math.sin(9*t+p1*2);const px=ox+Math.cos(t)*rx*s*w,py=oy+Math.sin(t)*ry*s*w;i?c.lineTo(px,py):c.moveTo(px,py);}c.closePath();}};
   c.save();c.translate(x,y);c.rotate(a);
-  c.fillStyle=kind==='col'?'rgba(8,11,14,.2)':'rgb(112,112,112)';path(1.32);c.fill();   // the damp ring
-  c.fillStyle=kind==='col'?'rgba(5,8,11,.55)':'rgb(30,30,30)';path(1);c.fill();          // standing water
+  // (since v127: under the moonlit sky standing water is a pale sheen with a darker damp ring, not the dark blot it was)
+  c.fillStyle=kind==='col'?'rgba(8,13,20,.16)':'rgb(112,112,112)';path(1.32);c.fill();   // the damp ring
+  c.fillStyle=kind==='col'?'rgba(104,140,186,.15)':'rgb(30,30,30)';path(1);c.fill();          // standing water
+  if(kind==='col'){c.fillStyle='rgba(170,200,235,.07)';path(.55);c.fill();}                 // the sky in the middle of it
   c.restore();
 }
+// wear on a painted ground (since v127, the look pass: the ground was one flat grey): cracks, patched squares, oil stains, tyre
+// marks and the odd drain cover, scattered over a rectangle from a seed of its own (the painters' own random numbers, which
+// the colour and roughness pictures share, are left alone). Subtle: it's read as texture, not as things.
+function groundDecals(g,seed,x0,y0,x1,y1){
+  const r=rng(seed),w=x1-x0,h=y1-y0,A=w*h,R=(a,b)=>a+r()*(b-a);
+  g.save();g.beginPath();g.rect(x0,y0,w,h);g.clip();
+  for(let i=0;i<A/42000;i++){const x=R(x0,x1),y=R(y0,y1),pw=R(18,60),ph=R(14,44);g.fillStyle=r()<.6?`rgba(0,0,0,${R(.06,.13).toFixed(3)})`:`rgba(255,255,255,${R(.02,.045).toFixed(3)})`;g.fillRect(x,y,pw,ph);
+    g.strokeStyle='rgba(0,0,0,.14)';g.lineWidth=.6;g.strokeRect(x+.3,y+.3,pw-.6,ph-.6);}                                     // patched squares
+  g.lineCap='round';g.lineJoin='round';
+  for(let i=0;i<A/7000;i++){let x=R(x0,x1),y=R(y0,y1),a=R(0,6.28);g.beginPath();g.moveTo(x,y);const n=3+(r()*5|0);
+    for(let k=0;k<n;k++){a+=R(-.9,.9);const d=R(4,13);x+=Math.cos(a)*d;y+=Math.sin(a)*d;g.lineTo(x,y);if(r()<.25){g.moveTo(x,y);const b=a+R(.6,1.3)*(r()<.5?-1:1),e=R(3,8);g.lineTo(x+Math.cos(b)*e,y+Math.sin(b)*e);g.moveTo(x,y);}}
+    g.strokeStyle=`rgba(0,0,0,${R(.2,.38).toFixed(3)})`;g.lineWidth=R(.45,.9);g.stroke();}                                   // cracks
+  for(let i=0;i<A/26000;i++){const x=R(x0,x1),y=R(y0,y1),rad=R(3,10);g.save();g.translate(x,y);g.rotate(R(0,3.14));g.scale(1,R(.5,.9));
+    const gr=g.createRadialGradient(0,0,0,0,0,rad);gr.addColorStop(0,`rgba(8,7,6,${R(.3,.5).toFixed(3)})`);gr.addColorStop(.6,'rgba(10,9,8,.18)');gr.addColorStop(1,'rgba(10,9,8,0)');g.fillStyle=gr;g.beginPath();g.arc(0,0,rad,0,7);g.fill();g.restore();}   // oil stains
+  for(let i=0;i<A/90000;i++){const x=R(x0,x1),y=R(y0,y1),a=R(0,6.28),len=R(40,110),bend=R(-.012,.012);g.strokeStyle=`rgba(0,0,0,${R(.1,.2).toFixed(3)})`;g.lineWidth=2.2;
+    for(const o of[-7,7]){g.beginPath();for(let t=0;t<=len;t+=6){const aa=a+bend*t,px=x+Math.cos(a+bend*t/2)*t-Math.sin(aa)*o,py=y+Math.sin(a+bend*t/2)*t+Math.cos(aa)*o;t?g.lineTo(px,py):g.moveTo(px,py);}g.stroke();}}   // tyre marks
+  for(let i=0;i<A/160000;i++){const x=R(x0+10,x1-10),y=R(y0+10,y1-10);g.fillStyle='rgba(14,16,18,.7)';g.beginPath();g.arc(x,y,4.2,0,7);g.fill();g.strokeStyle='rgba(120,126,132,.35)';g.lineWidth=.8;g.beginPath();g.arc(x,y,4.2,0,7);g.stroke();
+    g.strokeStyle='rgba(0,0,0,.5)';g.lineWidth=.5;for(const k of[-2,0,2]){g.beginPath();g.moveTo(x-3,y+k);g.lineTo(x+3,y+k);g.stroke();}}   // drain covers
+  g.restore();
+}
+// the water of every map (since v127): dark blue with the sky in it, not near-black
+function waterMat(){const m=new T.MeshStandardMaterial({color:0x0b1c2b,roughness:.24,metalness:.5}),env=nightEnv();if(env){m.envMap=env;m.envMapIntensity=.1;}return m;}
 // the night the wet ground reflects: dark all round, a few dim lamp glows and a cold patch of sky (puddles show them as
 // glints; there was nothing to reflect, so they looked flat). The lights sit inside a dark dome: an empty background in a
 // scene made into a reflection map came out white here.
@@ -124,15 +148,15 @@ let NIGHT_ENV;
 function nightEnv(){
   if(NIGHT_ENV!==undefined)return NIGHT_ENV;NIGHT_ENV=null;
   try{const sc=new T.Scene(),add=(c,k,x,y,z,r)=>{const m=new T.Mesh(new T.SphereGeometry(r,12,8),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k)}));m.position.set(x,y,z);sc.add(m);};
-    sc.add(new T.Mesh(new T.SphereGeometry(90,32,16),new T.MeshBasicMaterial({color:0x05070a,side:T.BackSide})));
-    add(0x1a2230,1,0,70,0,40);   // the overcast sky, faintly lit
+    sc.add(new T.Mesh(new T.SphereGeometry(90,32,16),new T.MeshBasicMaterial({color:0x1c2c44,side:T.BackSide})));
+    add(0x5a7eb0,1,0,60,-20,62);   // the moonlit overcast (since v127: puddles show the sky, not a black hole)
     for(const[c,k,x,y,z,r]of[[0xffb060,2.4,-42,34,-48,4],[0xffc27a,2,52,30,24,3.5],[0xffa850,1.8,14,46,58,3.5],[0xff9a40,1.6,-58,24,30,3],[0xd8e6ff,1.5,-18,62,-20,5]])add(c,k,x,y,z,r);
     const pm=new T.PMREMGenerator(renderer);NIGHT_ENV=pm.fromScene(sc,.035).texture;pm.dispose();}catch(e){NIGHT_ENV=null;}
   return NIGHT_ENV;
 }
 // a ground plane's material (laid flat: its u along +x, v along -z): tiles of `tile` units, bumps of strength k (none on
 // standing water: a puddle is a flat mirror; its bumps made it glitter)
-function wetGround(mat,w,h,tile=24,k=.6){
+function wetGround(mat,w,h,tile=24,k=.34){   // (k .6 until v127: under the brighter night the bumps read as crumpled paper)
   const U={uDetN:{value:detailNormalTex()},uDetRep:{value:new T.Vector2(w/tile,h/tile)},uDetK:{value:k}};
   mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uDetN;uniform vec2 uDetRep;uniform float uDetK;')

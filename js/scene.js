@@ -2,7 +2,13 @@
 /* 3D scene: renderer, camera, world meshes, lights, soldier models, per-frame render.
    Everything that needs THREE is created in initGL() so main.js can bail out cleanly without WebGL. */
 const T=window.THREE;
-const FOG=0x06090d;
+// The night's look (since v127; Bryan, after v126: "improve the overall look to make it look like a decent Indy game"). It was a
+// near-black night the lamps and torches carved (v64's feel plan): on a phone most of the screen was black and the level's shape
+// didn't read. Now a moonlit night: a blue sky light strong enough to show the ground, walls and props, a cool moon that throws
+// shadows, a blue haze for depth; the lamps' warm pools and the torches sit on top of it. `dark`: the sky light once the power's
+// cut (Hollis Station after its panel, Depot 9 with the grid down): dimmer and colder, still readable.
+const NIGHT={sky:0x7f9fe0,gnd:0x222b3d,hemi:.56,dark:.4,moon:0xb4c8ff,moonK:.85,fog:0x0c1622,fogK:.00028};
+const FOG=NIGHT.fog;
 let renderer,scene,camera,_v,_o,_d,gtex,rtex,SG;
 function initGL(){
   if(!T)return false;
@@ -14,7 +20,7 @@ function initGL(){
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;   // plain PCF: soft shadows cost too much on a phone
   scene=new T.Scene();
-  scene.background=new T.Color(FOG);scene.fog=new T.FogExp2(FOG,0.00042);
+  scene.background=new T.Color(FOG);scene.fog=new T.FogExp2(FOG,NIGHT.fogK);
   camera=new T.PerspectiveCamera(34,1,10,6000);
   _v=new T.Vector3();_o=new T.Vector3();_d=new T.Vector3();
   gtex=new T.CanvasTexture(gcan);rtex=new T.CanvasTexture(rcan);
@@ -170,6 +176,7 @@ function drawGround(){
   for(let y=TOP;y<=H;y+=75){g.beginPath();g.moveTo(0,y+.5);g.lineTo(W,y+.5);g.stroke();}
   for(let i=0;i<15000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.07)':'rgba(0,0,0,.22)';g.fillRect(r()*W,TOP+r()*MH,r()*1.6+.4,r()*1.6+.4);}
   for(let i=0;i<60;i++){const x=r()*W,y=TOP+r()*MH,rad=8+r()*34,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,'rgba(0,0,0,.4)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();}
+  groundDecals(g,901,0,TOP,W,H);   // (wear: post.js)
   for(let i=0;i<56;i++){   // puddles: darker, and smooth enough to catch the lamps
     const x=20+r()*(W-40),y=TOP+20+r()*(MH-40),rx=10+r()*32,ry=6+r()*16,a=r()*Math.PI;
     puddle(g,'col',x,y,rx,ry,a);puddle(q,'rough',x,y,rx,ry,a);
@@ -385,16 +392,16 @@ function buildWorld(){
      list.forEach(([x,y],i)=>{o.position.set(x,.8,y);o.updateMatrix();m.setMatrixAt(i,o.matrix);});scene.add(m);};
    mk(0xcfe2ff,pts.filter(p=>!p[2]));mk(0xffb347,pts.filter(p=>p[2]));}
   // the ground beyond the map: four strips round it (not one big plane under it, so the moat stays bottomless)
-  {const om=new T.MeshStandardMaterial({color:0x1c1f22,roughness:1}),E=2500;BEYOND_E.length=0;
+  {const om=new T.MeshStandardMaterial({color:0x23282c,roughness:1}),E=2500;BEYOND_E.length=0;
    for(const[x0,z0,x1,z1]of[[-E,TOP-E,W,TOP],[W,TOP-E,W+E,TOP],[-E,H,W+E,H+E],[-E,TOP,0,H],[W,TOP,W+E,H]]){const cut=x0>=W||z1<=TOP,m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),cut?om.clone():om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);scene.add(m);
      if(cut){m.userData.box=[x0,z0,x1,z1];BEYOND_E.push(m);}}}   // (the two east of the map and the one north of it: road.js cuts the lake and the sea out of them once the road east is open, beyondCut; they covered its water till v113, the north one since v115)
   // the sky (since v115): a dome round the camera, dark overhead with a little light low down, so the horizon shows at night where
   // the far water (road.js's, fading into that light) meets it; render keeps it on the camera and lights it with the lightning
   {const tex=canvasTex(8,1024,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);
-     for(const[t,c]of[[0,'#04070b'],[.3,'#060a0f'],[.4,'#0a1017'],[.45,'#121a22'],[.48,'#1a232d'],[.497,'#222c37'],[.5,'#26303b'],[.52,'#1c242e'],[.56,'#0c1116'],[1,'#06090d']])g.addColorStop(t,c);x.fillStyle=g;x.fillRect(0,0,w,h);});
+     for(const[t,c]of[[0,'#070d16'],[.3,'#0a1420'],[.4,'#10202f'],[.45,'#1a2f42'],[.48,'#243c52'],[.497,'#2c475f'],[.5,'#304c66'],[.52,'#213547'],[.56,'#0f1c2a'],[1,'#0c1622']])g.addColorStop(t,c);x.fillStyle=g;x.fillRect(0,0,w,h);});
    tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;SKY=new T.Mesh(new T.SphereGeometry(5000,24,32),new T.MeshBasicMaterial({map:tex,side:T.BackSide,fog:false,depthWrite:false}));SKY.renderOrder=-10;SKY.frustumCulled=false;scene.add(SKY);}
   // the dock: glossy black water running off the map's south-west corner, a wooden pier with bollards, and the dinghy the squad lands in (landing in state.js)
-  const water=new T.Mesh(new T.PlaneGeometry(420,330),new T.MeshStandardMaterial({color:0x0a141b,roughness:.12,metalness:.7}));
+  const water=new T.Mesh(new T.PlaneGeometry(420,330),waterMat());
   water.rotation.x=-Math.PI/2;water.position.set(175-210,.15,DOCK.quay+165);water.receiveShadow=true;scene.add(water);
   {const pr=DOCK.pier,wm=texMat(woodTex,1,2,{color:0x7a6248,roughness:.9});
    addMesh(new T.BoxGeometry(pr.w,1.2,pr.h+4),wm,pr.x+pr.w/2,.6,pr.y+pr.h/2-2);
@@ -404,7 +411,7 @@ function buildWorld(){
   // the canal: glossy water, the main bridge (a concrete deck with railings), the sewer pipe in the west (a crawl-sized
   // concrete pipe with low headwalls; it fades while a soldier is inside, see render) and the broken rail bridge (two rails
   // on a twisted girder with gaps)
-  {const cw2=CANAL.y1-CANAL.y0,wm=new T.MeshStandardMaterial({color:0x0a141b,roughness:.12,metalness:.7});
+  {const cw2=CANAL.y1-CANAL.y0,wm=waterMat();
    const cv=new T.Mesh(new T.PlaneGeometry(W+400,cw2),wm);cv.rotation.x=-Math.PI/2;cv.position.set(W/2,.15,(CANAL.y0+CANAL.y1)/2);cv.receiveShadow=true;scene.add(cv);CANAL_PLANE=cv;   // (it stops at the shore once the road east is open: road.js's canalEnd)
    const bw=MAINBR.x1-MAINBR.x0,conc=new T.MeshStandardMaterial({color:0x7d7f7a,roughness:.9}),rail=new T.MeshStandardMaterial({color:0x2a2e33,roughness:.6,metalness:.5});
    addMesh(new T.BoxGeometry(bw,2,cw2+14),conc,(MAINBR.x0+MAINBR.x1)/2,1,(CANAL.y0+CANAL.y1)/2);
@@ -424,7 +431,7 @@ function buildWorld(){
    for(let k=0;k<6;k++){if(k===2)continue;const z=CANAL.y0-4+k*(cw2+8)/6;const m=addMesh(new T.BoxGeometry(rw,2,(cw2+8)/6-2),steel,(RAILBR.x0+RAILBR.x1)/2,1+(k===3?-1.2:0),z+(cw2+8)/12);m.rotation.z=k===3?.12:0;}
    for(const x of[RAILBR.x0+8,RAILBR.x1-8])addMesh(new T.BoxGeometry(1.4,1.4,cw2+8),rail,x,2.6,(CANAL.y0+CANAL.y1)/2);}
 
-  const wallMat=texMat(corrTex,1,1,{color:0x59616a,roughness:.65,metalness:.35});
+  const wallMat=texMat(corrTex,1,1,{color:0x59616a,roughness:.65,metalness:.35}),wallCap=new T.MeshStandardMaterial({color:0x5f6a74,roughness:.85,metalness:.1});
   const concrete=new T.MeshStandardMaterial({color:0x8d8e8a,roughness:.95});
   const darkMetal=new T.MeshStandardMaterial({color:0x2a2e33,roughness:.6,metalness:.5});
   const bagGeo=new T.SphereGeometry(1,10,6);
@@ -441,12 +448,21 @@ function buildWorld(){
         const m2=texMat(corrTex,len/7,1,{color:new T.Color(o.col).offsetHSL(.09,-.05,.06),roughness:.6,metalness:.35});
         addMesh(new T.BoxGeometry(len-2,26,th),m2,cx,39,cz,ry);
       }
-      const endM=new T.MeshStandardMaterial({color:new T.Color(o.col).multiplyScalar(.55),roughness:.7,metalness:.3});
-      const de=hz?[cx+len/2+.4,cz]:[cx,cz+len/2+.4];
-      addMesh(new T.BoxGeometry(hz?1:th-2,24,hz?th-2:1),endM,de[0],12,de[1]);
+      // (since v127, the look pass: a container reads as one: corner posts and rails in a darker shade of its paint, two doors
+      //  with lock rods at one end, a blank end panel at the other; all of it one merged mesh a material, road.js's meshBatch)
+      {const B=meshBatch(),fr=new T.MeshStandardMaterial({color:new T.Color(o.col).multiplyScalar(.62),roughness:.65,metalness:.4}),rod=darkMetal;
+       const along=(a,y,c,w,h,d,m)=>hz?B.box(m,w,h,d,cx+a,y,cz+c):B.box(m,d,h,w,cx+c,y,cz+a);   // a box at `a` along its length, `c` across it
+       for(let lv=0;lv<(o.stack||1);lv++){const y0=lv*26,L=len-(lv?2:0),fm=lv?new T.MeshStandardMaterial({color:new T.Color(o.col).offsetHSL(.09,-.05,.06).multiplyScalar(.62),roughness:.65,metalness:.4}):fr;
+         for(const sa of[-1,1])for(const sc of[-1,1])along(sa*(L/2-.6),y0+13,sc*(th/2-.6),1.8,26.4,1.8,fm);          // corner posts
+         for(const sc of[-1,1]){along(0,y0+25.6,sc*(th/2-.5),L,1.2,1.6,fm);along(0,y0+.8,sc*(th/2-.5),L,1.6,1.6,fm);}   // top and bottom rails
+         along(L/2+.3,y0+13,0,.8,24,th-3,fm);                                                                        // the doors' end: the two leaves
+         along(L/2+.75,y0+13,0,.5,24.4,.5,rod);for(const sc of[-1,1])for(const k of[.2,.36])along(L/2+.85,y0+13,sc*th*k,.45,22,.45,rod);   // their lock rods
+         along(-L/2-.3,y0+13,0,.8,24,th-3,fm);}                                                                      // the blank end
+       for(const m of B.flush(scene)){(o.meshes=o.meshes||[]).push(m);}}
     }else if(o.kind==='wall'){
       const m=texMat(corrTex,len/5,1,{color:0x59616a,roughness:.65,metalness:.35});
       addMesh(new T.BoxGeometry(len,24,th),m,cx,12,cz,ry);
+      addMesh(new T.BoxGeometry(len+1.2,3.2,th+1.2),concrete,cx,1.6,cz,ry);addMesh(new T.BoxGeometry(len+.8,1.4,th+.8),wallCap,cx,24.7,cz,ry);   // (since v127: a concrete footing and a pale cap: a building's outline reads from above)
     }else if(o.kind==='window'){
       addMesh(new T.BoxGeometry(len,9,th),concrete,cx,4.5,cz,ry);
       addMesh(new T.BoxGeometry(len,5,th),wallMat,cx,21.5,cz,ry);
@@ -474,6 +490,22 @@ function buildWorld(){
     }else if(o.kind==='rack'){
       const m=texMat(shelfTex,len/80,1,{roughness:.8});
       addMesh(new T.BoxGeometry(len,20,th),m,cx,10,cz,ry);
+    }else if(o.kind==='truck'&&!o.van){
+      // (since v127: a cargo truck, not a box on wheels: a cab with a windscreen, side windows, a bumper and lamps, a canvas tilt
+      //  on hoops over the bed, mudguards, six wheels with hubs; its nose to the north; merged, a mesh a material)
+      const B=meshBatch(),paint=new T.MeshStandardMaterial({color:o.col,roughness:.7,metalness:.3}),cabM=new T.MeshStandardMaterial({color:new T.Color(o.col).multiplyScalar(1.2),roughness:.6,metalness:.3}),
+        tilt=new T.MeshStandardMaterial({color:new T.Color(o.col).offsetHSL(.02,-.1,-.06),roughness:.95}),glass=new T.MeshStandardMaterial({color:0x0e1a24,roughness:.12,metalness:.7}),tyre=new T.MeshStandardMaterial({color:0x101113,roughness:.9}),
+        hub=new T.MeshStandardMaterial({color:0x6c7278,roughness:.5,metalness:.6}),lampM=new T.MeshBasicMaterial({color:0xffe9b0,toneMapped:false}),redM=new T.MeshBasicMaterial({color:0x7a1510,toneMapped:false});
+      const w=o.w,L=o.h,z0=o.y,cabL=24,bedL=L-cabL-2;
+      B.box(darkMetal,w-10,3,L-4,cx,7,cz);                                              // the chassis
+      B.box(cabM,w-4,13,cabL-2,cx,15,z0+cabL/2+1);B.box(cabM,w-6,3,cabL-8,cx,22.6,z0+cabL/2+3);   // the cab and its roof
+      B.box(glass,w-8,6,.6,cx,18,z0+1.6);for(const s of[-1,1])B.box(glass,.6,5,9,cx+s*(w/2-1.8),18,z0+cabL/2);   // windscreen, side windows
+      B.box(darkMetal,w-2,3,2.4,cx,8,z0+.6);for(const s of[-1,1]){B.box(lampM,4,2.4,.8,cx+s*(w/2-6),11.4,z0+.2);B.box(redM,3,2,.6,cx+s*(w/2-5),10,z0+L-.2);}   // bumper, headlamps, tail lamps
+      B.box(paint,w,4,bedL,cx,10.5,z0+cabL+2+bedL/2);for(const s of[-1,1])B.box(paint,1.4,6,bedL,cx+s*(w/2-.7),15.5,z0+cabL+2+bedL/2);B.box(paint,w,6,1.4,cx,15.5,z0+L-.7);   // the bed and its boards
+      B.box(tilt,w-1,12,bedL-2,cx,24,z0+cabL+2+bedL/2);B.box(tilt,w-9,3,bedL-2,cx,31,z0+cabL+2+bedL/2);for(let k=0;k<4;k++)B.box(darkMetal,w+.4,.8,.8,cx,30.2,z0+cabL+6+k*(bedL-8)/3);   // the canvas tilt on its hoops
+      for(const z of[z0+12,z0+L-12,z0+L-24])for(const s of[-1,1]){const g=new T.CylinderGeometry(5.2,5.2,4.4,14);g.rotateZ(Math.PI/2);B.geo(tyre,g,cx+s*(w/2-1.4),5.2,z);const h=new T.CylinderGeometry(2.4,2.4,4.8,10);h.rotateZ(Math.PI/2);B.geo(hub,h,cx+s*(w/2-1.4),5.2,z);
+        B.box(paint,5,1.2,13,cx+s*(w/2-2),11,z);}                                       // wheels, hubs, mudguards
+      for(const m of B.flush(scene))(o.meshes=o.meshes||[]).push(m);
     }else if(o.kind==='truck'){
       const body=new T.MeshStandardMaterial({color:o.col,roughness:.7,metalness:.3});
       const cabM=new T.MeshStandardMaterial({color:new T.Color(o.col).multiplyScalar(1.25),roughness:.6,metalness:.3});
@@ -670,14 +702,14 @@ function buildWorld(){
   }
 
   // lights
-  hemi=new T.HemisphereLight(0x5a6e96,0x140f0b,.17);hemi.userData.base=.17;scene.add(hemi);   // a dark night: the lamps and torches carve it (docs/feel-plan.md)
-  moon=new T.DirectionalLight(0x9fb4ff,.24);moon.position.set(FIT.w/2-300,620,FIT.h/2-400);moon.target.position.set(FIT.w/2,0,FIT.h/2);   // follows the camera (render)
+  hemi=new T.HemisphereLight(NIGHT.sky,NIGHT.gnd,NIGHT.hemi);hemi.userData.base=NIGHT.hemi;scene.add(hemi);   // a moonlit night (NIGHT, above)
+  moon=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon.position.set(FIT.w/2-300,620,FIT.h/2-400);moon.target.position.set(FIT.w/2,0,FIT.h/2);   // follows the camera (render)
   const phone=matchMedia('(pointer:coarse)').matches;moon.castShadow=true;moon.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);   // a smaller shadow map on phones
   Object.assign(moon.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:50,far:1900});moon.shadow.bias=-0.0008;
   scene.add(moon,moon.target);
   const poleM=new T.MeshStandardMaterial({color:0x1d2124,roughness:.6,metalness:.6});
   for(const L of lamps){   // the lamp heads and poles; their light comes from the shared pool (lampLights)
-    const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);scene.add(hd);L.head=hd;
+    const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);scene.add(hd);L.head=hd;lampGlow(L,scene);
     if(L.pole)addMesh(new T.CylinderGeometry(1.2,1.6,L.h+2,8),poleM,L.x,(L.h+2)/2,L.y);
   }
   for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);scene.add(p);lampPool.push(p);}
@@ -767,6 +799,7 @@ function makeDinghy(){
   scene.add(g);return g;
 }
 function syncUnits(t){
+  if(typeof figInkFrame==='function')figInkFrame();
   for(const u of units){
     const m=u.m;if(!m)continue;
     const pk=peekOf(u);u.lx+=((pk?pk.x-u.x:0)-u.lx)*.25;u.ly+=((pk?pk.y-u.y:0)-u.ly)*.25;  // step out to the lean spot and back
@@ -783,7 +816,17 @@ function syncUnits(t){
   }
   for(const s of extraFigs)if(s.m&&s.m.g.parent){s.m.g.position.set(s.x,s.elev||0,s.y);s.m.g.rotation.y=-s.ang;figAnimate(s,s.m);}   // (Level 1's wounded scout)
 }
+// a lamp's light in the wet air (since v127, the look pass): a soft cone from its head down to a pool on the ground, drawn
+// additively so it glows through the bloom; hidden while the lamp's off (lampLights). One shared gradient, a material a colour.
+let LAMP_GLOW_TEX=null;const LAMP_GLOW_MAT=new Map();
+function lampGlow(L,sc){
+  if(!LAMP_GLOW_TEX){const c=document.createElement('canvas');c.width=4;c.height=128;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,128);
+    g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.25,'rgba(255,255,255,.4)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,4,128);LAMP_GLOW_TEX=new T.CanvasTexture(c);}
+  if(!LAMP_GLOW_MAT.has(L.c))LAMP_GLOW_MAT.set(L.c,new T.MeshBasicMaterial({map:LAMP_GLOW_TEX,color:L.c,transparent:true,opacity:.16,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false,fog:false}));
+  const h=L.h+1,m=new T.Mesh(new T.ConeGeometry(h*.85,h,20,1,true),LAMP_GLOW_MAT.get(L.c));m.position.set(L.x,h/2,L.y);m.renderOrder=2;(sc||scene).add(m);L.glow=m;
+}
 function lampLights(now){   // hand the pooled lights to the lamps nearest the view's centre
+  for(const L of lamps)if(L.glow)L.glow.visible=!L.off&&!L.fire;
   const by=lamps.filter(L=>!L.floor||L.floor===curFloor).map(L=>({L,d:hyp(L.x-camT.x,L.y-camT.z)})).sort((a,b)=>a.d-b.d),edge=by[LAMP_POOL]?by[LAMP_POOL].d:1e9;
   lampPool.forEach((p,k)=>{const q=by[k];if(!q){p.intensity=0;return;}const L=q.L;let i=L.off?0:L.i*clamp((edge-q.d)/80,0,1);   /* (off: Level 2's lamps once the power's cut, the data center's front after it) */
     if(L.flick&&!reduced){const f=Math.sin(now*13.1)+Math.sin(now*7.3);if(f>1.85)i*=.3;}
