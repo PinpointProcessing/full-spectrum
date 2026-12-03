@@ -61,7 +61,7 @@ function l1Objects(){
 function paintL1Ground(g){
   const w=L1B.x1-L1B.x0,h=L1B.y1-L1B.y0,r=rng(4242),X=L1B.x0,Y=L1B.y0;
   g.setTransform(L1S,0,0,L1S,-X*L1S,-Y*L1S);
-  g.fillStyle='#2e332f';g.fillRect(X,Y,w,h);   // dark wet scrub and mud
+  g.fillStyle='#2a3527';g.fillRect(X,Y,w,h);   // dark wet scrub and mud (a clear green since v133: post.js's surfaces read the paint's colour, and green is grass)
   for(let i=0;i<11000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.026)':'rgba(0,0,0,.1)';g.fillRect(X+r()*w,Y+r()*h,r()*1.8+.4,r()*1.8+.4);}   // (a faint tooth; the speckle and the blots turned well down in v129)
   const blot=(x,y,rad,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();};
   for(let i=0;i<46;i++)blot(X+r()*w,Y+r()*h,30+r()*90,.13);
@@ -126,7 +126,7 @@ function buildLevel1(){
   const keep=scene;scene=sc;   // build into Level 1's scene (addMesh, meshObjs, makeDinghy and makeSoldier add to `scene`)
   try{
     const gw=L1B.x1-L1B.x0,gh=L1B.y1-L1B.y0;
-    const ground=new T.Mesh(new T.PlaneGeometry(gw,gh),wetGround(new T.MeshStandardMaterial({map:tex,roughnessMap:L1.rtex,roughness:1,metalness:.14}),gw,gh));
+    const ground=new T.Mesh(new T.PlaneGeometry(gw,gh),wetGround(new T.MeshStandardMaterial({map:tex,roughnessMap:L1.rtex,roughness:1,metalness:.14}),gw,gh,34,.12,{x:L1B.x0,z:L1B.y1}));
     ground.rotation.x=-Math.PI/2;ground.position.set((L1B.x0+L1B.x1)/2,0,(L1B.y0+L1B.y1)/2);ground.receiveShadow=true;sc.add(ground);
     // beyond the edges: dark ground west, north and east; the river runs on south
     const om=new T.MeshStandardMaterial({color:0x1c1f22,roughness:1}),E=2500;
@@ -135,6 +135,8 @@ function buildLevel1(){
     water.rotation.x=-Math.PI/2;water.position.set((L1B.x0+L1B.x1)/2,.15,862+E/2);water.receiveShadow=true;water.renderOrder=-1;sc.add(water);
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
     if(typeof edgeWood==='function')edgeWood(sc,{x0:L1B.x0,y0:L1B.y0,x1:L1B.x1,y1:862},['n','w','e'],4101);   // (a pine wood beyond the fences: terrain.js)
+    if(typeof scrubTufts==='function')scrubTufts(sc,fc,L1B,L1S,4111,objsL);   // (grass tufts and ferns wherever the ground's green: terrain.js, since v133)
+    if(typeof mistField==='function')mistField(sc,L1B,L1.lamps,4121);   // (thin ground mist, lit by the lamps it lies under: post.js, since v133)
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(138,.1,858);d.rotation.y=.4;d.rotation.z=.05;L1.boat=d;   // pulled up on the beach: the way out (l1Exfil)
     for(const L of L1.lamps){if(L.fire){propFlame(L,sc);continue;}const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);lampGlow(L,sc);if(L.pole)propLampPole(L,sc);}
     // the scout, dying by the hut's door (a soldier's model, no torch; Bryan, after v125: "the scout is alive, dying: his last

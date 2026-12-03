@@ -65,7 +65,7 @@ const L2_ROAD=[[905,740],[800,720],[720,650],[668,560],[650,450],[642,340],[604,
 function paintL2Ground(g){
   const w=L2B.x1-L2B.x0,h=L2B.y1-L2B.y0,r=rng(5151),X=L2B.x0,Y=L2B.y0;
   g.setTransform(L2S,0,0,L2S,-X*L2S,-Y*L2S);
-  g.fillStyle='#2d322d';g.fillRect(X,Y,w,h);   // wet scrub and gravel
+  g.fillStyle='#2a3527';g.fillRect(X,Y,w,h);   // wet scrub and gravel (a clear green since v133, so post.js's surfaces lay grass on it)
   for(let i=0;i<14000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.026)':'rgba(0,0,0,.1)';g.fillRect(X+r()*w,Y+r()*h,r()*1.8+.4,r()*1.8+.4);}   // (a faint tooth; turned well down in v129)
   const blot=(x,y,rad,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();};
   for(let i=0;i<60;i++)blot(X+r()*w,Y+r()*h,30+r()*90,.13);
@@ -121,9 +121,11 @@ function buildLevel2(){
   const keep=scene;scene=sc;   // build into Level 2's scene (addMesh, meshObjs, makeDinghy and makeSoldier add to `scene`)
   try{
     const gw=L2B.x1-L2B.x0,gh=L2B.y1-L2B.y0;
-    const ground=new T.Mesh(new T.PlaneGeometry(gw,gh),wetGround(new T.MeshStandardMaterial({map:tex,roughnessMap:L2.rtex,roughness:1,metalness:.14}),gw,gh));
+    const ground=new T.Mesh(new T.PlaneGeometry(gw,gh),wetGround(new T.MeshStandardMaterial({map:tex,roughnessMap:L2.rtex,roughness:1,metalness:.14}),gw,gh,34,.12,{x:L2B.x0,z:L2B.y1}));
     ground.rotation.x=-Math.PI/2;ground.position.set((L2B.x0+L2B.x1)/2,0,(L2B.y0+L2B.y1)/2);ground.receiveShadow=true;sc.add(ground);
-    const om=new T.MeshStandardMaterial({color:0x0e1812,roughness:1}),E=2500;   // the grass verge beyond the west and north edges
+    const om=typeof vergeMat==='function'?vergeMat():new T.MeshStandardMaterial({color:0x0e1812,roughness:1}),E=2500;   // the grass verge beyond the west and north edges (post.js's vergeMat since v133)
+    if(typeof scrubTufts==='function')scrubTufts(sc,fc,L2B,L2S,4212,objsL);   // (grass tufts and ferns wherever the ground's green: terrain.js)
+    if(typeof mistField==='function')mistField(sc,L2B,L2.lamps,4222);   // (thin ground mist: post.js)
     if(typeof edgeWood==='function'){edgeWood(sc,{x0:L2B.x0,y0:L2B.y0,x1:L2B.x1,y1:830},['n','w'],4202,{strips:false});edgeWood(sc,{x0:L2B.x0,y0:L2B.y0,x1:L2B.x1,y1:520},['e'],4203);}   // (and a pine wood on it: terrain.js)
     for(const[x0,z0,x1,z1]of[[-E,L2B.y0-E,L2B.x1+E,L2B.y0],[-E,L2B.y0,L2B.x0,830]]){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);sc.add(m);}
     const wm=waterMat({land:[[-1e5,-1e5,900,830],[900,-1e5,1e5,520]]});   // the sea: south, and the bay running off the east edge (the shore it lies against: post.js)

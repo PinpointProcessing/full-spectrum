@@ -817,8 +817,8 @@ const SIL_LIFE={base:40,specops:90},SIL_SHOT={base:10,specops:5};   // (a silent
 const silShot=u=>isCls(u,'specops')?SIL_SHOT.specops:SIL_SHOT.base;
 const silMax=u=>isCls(u,'specops')?SIL_LIFE.specops:SIL_LIFE.base;
 function silFit(u){if(u&&u.weapon==='m4s')u.sil=silMax(u);}
-const silFrac=u=>u&&u.weapon==='m4s'?clamp((u.sil??silMax(u))/silMax(u),0,1):0;
-const silCol=u=>{const f=silFrac(u);return f<=0?'x':f>.6?'g':f>.3?'y':'r';};
+const silFrac=(u,w)=>u&&(w||u.weapon)==='m4s'?clamp((u.sil??silMax(u))/silMax(u),0,1):0;   // (w: asked of the gun on his back, for his card: cards.js)
+const silCol=(u,w)=>{const f=silFrac(u,w);return f<=0?'x':f>.6?'g':f>.3?'y':'r';};
 function silWear(u,n=1){
   if(!u||u.weapon!=='m4s')return;const before=silCol(u);u.sil=Math.max(0,(u.sil??silMax(u))-n);const now=silCol(u);
   if(now==='x'){callout(u,'Silencer’s gone',C.warn);if(u.m)figRefresh(u);}else if(now==='r'&&before!=='r')callout(u,'Silencer’s nearly done',C.warn);

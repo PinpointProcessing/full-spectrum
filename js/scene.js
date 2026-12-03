@@ -309,7 +309,7 @@ function buildOurBoxes(){
     for(const[px,pz]of[[x0+2,y0+2],[x1-2,y0+2],[x0+2,y1-2],[x1-2,y1-2],[cx-9,y0+2],[cx+9,y0+2]])B.box('s',FR,2.2,TOPH,2.2,px,TOPH/2,pz,{b:.3});
     B.flush(scene);
     const R=propBatch();R.box('m','#565b61',w+6,2.4,d+6,cx,TOPH+1.6,cz,{b:.7,ao:false});R.box('m','#454a50',w+2,.5,d+2,cx,TOPH+3,cz,{ao:false});   // its roof, a mesh of its own: it fades while one of ours is inside
-    const rm=propMat('m').clone();rm.transparent=true;rm.opacity=1;const roof=R.flush(scene,{m:rm})[0];ourRoofs.push({roof,b});
+    const rm=cloneMat(propMat('m'));rm.transparent=true;rm.opacity=1;const roof=R.flush(scene,{m:rm})[0];ourRoofs.push({roof,b});
   }
 }
 function addMesh(geo,mat,x,y,z,ry){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);if(ry)m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;scene.add(m);if(meshOwner)(meshOwner.meshes=meshOwner.meshes||[]).push(m);return m;}
@@ -335,7 +335,7 @@ function seeThrough(rdt){
       if(p.dead||p.offMap||p.carriedBy)continue;const ty=(p.downed?3:p.crawl?2:11)+(p.elev||0);
       for(const o of objs){if(!o.meshes||SEE_SKIP.has(o.kind)||objHeight(o)<SEE_H)continue;if(segHitsBox(c.x,c.y,c.z,p.x,ty,p.y,o.x,0,o.y,o.x+o.w,objHeight(o),o.y+o.h))hit.add(o);}
     }
-    for(const o of hit){if(!fadeObjs.has(o)){fadeObjs.add(o);for(const m of o.meshes)if(!m.userData.ownMat){m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone();m.userData.ownMat=true;}}o.fadeTo=.28;}   // (its own materials, so nothing else fades with it; the data center's block has one per face: a list. Its clone() used to throw, and the throw stopped the frame loop: Bryan's freeze at the watchtower, v108)
+    for(const o of hit){if(!fadeObjs.has(o)){fadeObjs.add(o);for(const m of o.meshes)if(!m.userData.ownMat){m.material=Array.isArray(m.material)?m.material.map(x=>cloneMat(x)):cloneMat(m.material);m.userData.ownMat=true;}}o.fadeTo=.28;}   // (its own materials, so nothing else fades with it; the data center's block has one per face: a list. Its clone() used to throw, and the throw stopped the frame loop: Bryan's freeze at the watchtower, v108)
     for(const o of fadeObjs)if(!hit.has(o))o.fadeTo=1;
   }
   for(const o of fadeObjs){
@@ -375,7 +375,7 @@ function buildWorld(){
   const linkTex=canvasTex(32,32,(g,w,h)=>{g.strokeStyle='#c8cdd2';g.lineWidth=1.6;g.beginPath();g.moveTo(0,0);g.lineTo(w,h);g.moveTo(w,0);g.lineTo(0,h);g.stroke();});
   drawGround();
   const atex=new T.CanvasTexture(acan);
-  const ground=new T.Mesh(new T.PlaneGeometry(W,H-TOP),wetGround(new T.MeshStandardMaterial({map:gtex,roughnessMap:rtex,roughness:1,metalness:.18,alphaMap:atex,alphaTest:.5}),W,H-TOP));
+  const ground=new T.Mesh(new T.PlaneGeometry(W,H-TOP),wetGround(new T.MeshStandardMaterial({map:gtex,roughnessMap:rtex,roughness:1,metalness:.18,alphaMap:atex,alphaTest:.5}),W,H-TOP,34,.12,{x:0,z:H}));
   ground.rotation.x=-Math.PI/2;ground.position.set(W/2,0,(H+TOP)/2);ground.receiveShadow=true;scene.add(ground);
   // the runway's edge lights: small glowing studs along both edges, amber at the ends (they bloom; no real lights)
   {const pts=[];for(let x=30;x<=W-30;x+=60)for(const y of[ROAD.y0+2,ROAD.y1-2])pts.push([x,y,x<60||x>W-60]);
@@ -384,8 +384,8 @@ function buildWorld(){
    mk(0xcfe2ff,pts.filter(p=>!p[2]));mk(0xffb347,pts.filter(p=>p[2]));}
   // the ground beyond the map: four strips round it (not one big plane under it, so the moat stays bottomless)
   if(typeof edgeWood==='function')edgeWood(scene,{x0:0,y0:TOP,x1:W,y1:H},['n','w','e'],4303,{strips:false,per:2300,skip:(x,z)=>(z>-360&&z<-190)||(z>52&&z<152)});   // (a pine wood beyond the fences, clear of the road's and the canal's ends: terrain.js)
-  {const om=new T.MeshStandardMaterial({color:0x0e1812,roughness:1}),E=2500;BEYOND_E.length=0;
-   for(const[x0,z0,x1,z1]of[[-E,TOP-E,W,TOP],[W,TOP-E,W+E,TOP],[-E,H,W+E,H+E],[-E,TOP,0,H],[W,TOP,W+E,H]]){const cut=x0>=W||z1<=TOP,m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),cut?om.clone():om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);scene.add(m);
+  {const vm=()=>typeof vergeMat==='function'?vergeMat():new T.MeshStandardMaterial({color:0x0e1812,roughness:1}),om=vm(),E=2500;BEYOND_E.length=0;   // (the verge's grass: post.js's vergeMat, since v133)
+   for(const[x0,z0,x1,z1]of[[-E,TOP-E,W,TOP],[W,TOP-E,W+E,TOP],[-E,H,W+E,H+E],[-E,TOP,0,H],[W,TOP,W+E,H]]){const cut=x0>=W||z1<=TOP,m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),cut?vm():om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);scene.add(m);
      if(cut){m.userData.box=[x0,z0,x1,z1];BEYOND_E.push(m);}}}   // (the two east of the map and the one north of it: road.js cuts the lake and the sea out of them once the road east is open, beyondCut; they covered its water till v113, the north one since v115)
   // the sky (since v115): a dome round the camera, dark overhead with a little light low down, so the horizon shows at night where
   // the far water (road.js's, fading into that light) meets it; render keeps it on the camera and lights it with the lightning
@@ -429,6 +429,7 @@ function buildWorld(){
   const wallMat=new T.MeshStandardMaterial({color:new T.Color(WALL_COL.body).convertSRGBToLinear(),roughness:.88,metalness:.03});   // (the walls themselves are props.js's since v129; this is the roll door's housing)
   const concrete=new T.MeshStandardMaterial({color:0x2e3135,roughness:.95});
   const darkMetal=new T.MeshStandardMaterial({color:0x14171a,roughness:.6,metalness:.5});
+  for(const m of[wallMat,concrete,darkMetal])weather(m);   // (wear: post.js, since v133)
   // every map object by its kind, into the current scene (a function so Level 1's own map can use it: level1.js)
   meshObjs=list=>{
   const bagList=[],LOW=propBatch();   // (LOW: every crate, pallet, drum and barrier of this map in one mesh a surface: props.js, since v129)
@@ -438,17 +439,17 @@ function buildWorld(){
     const own=(fn,mats)=>{const B=propBatch();fn(B);for(const m of B.flush(scene,mats))(o.meshes=o.meshes||[]).push(m);};   // a prop with meshes of its own (it fades, or burns)
     if(o.kind==='container'){
       const paint=h=>new T.Color(h).convertSRGBToLinear().multiplyScalar(2.3),c0=paint(o.col),c1=paint(new T.Color(o.col).offsetHSL(.09,-.05,.06));   // (its colour as paint, since v129: taken as light it came out pastel, and near white under a torch)
-      const m=texMat(corrTex,len/7,1,{color:c0,roughness:.62,metalness:.3});
+      const m=weather(texMat(corrTex,len/7,1,{color:c0,roughness:.62,metalness:.3}),{sat:1.6});   // (rain streaks, grime on the roof, dirt at the foot, the paint faded: post.js's weather, since v133)
       addMesh(new T.BoxGeometry(len,26,th),m,cx,13,cz,ry);
       if(o.stack>1){   // a second container stacked on top, a different colour
-        const m2=texMat(corrTex,len/7,1,{color:c1,roughness:.62,metalness:.3});
+        const m2=weather(texMat(corrTex,len/7,1,{color:c1,roughness:.62,metalness:.3}),{sat:1.6});
         addMesh(new T.BoxGeometry(len-2,26,th),m2,cx,39,cz,ry);
       }
       // (since v127, the look pass: a container reads as one: corner posts and rails in a darker shade of its paint, two doors
       //  with lock rods at one end, a blank end panel at the other; all of it one merged mesh a material, road.js's meshBatch)
-      {const B=meshBatch(),fr=new T.MeshStandardMaterial({color:c0.clone().multiplyScalar(.5),roughness:.65,metalness:.4}),rod=darkMetal;
+      {const B=meshBatch(),fr=weather(new T.MeshStandardMaterial({color:c0.clone().multiplyScalar(.5),roughness:.65,metalness:.4}),{sat:1.6}),rod=darkMetal;
        const along=(a,y,c,w,h,d,m)=>hz?B.box(m,w,h,d,cx+a,y,cz+c):B.box(m,d,h,w,cx+c,y,cz+a);   // a box at `a` along its length, `c` across it
-       for(let lv=0;lv<(o.stack||1);lv++){const y0=lv*26,L=len-(lv?2:0),fm=lv?new T.MeshStandardMaterial({color:c1.clone().multiplyScalar(.5),roughness:.65,metalness:.4}):fr;
+       for(let lv=0;lv<(o.stack||1);lv++){const y0=lv*26,L=len-(lv?2:0),fm=lv?weather(new T.MeshStandardMaterial({color:c1.clone().multiplyScalar(.5),roughness:.65,metalness:.4}),{sat:1.6}):fr;
          for(const sa of[-1,1])for(const sc of[-1,1])along(sa*(L/2-.6),y0+13,sc*(th/2-.6),1.8,26.4,1.8,fm);          // corner posts
          for(const sc of[-1,1]){along(0,y0+25.6,sc*(th/2-.5),L,1.2,1.6,fm);along(0,y0+.8,sc*(th/2-.5),L,1.6,1.6,fm);}   // top and bottom rails
          along(L/2+.3,y0+13,0,.8,24,th-3,fm);                                                                        // the doors' end: the two leaves
@@ -468,13 +469,13 @@ function buildWorld(){
     }else if(o.kind==='crate'){propCrate(LOW,o,cx,cz);
     }else if(o.kind==='pallet'){propPallet(LOW,o,cx,cz);
     }else if(o.kind==='barrel'){
-      if(o.explosive)own(B=>propBarrel(B,o,cx,cz),{s:propMat('s').clone(),m:propMat('m').clone()});   // (its own materials: it's blackened when it blows, mission.js's tankExplode)
+      if(o.explosive)own(B=>propBarrel(B,o,cx,cz),{s:cloneMat(propMat('s')),m:cloneMat(propMat('m'))});   // (its own materials: it's blackened when it blows, mission.js's tankExplode)
       else propBarrel(LOW,o,cx,cz);
     }else if(o.kind==='barrier'){propBarrier(LOW,o,cx,cz,len,th,hz);
     }else if(o.kind==='rail'){propRail(LOW,o,cx,cz,len,th,hz);   // a guardrail: a W-beam on posts (half cover)
     }else if(o.kind==='rack'){
       own(B=>o.gen?propGenerator(B,o,cx,cz,len,th,hz):propRack(B,o,cx,cz,len,th,hz));   // (gen: Hollis Station's two generators, level2.js)
-    }else if(o.kind==='truck'&&!o.van&&typeof modelPlace==='function'&&modelPlace('delivery',cx,0,cz,Math.PI,{s:[o.w/1.5,o.w/1.5*.8,o.h/3.25],tint:0x4b5236,tintK:.92})){
+    }else if(o.kind==='truck'&&!o.van&&typeof modelPlace==='function'&&modelPlace('delivery',cx,0,cz,Math.PI,{s:[o.w/1.5,o.w/1.5*.8,o.h/3.25],tint:0x4b5236,tintK:.92,worn:true})){
       // (since v128: Kenney's box truck in this truck's paint, its nose to the north: models.js; what follows is the hand-built one, kept for when the model data isn't there)
     }else if(o.kind==='truck'&&!o.van){
       // (since v127: a cargo truck, not a box on wheels: a cab with a windscreen, side windows, a bumper and lamps, a canvas tilt
@@ -567,7 +568,7 @@ function buildWorld(){
       addMesh(new T.BoxGeometry(DC_DOOR.w+30,2.5,22),concrete,dx,25,front+11);                                                   // canopy
       for(const sx of[-1,1])addMesh(new T.BoxGeometry(2.4,24,2.4),concrete,dx+sx*(DC_DOOR.w/2+12),12,front+20);
       const strip=new T.Mesh(new T.BoxGeometry(DC_DOOR.w-6,1,3),new T.MeshBasicMaterial({color:0xffe2b0,toneMapped:false}));strip.position.set(dx,23.6,front+6);scene.add(strip);
-    }else if(o.kind==='car'&&typeof modelPlace==='function'&&modelPlace('sedan',cx,-1.1,cz,hz?Math.PI/2:0,{s:th/1.5*1.06,tint:0x2e221b,tintK:1,dark:.4,mat:{roughness:.95,metalness:.05}})){
+    }else if(o.kind==='car'&&typeof modelPlace==='function'&&modelPlace('sedan',cx,-1.1,cz,hz?Math.PI/2:0,{s:th/1.5*1.06,tint:0x2e221b,tintK:1,dark:.4,mat:{roughness:.95,metalness:.05},worn:true})){
       // (since v128: a burnt-out saloon, Kenney's model: its paint gone to rust and soot, down on its rims: models.js)
     }else if(o.kind==='car'){   // burnt-out car
       const burnt=new T.MeshStandardMaterial({color:0x1d1b19,roughness:.95,metalness:.2});
@@ -632,7 +633,7 @@ function buildWorld(){
   // sandbags as one instanced mesh (since v129 a stuffed bag's shape in burlap's colours, each a little askew: props.js; they
   // were pale flattened balls)
   if(!bagList.length)return;
-  const bagMat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96});
+  const bagMat=weather(new T.MeshStandardMaterial({color:0xffffff,roughness:.96}),{s:1/22,sat:.5});   // (burlap's weave and the damp in it: post.js's weather)
   const bags=new T.InstancedMesh(sandbagGeo(),bagMat,bagList.length);
   const m4=new T.Matrix4(),q=new T.Quaternion(),e3=new T.Euler(),pv=new T.Vector3(),sv=new T.Vector3(),col=new T.Color(),br=rng(21);
   bagList.forEach((b,i)=>{pv.set(b.x+(br()-.5)*.7,b.y,b.z+(br()-.5)*.7);e3.set((br()-.5)*.08,(b.hz?0:Math.PI/2)+(br()-.5)*.2,(br()-.5)*.08);q.setFromEuler(e3);sv.set(b.L,1.75+br()*.25,b.D);m4.compose(pv,q,sv);bags.setMatrixAt(i,m4);bags.setColorAt(i,sandbagCol(col,br));});
@@ -676,6 +677,7 @@ function buildWorld(){
     const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);scene.add(hd);L.head=hd;lampGlow(L,scene);
     if(L.pole)propLampPole(L,scene);   // (a base, a tapered pole, a hood over the head: props.js)
   }
+  if(typeof mistField==='function')mistField(scene,{x0:0,y0:TOP,x1:W,y1:H},lamps,4313);   // (thin ground mist, lit by the lamps it lies under: post.js, since v133)
   for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);scene.add(p);lampPool.push(p);}
   for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);scene.add(m);muzzle.push(m);}
   boomL=new T.PointLight(0xffa050,0,280,1.6);scene.add(boomL);
@@ -878,7 +880,7 @@ function render(rdt,now){
   for(const{roof,b}of ourRoofs){const m=roof.material,inside=players.some(p=>alive(p)&&p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1);m.opacity+=((inside?.15:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in our pillboxes
   if(dinghy){dinghy.rotation.z=reduced?0:Math.sin(now*1.7)*.035;dinghy.rotation.x=reduced?0:Math.sin(now*1.1)*.02;}   // bobbing on the water
   if(moon){moon.position.set(camT.x+NIGHT.mx,NIGHT.my,camT.z+NIGHT.mz);moon.target.position.set(camT.x,0,camT.z);}   // the shadow box follows the view: the map is bigger than one shadow map (no moon indoors)
-  lampLights(now);if(!reduced&&now>0)WATER_U.uT.value=now;   // (the water's ripple drifts: post.js)
+  lampLights(now);if(!reduced&&now>0)WATER_U.uT.value=now;if(typeof mistFrame==='function'){mistFrame(now);wearFrame();}   // (the water's ripple drifts: post.js)
   hemi.intensity=(hemi.userData.base??.24)+storm*1.6+(MAPID==='in'?Math.max(0,2.2-zoom)*.16:MAPID==='tun'?Math.max(0,2.2-zoom)*.05:l4In()?Math.max(0,2.2-zoom)*(curFloor==='PL'?.1:.07):0);   // inside: more ambient light zoomed out, where the pooled lamps can't reach every room (the tunnel only a little: pitch black, road.js)
   const fl=flashes.slice(-2);
   for(let k=0;k<2;k++){const m=muzzle[k],f=fl[k];if(f){m.position.set(f.x,13+gndH(f.x,f.y),f.y);m.intensity=(MAPID==='in'||MAPID==='tun'?6:4.5)*(1-f.t/.07);}else m.intensity=0;}   // muzzle flashes light the scene up (most of all indoors)

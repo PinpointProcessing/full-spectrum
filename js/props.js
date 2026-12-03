@@ -15,8 +15,10 @@
 const PROP_MAT={},PROP_AO=[0,6,.42];
 function propMat(cls){
   if(PROP_MAT[cls])return PROP_MAT[cls];
-  return PROP_MAT[cls]=cls==='e'?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
+  const m=PROP_MAT[cls]=cls==='e'?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
     :new T.MeshStandardMaterial(Object.assign({vertexColors:true},cls==='s'?{roughness:.5,metalness:.5}:cls==='g'?{roughness:.22,metalness:.4}:{roughness:.88,metalness:.03}));
+  if((cls==='m'||cls==='s')&&typeof weather==='function')weather(m,cls==='s'?{dirt:.7}:null);   // (wear on every matte and steel prop: post.js, since v133)
+  return m;
 }
 // a box with its twelve edges and eight corners cut off (flat faces: the cuts catch the light as a thin bright line, which is
 // most of what makes a block read as a made thing): {p, n} about its middle, cached

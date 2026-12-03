@@ -346,6 +346,25 @@ body.hqm .dock,body.hqm #gaitBtn{visibility:hidden}   /* the Headquarters is man
 .uc-gsvg{display:contents}
 .sdtip[data-s="g"]{fill:#52d273}.sdtip[data-s="y"]{fill:#ffcf4a}.sdtip[data-s="r"]{fill:#ff4a3a}
 #cards.compact .uc-gun.sd{display:flex;height:10px}#cards.compact .uc-gun.sd svg{width:30px;height:10px}#cards.compact .uc-gun.sd b{display:none}
+/* the guns as tiles (v133; Bryan's pick of the drafts, A: "two tiles for the guns"): a gun's picture over its name, the one in his hands lit in his team's colour, the other dim with a swap mark (tap it to swap). The rules above for .uc-gun are the old row's, cards.js's GUN_CARD 'tag' */
+.uc-gun.tiles{height:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:3px;overflow:visible;margin:0;letter-spacing:.04em;cursor:inherit}
+.uc-gun.tiles .gt{position:relative;display:grid;justify-items:center;align-content:center;gap:2px;padding:3px 1px 2px;border:1px solid #2a343c;border-radius:4px;min-width:0;background:rgba(255,255,255,.03)}
+.uc-gun.tiles .gt.one{grid-column:1/3}
+.uc-gun.tiles .gt.on{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 18%,transparent)}
+.uc-gun.tiles .gt svg{width:92%;max-width:60px;height:12px;flex:none;fill:#dfe6ea}
+.uc-gun.tiles .gt.off svg{fill:#7b858d}.uc-gun.tiles .gt.off .sdtip[data-s]{opacity:.6}
+.uc-gun.tiles .gt b,#cards.narrow .uc-gun.tiles .gt b{display:block;max-width:100%;font-size:7.5px;font-weight:600;line-height:1;color:#e8eef2;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.uc-gun.tiles .gt.off b{color:#8c969e}
+.uc-gun.tiles .gt b .uc-sd{font-size:inherit;letter-spacing:inherit}
+.uc-gun.tiles .gt u{position:absolute;right:2px;top:0;text-decoration:none;font-size:8px;line-height:1.2;color:var(--tc)}
+.uc-gun.tiles .gt.off{cursor:pointer}.uc-gun.tiles .gt.off::after{content:'';position:absolute;inset:-3px -2px}   /* (a little more to hit) */
+.uc-gun.tiles .gt.off:active{border-color:var(--tc);background:color-mix(in srgb,var(--tc) 34%,transparent)}
+.uc-gun.tiles .gt.none{border-style:dashed;min-height:28px}
+#cards.narrow:not(.compact){gap:4px}#cards.narrow:not(.compact) .ucard{padding-left:4px;padding-right:4px}   /* (three or four cards across a phone: a little more room inside each, for the two tiles' names and the men's own) */
+#cards.narrow .uc-gun.tiles .gt:not(.one){padding-left:0;padding-right:0}#cards.narrow .uc-gun.tiles .gt:not(.one) b{font-size:7px;letter-spacing:-.03em}
+#cards:not(.narrow) .uc-gun.tiles .gt svg{height:16px;max-width:76px}#cards:not(.narrow) .uc-gun.tiles .gt b{font-size:9px}#cards:not(.narrow) .uc-gun.tiles .gt u{font-size:10px;right:4px}
+@media (min-width:700px){#cards .uc-gun.tiles .gt svg{height:16px;max-width:76px}#cards .uc-gun.tiles .gt b{font-size:9px}#cards .uc-gun.tiles .gt u{font-size:10px;right:4px}}
+#cards.compact .uc-gun.tiles{display:grid;height:auto;gap:2px}#cards.compact .uc-gun.tiles svg{display:block}#cards.compact .uc-gun.tiles .gt.none{min-height:0}#cards.compact .uc-gun.tiles .gt{padding:1px}#cards.compact .uc-gun.tiles .gt svg{height:9px;max-width:34px}#cards.compact .uc-gun.tiles .gt b{display:none}#cards.compact .uc-gun.tiles .gt.none b{display:block}#cards.compact .uc-gun.tiles .gt u{font-size:7px;line-height:1}
 
 /* D-Day test (ddplay.js) */
 #ddChip{background:rgba(10,14,18,.88);color:#dfe6ea;border-color:rgba(200,210,216,.4);font-variant-numeric:tabular-nums}

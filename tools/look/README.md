@@ -10,8 +10,11 @@ and writes PNGs. `ROOT` is the game's folder, so a second copy of it (the commit
 | `helichk.js ROOT OUT [PORT] [dpr]` | the helicopter's two flights stepped 60 times a second: the largest change from one step to the next, and pictures along the way |
 | `wtune.js ROOT OUT [PORT]` | the water's glints at several settings side by side (`VARS='swell,tightness,brightness,calm share;...'`, post.js's `uGl`) |
 | `wwide.js ROOT OUT [PORT]` | open water on a wide screen and a phone, the camera turned toward the moon too |
+| `views.js ROOT OUT [PORT] [only,comma] [dpr]` | the scenery from several sides on all three maps (seven views of Level 1, six of Level 2, eight of Level 3: top down, turned, tilted low, wide); `MAP=1` keeps only the map's part of the screen, `SEEN=1` shows every hostile, `PRE='js'` runs something in the page first |
+| `perf.js ROOT [PORT]` | what a frame costs on each map: draw calls, triangles, textures, shader programs and how long the map took to build (`GFX=0` a slow phone's tier, `GFX=1` a phone's) |
 | `pair.py BEFOREDIR NOWDIR OUT.jpg name...` | the same shots from two sets side by side |
 | `sheet132.py BEFOREDIR NOWDIR OUT.jpg` | the before / now sheet in `docs/drafts/v132-look.jpg` |
+| `sheet133.py BEFOREDIR NOWDIR OUT.jpg` | the before / now sheet in `docs/drafts/v133-look.jpg`, from two sets of `views.js` pictures taken with `MAP=1` |
 
 ```bash
 NODE_PATH=$(npm root -g) node tools/look/shots.js . /tmp/now 9790 "" 2
@@ -20,3 +23,7 @@ NODE_PATH=$(npm root -g) node tools/look/shots.js . /tmp/now 9790 "" 2
 A pose only moves while it's drawn (figure.js eases it by the game's clock), so a tool that steps `update` by hand calls
 `syncUnits(simT)` after every step; and the water's clock is the frame's time, so a tool that wants the same water twice
 passes `render` the same time.
+
+A look judged from one side isn't judged (v132's water was fine from the south and a white sheet turned north-east), so
+`views.js` turns and tilts the camera on every map; set an older copy of the game beside this one (`git archive COMMIT | tar -x -C DIR`)
+for the before set, and `perf.js` on both for what the change cost.

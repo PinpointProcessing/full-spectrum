@@ -51,19 +51,110 @@ function stoneMesh(list,det=2){
   const mesh=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.86,metalness:.03}));mesh.castShadow=mesh.receiveShadow=true;return mesh;
 }
 
-/* ---------- pines ---------- */
-// [x, y, height, ground height, seed]: two cones over a short trunk each, all in two instanced meshes
+/* ---------- pines, and what grows under them ----------
+   Since v133 (Bryan, after v132: "It's the right direction, but I don't think we are there yet"; the trees were two cones on a
+   stub): a pine is a trunk and six whorls of drooping boughs, each bough a flat card with a picture of one on it (foliageTex,
+   drawn here: a dark ragged mass, needles over it, paler at the tips), about 64 triangles a tree, three shapes of tree, each
+   one instanced mesh; a soft dark patch lies under every tree (they cast no real shadow: too many). Grass tufts and low ferns
+   are cards too (tuftMesh). */
+let FOLIAGE=null;
+function foliageTex(){
+  if(FOLIAGE)return FOLIAGE;
+  const S=128,c=document.createElement('canvas');c.width=c.height=S*2;const g=c.getContext('2d'),r=rng(733);g.lineCap='round';
+  const ln=(x1,y1,x2,y2,w,col)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();};
+  const GR=['#34452c','#3e5233','#48603a','#536c41','#607a48','#6f8a52'];   // (needles, dark to pale)
+  // a bough from above: its stem up the middle of the cell, side twigs swept forward, shorter toward the tip
+  const bough=(x0,y0,full)=>{const cx=x0+S/2,base=y0+S*.95,tip=y0+S*.07,L=base-tip,tw=[];
+    for(let i=0;i<12;i++){const t=.06+i/12*.9,y=base-L*t,len=S*.4*Math.pow(Math.sin(Math.PI*(.12+t*.8)),.7)*(1-t*.3)*(.78+r()*.4)*full;
+      for(const sg of[-1,1]){const a=-Math.PI/2+sg*(.95-t*.35)*(.85+r()*.3);tw.push([cx,y,cx+Math.cos(a)*len,y+Math.sin(a)*len,t]);}}
+    tw.push([cx,base,cx,tip,0]);
+    for(const[x1,y1,x2,y2,t]of tw)ln(x1,y1,x2,y2,S*(.1-.045*t),'#222e1d');                                   // the mass
+    for(const[x1,y1,x2,y2,t]of tw){const d=Math.hypot(x2-x1,y2-y1),a=Math.atan2(y2-y1,x2-x1),n=Math.max(3,d/2.2|0);
+      for(let k=0;k<n;k++){const f=(k+r())/n,px=x1+(x2-x1)*f,py=y1+(y2-y1)*f,tone=Math.min(5,(f*3+t*2.2+r()*1.6)|0);
+        for(const sg of[-1,1]){const b=a+sg*(.55+r()*.5),l=S*(.035+r()*.03);ln(px,py,px+Math.cos(b)*l,py+Math.sin(b)*l,1.5,GR[tone]);}}}   // the needles
+  };
+  bough(0,0,1);bough(S,0,.82);
+  // a tuft of grass: blades fanning from the foot of the cell, some bent, a few dry
+  {const cx=S/2,base=S*2-S*.04;for(let i=0;i<34;i++){const a=-Math.PI/2+(r()-.5)*1.5,l=S*(.34+r()*.56),bend=(r()-.5)*.5,x1=cx+(r()-.5)*S*.18,col=r()<.16?'#8a8455':r()<.3?'#6f8a52':GR[1+(r()*4|0)];
+     g.strokeStyle=col;g.lineWidth=1.6+r()*1.6;g.beginPath();g.moveTo(x1,base);g.quadraticCurveTo(x1+Math.cos(a)*l*.5,base+Math.sin(a)*l*.5,x1+Math.cos(a+bend)*l,base+Math.sin(a+bend)*l);g.stroke();}}
+  // a fern, or a low bush: fronds arching out of one spot, each with leaflets
+  {const cx=S+S/2,base=S*2-S*.06;for(let i=0;i<9;i++){const a=-Math.PI/2+(i/8-.5)*2.5+(r()-.5)*.2,l=S*(.5+r()*.38),ex=cx+Math.cos(a)*l,ey=base+Math.sin(a)*l*.86;
+     ln(cx,base,ex,ey,2.4,'#2a3823');const n=12;for(let k=2;k<n;k++){const f=k/n,px=cx+(ex-cx)*f,py=base+(ey-base)*f,ll=S*.13*Math.sin(Math.PI*f)*(.7+r()*.5);
+       for(const sg of[-1,1]){const b=a+sg*1.15;ln(px,py,px+Math.cos(b)*ll,py+Math.sin(b)*ll,2.6,GR[1+((f*3+r()*2)|0)]);}}}}
+  FOLIAGE=new T.CanvasTexture(c);FOLIAGE.encoding=T.sRGBEncoding;FOLIAGE.anisotropy=4;return FOLIAGE;
+}
+let FOL_MAT=null;
+function foliageMat(){
+  if(FOL_MAT)return FOL_MAT;
+  const m=FOL_MAT=new T.MeshStandardMaterial({map:foliageTex(),alphaTest:.42,vertexColors:true,side:T.DoubleSide,roughness:.93,metalness:0});
+  // (a card seen from behind keeps the normal it was given: three turns it round, and half of every upright tuft came out black)
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  normal=normal*(float(gl_FrontFacing)*2.-1.);\n#endif');};
+  m.customProgramCacheKey=()=>'fol1';return m;
+}
+// one pine, a unit tall: whorls of boughs round the trunk's line, longest low down, drooping; a little cross of them for its top
+const PINE_G={};
+function pineGeo(v){
+  if(PINE_G[v])return PINE_G[v];
+  const r=rng(9100+v*37),P=[],N=[],C=[],U=[],I=[],K=6;
+  const quad=(p,n,c0,c1,u0)=>{const k=P.length/3;p.forEach((q,i)=>{P.push(q[0],q[1],q[2]);N.push(n[0],n[1],n[2]);const c=i<2?c0:c1;C.push(c,c,c);U.push(u0+(i===1||i===2?.5:0),i<2?.5:1);});I.push(k,k+1,k+2,k,k+2,k+3);};
+  for(let k=0;k<K;k++){const t=.17+k/(K-1)*.7,R=(.31*Math.pow(1-t,.8)+.04)*(.9+r()*.2),nb=k<2?6:k<4?5:4,droop=R*(.55-.3*t),a0=r()*6.283,tone=.58+.5*t;
+    for(let b=0;b<nb;b++){const a=a0+b/nb*6.283+(r()-.5)*.55,len=R*(.8+r()*.4),ca=Math.cos(a),sa=Math.sin(a),wd=len*.44*(.85+r()*.3),y=t+(r()-.5)*.035,roll=(r()-.5)*.6*wd;
+      const ix=-ca*len*.1,iz=-sa*len*.1,ox=ca*len,oz=sa*len,px=-sa*wd,pz=ca*wd;
+      quad([[ix-px,y+roll,iz-pz],[ix+px,y-roll,iz+pz],[ox+px,y-roll-droop,oz+pz],[ox-px,y+roll-droop,oz-pz]],[ca*.45,.86,sa*.45],tone*.5,tone,r()<.5?0:.5);}}
+  for(const a of[r()*3,r()*3+1.57]){const ca=Math.cos(a)*.085,sa=Math.sin(a)*.085;quad([[-ca,.8,-sa],[ca,.8,sa],[ca,1.03,sa],[-ca,1.03,-sa]],[sa*4,.7,-ca*4],.7,1.12,0);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);
+  return PINE_G[v]=g;
+}
+let BLOB_T=null;
+function blobTex(){if(BLOB_T)return BLOB_T;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,31);gr.addColorStop(0,'rgba(0,0,0,.95)');gr.addColorStop(.55,'rgba(0,0,0,.6)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return BLOB_T=new T.CanvasTexture(c);}
+// [x, y, height, ground height, seed]: the trees, three shapes of them, their trunks, and the dark under each
 function pineMesh(list){
-  const n=list.length,fol=new T.ConeGeometry(1,1,7,1),tr=new T.CylinderGeometry(.1,.14,1,5);fol.translate(0,.5,0);tr.translate(0,.5,0);
-  const F=new T.InstancedMesh(fol,new T.MeshStandardMaterial({color:0xffffff,roughness:.92}),n*2),Tr=new T.InstancedMesh(tr,new T.MeshStandardMaterial({color:0x2b2119,roughness:.95}),n);
-  const m=new T.Matrix4(),q=new T.Quaternion(),s=new T.Vector3(),p=new T.Vector3(),up=new T.Vector3(0,1,0),c=new T.Color();
-  list.forEach(([x,y,h,g,seed],i)=>{const r=rng(seed),lean=(r()-.5)*.08,w=h*(.24+r()*.08);q.setFromAxisAngle(up,r()*6).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),lean));
-    s.set(w*.9,h*.3,w*.9);p.set(x,g-1,y);m.compose(p,q,s);Tr.setMatrixAt(i,m);
-    s.set(w,h*.62,w);p.set(x,g+h*.18,y);m.compose(p,q,s);F.setMatrixAt(i*2,m);
-    s.set(w*.68,h*.5,w*.68);p.set(x,g+h*.5,y);m.compose(p,q,s);F.setMatrixAt(i*2+1,m);
-    c.setRGB(.04+r()*.02,.066+r()*.022,.042+r()*.014);F.setColorAt(i*2,c);F.setColorAt(i*2+1,c.multiplyScalar(1.15));});
-  for(const M of[F,Tr]){M.castShadow=true;M.receiveShadow=true;M.instanceMatrix.needsUpdate=true;}if(F.instanceColor)F.instanceColor.needsUpdate=true;
-  return[F,Tr];
+  const n=list.length,out=[],tr=new T.CylinderGeometry(.02,.14,1,5);tr.translate(0,.5,0);
+  const Tr=new T.InstancedMesh(tr,new T.MeshStandardMaterial({color:0x2a2018,roughness:.96}),n),bl=new T.PlaneGeometry(2,2);bl.rotateX(-Math.PI/2);
+  const Bl=new T.InstancedMesh(bl,new T.MeshBasicMaterial({map:blobTex(),color:0x000000,transparent:true,opacity:.62,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),n);
+  const m=new T.Matrix4(),q=new T.Quaternion(),s=new T.Vector3(),p=new T.Vector3(),up=new T.Vector3(0,1,0),ax=new T.Vector3(1,0,0),q2=new T.Quaternion(),c=new T.Color(),V=3,by=[[],[],[]];
+  list.forEach((t,i)=>by[t[4]%V].push(i));
+  const F=by.map((ids,v)=>ids.length?new T.InstancedMesh(pineGeo(v),foliageMat(),ids.length):null);
+  by.forEach((ids,v)=>ids.forEach((i,k)=>{const[x,y,h0,g,seed]=list[i],r=rng(seed),h=h0*1.15,w=h*(.7+r()*.24);q.setFromAxisAngle(up,r()*6.283).multiply(q2.setFromAxisAngle(ax,(r()-.5)*.09));
+    s.set(w,h,w);p.set(x,g-.5,y);m.compose(p,q,s);F[v].setMatrixAt(k,m);const d=.62+r()*.3;c.setRGB(d*(.9+r()*.16),d*(.98+r()*.1),d*(.82+r()*.14));F[v].setColorAt(k,c);
+    s.set(h*.16,h*.92,h*.16);m.compose(p,q,s);Tr.setMatrixAt(i,m);
+    q2.identity();s.set(w*.42,1,w*.42);p.set(x+w*.05,g+.02,y+w*.03);m.compose(p,q2,s);Bl.setMatrixAt(i,m);}));
+  for(const M of F)if(M){M.castShadow=false;M.receiveShadow=true;M.instanceMatrix.needsUpdate=true;if(M.instanceColor)M.instanceColor.needsUpdate=true;out.push(M);}
+  Tr.receiveShadow=true;Tr.instanceMatrix.needsUpdate=true;Bl.instanceMatrix.needsUpdate=true;Bl.renderOrder=-2;out.push(Tr,Bl);
+  return out;
+}
+// grass tufts and ferns: [x, z, size, kind (0 a tuft, 1 a fern), seed], upright cards crossed, each kind one instanced mesh
+const TUFT_G={};
+function tuftGeo(kind){
+  if(TUFT_G[kind])return TUFT_G[kind];
+  const P=[],N=[],C=[],U=[],I=[],u0=kind?.5:0,nq=kind?3:2;
+  for(let j=0;j<nq;j++){const a=j/nq*Math.PI+.3,ca=Math.cos(a),sa=Math.sin(a),lean=kind?.55:.12,k=P.length/3;
+    // (a fern's cards lean outward, both ways from the middle; a tuft's stand nearly straight)
+    for(const[e,y,v]of[[-1,0,0],[1,0,0],[1,1,.5],[-1,1,.5]]){const off=y*lean*(j%2?1:-1);P.push(ca*e*.5-sa*off,y,sa*e*.5+ca*off);N.push(-sa*.3*(j%2?1:-1),.95,ca*.3*(j%2?1:-1));const c=y?1:.55;C.push(c,c,c);U.push(u0+(e>0?.5:0),v);}
+    I.push(k,k+1,k+2,k,k+2,k+3);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);
+  return TUFT_G[kind]=g;
+}
+function tuftMesh(list){
+  const out=[],m=new T.Matrix4(),q=new T.Quaternion(),s=new T.Vector3(),p=new T.Vector3(),up=new T.Vector3(0,1,0),c=new T.Color();
+  for(const kind of[0,1]){const L=list.filter(t=>t[3]===kind);if(!L.length)continue;const M=new T.InstancedMesh(tuftGeo(kind),foliageMat(),L.length);
+    L.forEach(([x,z,sz,k,seed],i)=>{const r=rng(seed);q.setFromAxisAngle(up,r()*6.283);s.set(sz*(kind?1.5:1.1),sz*(kind?.62:1),sz*(kind?1.5:1.1));p.set(x,-.15,z);m.compose(p,q,s);M.setMatrixAt(i,m);
+      const d=.6+r()*.34;c.setRGB(d*(.92+r()*.2),d,d*(.78+r()*.16));M.setColorAt(i,c);});
+    M.castShadow=false;M.receiveShadow=true;M.instanceMatrix.needsUpdate=true;if(M.instanceColor)M.instanceColor.needsUpdate=true;out.push(M);}
+  return out;
+}
+// tufts and ferns on a map's own ground, wherever its paint is green (post.js's surfaces lay grass there) and nothing stands:
+// can the ground's canvas, b its bounds, S its pixels a unit; per: the ground a tuft has to itself, in square units
+function scrubTufts(sc,can,b,S,seed,list,per=420){
+  let small,px;try{const k=.25;small=document.createElement('canvas');small.width=Math.max(1,can.width*k|0);small.height=Math.max(1,can.height*k|0);const g=small.getContext('2d');g.drawImage(can,0,0,small.width,small.height);px=g.getImageData(0,0,small.width,small.height).data;}catch(e){return null;}
+  const r=rng(seed),W=b.x1-b.x0,Hh=b.y1-b.y0,n=Math.round(W*Hh/per),out=[],lin=v=>Math.pow(v/255,2.2);
+  const green=(x,z)=>{const i=(Math.min(small.height-1,Math.max(0,(z-b.y0)/Hh*small.height|0))*small.width+Math.min(small.width-1,Math.max(0,(x-b.x0)/W*small.width|0)))*4,R=lin(px[i]),G=lin(px[i+1]),B=lin(px[i+2]),pl=R+G+B+1e-5;
+    return(G-.5*(R+B))/pl>.07&&(R-B)/pl<.1;};
+  for(let k=0;k<n;k++){const x=b.x0+r()*W,z=b.y0+r()*Hh;if(!green(x,z)||!green(x+5,z)||!green(x-5,z)||!green(x,z+5)||!green(x,z-5))continue;
+    if(list.some(o=>x>o.x-3&&x<o.x+o.w+3&&z>o.y-3&&z<o.y+o.h+3))continue;
+    if(vn2(x/70,z/70,seed%11)<.3)continue;                                                       // (in patches, bare ground between)
+    const fern=r()<.12;out.push([x,z,fern?6+r()*4:3+r()*3.5,fern?1:0,(r()*1e5)|0]);}
+  const grp=new T.Group();for(const m of tuftMesh(out))grp.add(m);sc.add(grp);grp.userData.n=out.length;return grp;
 }
 
 /* ---------- the coasts (since v115) ---------- */
@@ -183,9 +274,11 @@ function isleMesh(grp){
    stand between the camera and the squad); strips: lay the verge's ground too (the big map has its own, scene.js);
    ends: where a side stops short (a shore), {w:[y0,y1], e:[y0,y1], n:[x0,x1]}. ---------- */
 function edgeWood(sc,b,sides,seed,o={}){
-  const D=o.depth||330,r=rng(seed),P=[],S=[],grp=new T.Group(),gm=new T.MeshStandardMaterial({color:0x0e1812,roughness:1});
+  const D=o.depth||330,r=rng(seed),P=[],S=[],G=[],grp=new T.Group(),gm=typeof vergeMat==='function'?vergeMat():new T.MeshStandardMaterial({color:0x0e1812,roughness:1});   // (the verge: grass by the world's own units, in step with the map's ground: post.js)
   const rect=(x0,z0,x1,z1,back)=>{   // back(x,z): how far beyond the map's edge a point is
     if(o.strips!==false){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),gm);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.28,(z0+z1)/2);m.receiveShadow=true;grp.add(m);}
+    {const nt=Math.round((x1-x0)*(z1-z0)/380);for(let k=0;k<nt;k++){const x=x0+r()*(x1-x0),z=z0+r()*(z1-z0),d=back(x,z);if(d<3||d>170||r()<d/190||(o.skip&&o.skip(x,z)))continue;   // (undergrowth, thick at the fence and thinning into the wood)
+      if(vn2(x/60,z/60,seed%7)<.28)continue;const fern=r()<.22;G.push([x,z,fern?8+r()*7:4.5+r()*5,fern?1:0,(r()*1e5)|0]);}}
     const n=Math.round((x1-x0)*(z1-z0)/(o.per||2000));
     for(let k=0;k<n;k++){const x=x0+r()*(x1-x0),z=z0+r()*(z1-z0),d=back(x,z);if(d<(o.clear||22)||(o.skip&&o.skip(x,z)))continue;
       if(vn2(x/120,z/120,seed%13)<.34&&d>60)continue;                                           // in clumps, with glades
@@ -197,6 +290,7 @@ function edgeWood(sc,b,sides,seed,o={}){
   if(sides.includes('e'))rect(b.x1,e0[0],b.x1+E,e0[1],(x,z)=>x-b.x1);
   if(sides.includes('s'))rect(b.x0-E,b.y1,b.x1+E,b.y1+E,(x,z)=>z-b.y1);
   if(P.length)for(const m of pineMesh(P)){m.castShadow=false;grp.add(m);}
+  if(G.length)for(const m of tuftMesh(G))grp.add(m);
   if(S.length&&typeof stoneMesh==='function'){const m=stoneMesh(S,1);if(m)grp.add(m);}
   sc.add(grp);return grp;
 }

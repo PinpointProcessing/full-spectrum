@@ -45,3 +45,30 @@ little futuristic for a modern setting, which is a second reason it may be repla
 ## The helicopter (since v132)
 
 Our own model: built by a script in Blender (`tools/models/heli/bl_heli.py`), no download, nothing to credit.
+
+## The surfaces (since v133)
+
+The grain of the ground, the wear on what's built and the grass are cut from scanned textures by
+[Poly Haven](https://polyhaven.com), all Creative Commons Zero (public domain):
+
+| In the game | Poly Haven texture | Used as |
+| --- | --- | --- |
+| Asphalt (yards, roads) | `asphalt_02` | a grey tile: its grain |
+| Concrete (pads, slabs, quays) | `concrete_floor_02` | a grey tile: its grain |
+| Sand (the beaches) | `coast_sand_01` | a grey tile: its grain; the bare earth in the grass too |
+| Grime on tops, the patches in the grass | `green_metal_rust` | a grey tile |
+| Rain streaks down walls, crates, containers | `rusty_painted_metal` | a grey tile |
+| Grass and leaf litter (the scrub, the verge) | `forrest_ground_01` | a colour tile |
+
+Only each scan's colour picture is used, shrunk to 512 px, and for the grey ones only its brightness with the broad light and
+dark taken out: `tools/models/surf/surf_pack.py` packs them into `js/surf-data.js` (about 440 KB), and the game's shaders lay
+them by where a point is in the world (post.js). Steps in `tools/models/README.md`.
+
+The trees, the undergrowth and the mist are our own: drawn by the game when it starts (terrain.js's `foliageTex`, post.js's
+`mistTex`), nothing downloaded.
+
+## The tests' font
+
+`tools/tests/vendor/fonts` holds Chakra Petch (Cadson Demak; SIL Open Font License 1.1, `OFL.txt` beside it; from Google's
+fonts repository). The game itself still asks Google Fonts for it; the copy is only handed to the test browser, so a test that
+measures whether words fit measures them in the letters a player sees.

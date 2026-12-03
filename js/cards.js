@@ -26,12 +26,23 @@ const GUN_SVG={
   hmg:'<svg viewBox="0 0 48 16" aria-hidden="true"><path d="M0 6 7.5 4.8H10v5H7.5L1 11.6z"/><path d="M10 3.6h16v5.6H10z"/><path d="M12 1.8h9v1.8h-9z"/><path d="M14 9.2h7v3.6h-7z"/><path d="M22 9.2h3l.8 3.8-2.6.8z"/><path d="M26 4.4h6v3.8h-6z"/><path d="M32 5.4h15v1.6H32z"/><path d="M36.5 7l-2.4 7h1.2l2.6-6.4zM38 7l2.6 6.8h1.2L39.2 7z"/></svg>',
   sniper:'<svg viewBox="0 0 48 16" aria-hidden="true"><path d="M0 7 9 5.6h3v4.6H9L1 12.4z"/><path d="M12 6h15v3.6H12z"/><path d="M14 2.2h12v2.6H14z"/><path d="M13 2.8h2v1.4h-2zM25 2.8h2.4v1.4H25z"/><path d="M18.5 4.8h2v1.2h-2z"/><path d="M16 9.6h3l-.6 3.4h-2.8z"/><path d="M27 6.8h20v1.2H27z"/><path d="M22 9.6h2.6l1 2.6-2.2.6z"/></svg>',
   shotgun:'<svg viewBox="0 0 48 16" aria-hidden="true"><path d="M0 6.4 10 5h1v4.4h-1L1 12z"/><path d="M11 4.6h9.5v4.8H11z"/><path d="M13.8 9.4h3.2l-1 4.2h-3.1z"/><path d="M20.5 5h26.5v1.5H20.5z"/><path d="M20.5 7h19.5v1.5H20.5z"/><path d="M24 6.3h9.5v3.4H24z"/><path d="M45.6 3.9h1v1.1h-1z"/></svg>'};
-// the gun row: his weapon, and with a second gun (the sniper rifle off the tower) a SWAP tag naming the other one: tap to swap
-function gunHTML(u){
-  if(!u.weapon)return'<b class="unarmed">Unarmed</b>';   // (a freed prisoner until he picks one up: office.js)
+// the gun row. Since v133 a tile a gun (Bryan, on the drafts: "I like A: two tiles for the guns"): its picture over its name, the one in his hands lit in
+// his team's colour; a second gun (the scout's sniper rifle, a find from the lab) dim beside it with a swap mark: tap that one to swap (the lit one is
+// part of the card: it picks him). GUN_CARD 'tag' is the row as it was until v132, one gun and a small swap tag naming the other, kept in case.
+const GUN_CARD='tiles',GUN_SHORT={m4mk2:'M4 Mk II',sgsd:'SG SD',dmr:'DMR'};   // (the names two tiles on a narrow card have room for)
+function gunPic(u,w){const sd=w==='m4s'?silCol(u,w):null;return sd&&sd!=='x'?GUN_SVG.m4s.replace('class="sdtip"',`class="sdtip" data-s="${sd}"`):GUN_SVG[sd==='x'?'rifle':w]||GUN_SVG[wBase(w)];}   // (Bryan, after v124: the suppressor itself green, yellow, red: combat.js's silCol)
+function gunTile(u,w,hand,two,narrow){
+  const sd=w==='m4s'?silCol(u,w):null,broke=sd==='x',r=rarOf(w),full=broke?'M4':WEAPON[w].label,nm=broke?'M4':two&&narrow&&GUN_SHORT[w]||WEAPON[w].label,sdTxt={g:'silencer good',y:'silencer worn',r:'silencer nearly gone',x:'silencer broken'}[sd];
+  return `<span class="gt ${hand?'on':'off'}${two?'':' one'}" title="${(hand?full:'Swap to the '+full)+(sdTxt?' · '+sdTxt:'')}">${gunPic(u,w)}<b${r?` style="color:${r.c}"`:''}>${broke&&two&&narrow?'':nm}${broke?`<i class="uc-sd"${sdTxt?` aria-label="${sdTxt}"`:''}>${two&&narrow?'':' '}BROKEN</i>`:''}</b>${hand?'':'<u aria-hidden="true">&#8644;</u>'}</span>`;
+}
+function gunTagHTML(u){
   const sd=u.weapon==='m4s'?silCol(u):null,sdTxt={g:'Silencer good',y:'Silencer worn',r:'Silencer nearly gone',x:'Silencer broken'}[sd];
-  const svg=sd&&sd!=='x'?GUN_SVG.m4s.replace('class="sdtip"',`class="sdtip" data-s="${sd}"`):GUN_SVG[sd==='x'?'rifle':u.weapon]||GUN_SVG[wBase(u.weapon)];   // (Bryan, after v124: the suppressor itself green, yellow, red: combat.js's silCol)
-  return `<span class="uc-gsvg" title="${sdTxt||''}">${svg}</span><b${rarOf(u.weapon)?` style="color:${rarOf(u.weapon).c}"`:''}>${sd==='x'?'M4':WEAPON[u.weapon].label}</b>`+(sd==='x'?`<i class="uc-sd" aria-label="${sdTxt}">BROKEN</i>`:'')+(u.weapon2?`<i class="uc-swap">&#8644; ${WEAPON[u.weapon2].label}</i>`:'');
+  return `<span class="uc-gsvg" title="${sdTxt||''}">${gunPic(u,u.weapon)}</span><b${rarOf(u.weapon)?` style="color:${rarOf(u.weapon).c}"`:''}>${sd==='x'?'M4':WEAPON[u.weapon].label}</b>`+(sd==='x'?`<i class="uc-sd" aria-label="${sdTxt}">BROKEN</i>`:'')+(u.weapon2?`<i class="uc-swap">&#8644; ${WEAPON[u.weapon2].label}</i>`:'');
+}
+function gunHTML(u,narrow){
+  if(!u.weapon)return GUN_CARD==='tag'?'<b class="unarmed">Unarmed</b>':'<span class="gt one none"><b class="unarmed">Unarmed</b></span>';   // (a freed prisoner until he picks one up: office.js)
+  if(GUN_CARD==='tag')return gunTagHTML(u);
+  return gunTile(u,u.weapon,true,!!u.weapon2,narrow)+(u.weapon2?gunTile(u,u.weapon2,false,true,narrow):'');
 }
 function hpCol(u){return u.dead?'#5b636a':u.downed?'#ff3b2a':u.hp>=70?C.good:u.hp>=35?C.warn:'#ff8a3d';}
 function shade(hex,k){const n=parseInt(hex.slice(1),16),f=v=>clamp(Math.round(v*(1+k)),0,255);return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`;}
@@ -68,9 +79,9 @@ function buildCards(){
       `<div class="uc-bot">${C4_ON?'<button class="uc-rpg" aria-label="Demolition charge">C4<i>1</i></button>':''}<button class="uc-skill" aria-label="Class skill" hidden></button><button class="uc-spec" aria-label="Special item"></button><button class="uc-nade" aria-label="Grenade">${NADE_SVG}<i>1</i></button></div>`;
     const act=ev=>{
       if(state!=='play'||!alive(u))return;
-      const g=ev&&ev.target.closest('.uc-rpg,.uc-skill,.uc-spec,.uc-nade,.uc-gun.swap');   // (Level 1's tutorial lets through only what it asks for: level1.js)
-      if(!tutAllows(g?'gear':'card',g?{u,id:u.id,item:g.classList.contains('uc-nade')?'nade':g.classList.contains('uc-spec')?'spec':g.classList.contains('uc-gun')?'gun':'c4'}:u))return;
-      if(g&&g.classList.contains('uc-gun')){if(mode==='silent')mode=null;swapWeapon(u);hud();return;}   // his second gun (the sniper rifle): swap, nothing else changes
+      const g=ev&&ev.target.closest('.uc-rpg,.uc-skill,.uc-spec,.uc-nade,.gt.off,.uc-gun.tag.swap'),gun=!!g&&(g.classList.contains('gt')||g.classList.contains('uc-gun'));   // (Level 1's tutorial lets through only what it asks for: level1.js)
+      if(!tutAllows(g?'gear':'card',g?{u,id:u.id,item:g.classList.contains('uc-nade')?'nade':g.classList.contains('uc-spec')?'spec':gun?'gun':'c4'}:u))return;
+      if(gun){if(mode==='silent')mode=null;swapWeapon(u);hud();return;}   // his other gun's tile (the sniper rifle, a find): swap, nothing else changes
       if(!selectAway(sel.length===1&&sel[0]===u&&!g?cardGroup.filter(alive):[u])){hud();return;}   // (a man somewhere else: the camera goes to him, not while the men on screen are under fire: input.js)
       preview=null;
       if(ev&&ev.target.closest('.uc-rpg')){select([u]);if(u.charges&&!u.inVeh)mode=mode==='charge'?null:'charge';else{mode=null;banner(`${u.name} has no charge left. Restock at a supply box.`,1800);}}   // demolition charge
@@ -144,7 +155,9 @@ function updateCards(){
     const[t,cls]=statusText(u);c.st.textContent=t;c.st.className='uc-st'+(cls?' '+cls:'');
     c.hp.textContent=u.dead?'KIA':`${Math.ceil(u.hp)}`;c.hp.classList.toggle('kia',u.dead);
     c.hpb.style.setProperty('--hp',(u.dead?0:clamp(u.hp,0,100))+'%');c.hpb.style.setProperty('--hc',hpCol(u));
-    const gk=(u.weapon||'-')+'|'+(u.weapon2||'')+'|'+(u.weapon==='m4s'?Math.round(silFrac(u)*20):'');if(c.gun.dataset.k!==gk){c.gun.dataset.k=gk;c.gun.innerHTML=gunHTML(u);c.gun.classList.toggle('sd',u.weapon==='m4s');c.gun.classList.toggle('swap',!!u.weapon2);c.gun.title=u.weapon2?`Swap to the ${WEAPON[u.weapon2].label}`:u.weapon?WEAPON[u.weapon].label:'Unarmed';}
+    const narrow=shown.length>2,gk=(u.weapon||'-')+'|'+(u.weapon2||'')+'|'+(u.weapon==='m4s'||u.weapon2==='m4s'?Math.round(silFrac(u,'m4s')*20):'')+(narrow?'|n':'');
+    if(c.gun.dataset.k!==gk){c.gun.dataset.k=gk;c.gun.innerHTML=gunHTML(u,narrow);c.gun.classList.toggle('sd',u.weapon==='m4s');c.gun.classList.toggle('swap',!!u.weapon2);c.gun.classList.toggle('tiles',GUN_CARD==='tiles');c.gun.classList.toggle('tag',GUN_CARD==='tag');
+      c.gun.title=GUN_CARD==='tiles'?'':u.weapon2?`Swap to the ${WEAPON[u.weapon2].label}`:u.weapon?WEAPON[u.weapon].label:'Unarmed';}
     if(c.nade.dataset.gl!==String(!!u.gl)){c.nade.dataset.gl=String(!!u.gl);c.nade.innerHTML=(u.gl?M203_SVG:NADE_SVG)+'<i></i>';c.nade.setAttribute('aria-label',u.gl?'M203 grenade launcher':'Grenade');c.nade.classList.toggle('gl',!!u.gl);}   // (the M203 in the grenade's place)
     c.nade.querySelector('i').textContent=u.grenade;c.nade.disabled=!alive(u)||!u.grenade||!!u.inVeh;
     c.nade.classList.toggle('on',mode==='grenade'&&sel[0]===u);

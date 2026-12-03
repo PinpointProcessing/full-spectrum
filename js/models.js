@@ -41,10 +41,12 @@ function modelGeo(name,o={}){
     return{n:P.n,p:P.p,g};});
   MODEL_LOOK.set(key,out);return out;
 }
-function modelMat(o={}){const key=JSON.stringify(o);if(!MODEL_MAT.has(key))MODEL_MAT.set(key,new T.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.74,metalness:.1,side:T.DoubleSide},o)));return MODEL_MAT.get(key);}
+// (worn: post.js's wear on it, since v133: rain streaks, grime on its roof, dirt up its sides. It's laid by where a point is in
+//  the world, so only for a vehicle that stands still: on one that drives, the streaks would stay behind as it moved.)
+function modelMat(o={},worn){const key=JSON.stringify(o)+(worn?'|w':'');if(!MODEL_MAT.has(key)){const m=new T.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.74,metalness:.1,side:T.DoubleSide},o));MODEL_MAT.set(key,worn&&typeof weather==='function'?weather(m,{sat:1.5}):m);}return MODEL_MAT.get(key);}
 function modelPlace(name,x,y,z,yaw,o={}){
   const parts=modelGeo(name,o);if(!parts)return null;
-  const S=Array.isArray(o.s)?o.s:[o.s||10,o.s||10,o.s||10],cs=Math.cos(yaw),sn=Math.sin(yaw),out=[],mat=o.material||modelMat(o.mat);
+  const S=Array.isArray(o.s)?o.s:[o.s||10,o.s||10,o.s||10],cs=Math.cos(yaw),sn=Math.sin(yaw),out=[],mat=o.material||modelMat(o.mat,o.worn);
   for(const P of parts){
     const keep=o.keep&&o.keep(P.n),m=new T.Mesh(P.g,mat);m.castShadow=true;m.receiveShadow=true;
     m.scale.set(S[0],keep?S[0]:S[1],keep?S[0]:S[2]);m.rotation.y=yaw;

@@ -109,10 +109,21 @@ function detailNormalTex(){
 // a puddle on a ground picture (Bryan: the puddles were "grey circles"): a ragged outline (an ellipse and two smaller lobes,
 // the edge wobbling; the same shape every time for the same spot, so the colour and roughness pictures match) and a damp,
 // darker ring round it. kind 'col' paints the colour picture, 'rough' the roughness picture (the puddle mirror-smooth).
+// is the ground painted green at a spot? Asked for every puddle, so the picture is read once, small (a read of a big canvas
+// for each puddle is slow on a phone), and kept while the painter that asked is still running.
+let PUD=null;
+function puddleGreen(c,x,y){
+  if(!c.getTransform)return false;
+  if(!PUD||PUD.cv!==c.canvas){const cv=c.canvas,k=Math.min(1,160/Math.max(cv.width,cv.height)),w=Math.max(1,Math.round(cv.width*k)),h=Math.max(1,Math.round(cv.height*k)),t=document.createElement('canvas');t.width=w;t.height=h;
+    const g=t.getContext('2d');g.drawImage(cv,0,0,w,h);PUD={cv,w,h,k,d:g.getImageData(0,0,w,h).data};Promise.resolve().then(()=>{PUD=null;});}
+  const m=c.getTransform(),px=clamp(Math.floor((m.a*x+m.c*y+m.e)*PUD.k),0,PUD.w-1),py=clamp(Math.floor((m.b*x+m.d*y+m.f)*PUD.k),0,PUD.h-1),i=(py*PUD.w+px)*4,d=PUD.d;
+  return d[i+1]>d[i]&&d[i+1]>(d[i]+d[i+2])*.56;
+}
 function puddle(c,kind,x,y,rx,ry,a){
   const h=k=>{const v=Math.sin(x*12.9898+y*78.233+k*37.719)*43758.5453;return v-Math.floor(v);};
   const path=sc=>{c.beginPath();for(let lobe=0;lobe<3;lobe++){const ox=lobe?(h(lobe)-.5)*rx*1.1:0,oy=lobe?(h(lobe+3)-.5)*ry*.9:0,s=(lobe?.42+h(lobe+6)*.3:1)*sc,p1=h(9+lobe)*6.3,p2=h(12+lobe)*6.3;
     for(let i=0;i<=30;i++){const t=i/30*Math.PI*2,w=1+.16*Math.sin(3*t+p1)+.09*Math.sin(5*t+p2)+.05*Math.sin(9*t+p1*2);const px=ox+Math.cos(t)*rx*s*w,py=oy+Math.sin(t)*ry*s*w;i?c.lineTo(px,py):c.moveTo(px,py);}c.closePath();}};
+  if(kind==='col'&&puddleGreen(c,x,y))return;   // (none on grass, since v133: there the ground's own picture is laid by the paint's colour, the surfaces below, and a darker patch of it read as a stain, not as water)
   c.save();c.translate(x,y);c.rotate(a);
   // (since v129, the environment pass: a wet patch, darker and a little smoother toward its middle, feathered both ways. The
   //  pale sheen of v127 with its hard ring read as ice under a lamp, and a true mirror with any edge at all drew a white line
@@ -265,15 +276,151 @@ function nightEnv(){
     const pm=new T.PMREMGenerator(renderer);NIGHT_ENV=pm.fromScene(sc,.035).texture;pm.dispose();}catch(e){NIGHT_ENV=null;}
   return NIGHT_ENV;
 }
+/* ---------- the surfaces' grain (since v133; Bryan, after v132: "It's the right direction, but I don't think we are there yet"):
+   the ground was flat painted colour. Small tiling pictures cut from scanned asphalt, concrete, sand and grass (js/surf-data.js,
+   Poly Haven's, CC0) are laid over it in the ground's shader: which one goes where is read off the painted colour itself (warm:
+   sand; green: grass; grey: asphalt where it's dark, concrete where it's light), so every painter, marking and stain stays as
+   it is and nothing has to say what it's made of. Each is read twice, close and wide, so it doesn't repeat. Asphalt, concrete
+   and sand are grey tiles that lighten and darken the paint; grass takes its colours from its tile and its brightness from
+   the paint. The same value is the surface's height: its slope tips the normal (wet grit catching a lamp) and its hollows are
+   a little smoother. SURF.A: asphalt, concrete, sand, and the props' grime (red, green, blue, alpha); SURF.V: the grass's
+   colours, and in alpha the streaks that run down walls and containers (props.js). SURF_U tunes it: uSfK = how strong
+   the close grain is, how tall its bumps, how strong the wide one, how much the hollows shine. ---------- */
+const SURF={A:null,V:null,ready:false,tile:64,grass:.079},SURF_U={uSfK:{value:new T.Vector4(.9,.5,.6,.5)},uSfVm:{value:new T.Vector3(.2,.2,.1)}};
+function surfTex(){
+  if(SURF.A)return SURF;
+  const mk=(r,g,b,a)=>{const t=new T.DataTexture(new Uint8Array([r,g,b,a,r,g,b,a,r,g,b,a,r,g,b,a]),2,2,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;};
+  SURF.A=mk(128,128,128,128);SURF.V=mk(96,104,72,128);   // (mid grey until the tiles are in: the paint as it was)
+  if(typeof SURF_DATA==='undefined')return SURF;
+  const N=SURF_DATA.size,got={},load=k=>got[k]||(got[k]=new Promise(res=>{const im=new Image();im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d');g.drawImage(im,0,0,N,N);res(g.getImageData(0,0,N,N).data);}catch(e){res(null);}};im.onerror=()=>res(null);im.src=SURF_DATA.tiles[k];}));
+  const pack=(t,chan)=>Promise.all(chan.map(c=>load(c[0]))).then(px=>{if(px.some(p=>!p))return false;const d=new Uint8Array(N*N*4);for(let c=0;c<4;c++){const p=px[c],o=chan[c][1];for(let i=0,n=N*N;i<n;i++)d[i*4+c]=p[i*4+o];}t.image={data:d,width:N,height:N};t.needsUpdate=true;return true;});
+  const vm=SURF_DATA.info.veg&&SURF_DATA.info.veg.mean;if(vm&&vm.length===3)SURF_U.uSfVm.value.set(vm[0],vm[1],vm[2]);
+  Promise.all([pack(SURF.A,[['asphalt',0],['concrete',0],['sand',0],['grime',0]]),pack(SURF.V,[['veg',0],['veg',1],['veg',2],['streak',0]])]).then(r=>{SURF.ready=r.every(Boolean);});
+  return SURF;
+}
 // a ground plane's material (laid flat: its u along +x, v along -z): tiles of `tile` units, bumps of strength k (none on
-// standing water: a puddle is a flat mirror; its bumps made it glitter)
-function wetGround(mat,w,h,tile=34,k=.12){   // (k .6 until v127, .34 until v129: the bumps read as crumpled foil wherever a lamp caught them; now a faint ripple)
+// standing water: a puddle is a flat mirror; its bumps made it glitter). surf: the scanned surfaces over it (above), for the
+// maps under the open sky.
+// (grass, the same on a map's own ground and on the verge beyond it, so the two meet without a line: the leaf litter's picture at
+//  two sizes, and across it, by a third, far bigger read of the grime, patches gone dry and yellow and patches worn to bare wet
+//  earth, or a wide stretch of it was one even green. su: the world's units in tiles, vm: the picture's mean, sg: the sand's
+//  grain there for the bare earth, gh: the height for the bumps. It comes back with its three colours adding up to about one.)
+const SF_GRASS=`vec3 sfGrass(vec2 su,float vm,float sg,out float gh){vec3 gT=texture2D(uSfV,su*.83).rgb,gA=pow(gT,vec3(2.2)),gB=pow(texture2D(uSfV,su*.19+vec2(.21,.63)).rgb,vec3(2.2));gh=dot(gT,vec3(.333));
+  float gp=texture2D(uSfA,su*.047+vec2(.13,.71)).a,bare=smoothstep(.57,.72,gp),dry=smoothstep(.47,.33,gp);
+  vec3 G=gA*(.5+.5*(gB.r+gB.g+gB.b)/vm)/vm*mix(vec3(1.),vec3(1.3,1.16,.74),dry*.45);
+  return mix(G,dot(G,vec3(.333))*vec3(1.2,.97,.74)*(.5+sg),bare*.8)*1.2;}`;   // (a fifth lighter than the paint it stands in for: grass is rough and takes none of the sky's light the way the wet ground did, so it came out darker than the grey it replaced and a green crate on it was hard to find)
+function wetGround(mat,w,h,tile=34,k=.12,surf){   // (k .6 until v127, .34 until v129: the bumps read as crumpled foil wherever a lamp caught them; now a faint ripple)
   const U={uDetN:{value:detailNormalTex()},uDetRep:{value:new T.Vector2(w/tile,h/tile)},uDetK:{value:k}};
+  if(surf){const S=surfTex();Object.assign(U,{uSfA:{value:S.A},uSfV:{value:S.V},uSfRep:{value:new T.Vector2(w/SURF.tile,-h/SURF.tile)},uSfOff:{value:new T.Vector2((surf.x||0)/SURF.tile,(surf.z||0)/SURF.tile)}},SURF_U);mat.extensions={derivatives:true};}   // (surf {x,z}: where the plane's corner u 0, v 0 lies in the world, so the tiles are laid by the world's own units and run on into the verge's, vergeMat)
   mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uDetN;uniform vec2 uDetRep;uniform float uDetK;')
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n  {vec3 dn=texture2D(uDetN,vUv*uDetRep).xyz*2.-1.;dn.xy*=uDetK*smoothstep(.08,.36,roughnessFactor);vec3 Tt=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),Bt=normalize((viewMatrix*vec4(0.,0.,-1.,0.)).xyz);normal=normalize(Tt*dn.x+Bt*dn.y+normal*dn.z);}');};
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n  {vec3 dn=texture2D(uDetN,vUv*uDetRep).xyz*2.-1.;dn.xy*=uDetK*smoothstep(.08,.36,roughnessFactor);vec3 Tt=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),Bt=normalize((viewMatrix*vec4(0.,0.,-1.,0.)).xyz);normal=normalize(Tt*dn.x+Bt*dn.y+normal*dn.z);}');
+    if(surf)s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uSfA,uSfV;uniform vec2 uSfRep,uSfOff;uniform vec4 uSfK;uniform vec3 uSfVm;float sfH=.5,sfVeg=0.,sfSand=0.;\n'+SF_GRASS)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+  {vec3 pc=diffuseColor.rgb;float pl=pc.r+pc.g+pc.b+1e-5,vm=uSfVm.r+uSfVm.g+uSfVm.b;
+   sfSand=smoothstep(.1,.2,(pc.r-pc.b)/pl);sfVeg=smoothstep(.04,.085,(pc.g-.5*(pc.r+pc.b))/pl)*(1.-sfSand);
+   float con=smoothstep(.1,.17,pl)*(1.-sfSand)*(1.-sfVeg),asp=max(1.-sfSand-sfVeg-con,0.);
+   vec2 su=vUv*uSfRep+uSfOff;vec4 wt=vec4(asp,con,sfSand,0.);
+   vec4 sA=texture2D(uSfA,su);float dn=dot(sA,wt)+.5*sfVeg,df=dot(texture2D(uSfA,su*.271+vec2(.37,.11)),wt)+.5*sfVeg,gh;vec3 gC=sfGrass(su,vm,sA.b,gh);
+   diffuseColor.rgb*=1.+((dn-.5)*uSfK.x+(df-.5)*uSfK.z)*2.;
+   diffuseColor.rgb=mix(diffuseColor.rgb,gC*pl,sfVeg);
+   sfH=mix(dn,gh,sfVeg);}`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n  roughnessFactor=clamp(mix(roughnessFactor*(1.+(sfH-.5)*uSfK.w),.96,max(sfVeg*.85,sfSand*.45)),.04,1.);')
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  {float sh=sfH*uSfK.y;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),cA=cross(sy,normal),cB=cross(normal,sx);float det=dot(sx,cA);
+   normal=normalize(abs(det)*normal-sign(det)*(dFdx(sh)*cA+dFdy(sh)*cB));}`);};   // (no v1, r1 and the like for names in here: three's reflection code has them as #defines)
   const env=nightEnv();if(env){mat.envMap=env;mat.envMapIntensity=.75;}
-  mat.customProgramCacheKey=()=>'wet2';mat.needsUpdate=true;return mat;
+  mat.customProgramCacheKey=()=>surf?'wet2s4':'wet2';mat.needsUpdate=true;return mat;
+}
+
+// the ground beyond a map's edge (terrain.js's edgeWood, and the strips round Levels 2 and 3): the grass tile by the world's own
+// units, in step with the map's ground, so no line shows where the one stops and the other starts. k: how bright against a
+// map's own scrub (the wood's floor is darker). A new material each time (road.js clones some to cut them), sharing the tiles.
+function vergeMat(k=1){
+  const S=surfTex(),m=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:.14}),env=nightEnv(),U={uSfA:{value:S.A},uSfV:{value:S.V},uSfVm:SURF_U.uSfVm,uVgK:{value:k*SURF.grass},uVgT:{value:1/SURF.tile}};
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vGw;').replace('#include <begin_vertex>','#include <begin_vertex>\n  vGw=(modelMatrix*vec4(position,1.)).xz;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vGw;uniform sampler2D uSfA,uSfV;uniform vec3 uSfVm;uniform float uVgK,uVgT;\n'+SF_GRASS)
+      .replace('#include <map_fragment>','{vec2 su=vGw*uVgT;float gh;diffuseColor.rgb=sfGrass(su,uSfVm.r+uSfVm.g+uSfVm.b,texture2D(uSfA,su).b,gh)*uVgK;}');};
+  if(env){m.envMap=env;m.envMapIntensity=.75;}   // (the sky's light in it as in the map's own wet ground, or the two differ along the fence)
+  m.customProgramCacheKey=()=>'verge3';return m;
+}
+
+/* ---------- weathering (since v133): everything built was one clean colour a face. weather(mat) lays wear on a material by
+   where a point is in the world, so nothing needs laying out: streaks that run down whatever stands upright (the streak tile,
+   SURF.V's alpha, read on the two upright planes), grime on what faces up (SURF.A's alpha), dirt thrown up from the ground on
+   the first half metre, the paint a little duller, tops a little wetter, and the wear's slope tipping the normal a touch.
+   WX_K (in WX_U.uWxK): how strong the grime, the streaks, the ground's dirt, and how much colour goes; wearFrame turns it all
+   off inside a building. o: {s: tiles a unit, dirt, sat} scale them for one material. A clone() loses it (three copies no shader hook): cloneMat puts it back. ---------- */
+const WX_K=[.6,.55,.34,.22],WX_U={uWxK:{value:new T.Vector4(...WX_K)}};
+function wearFrame(){const k=MAPID==='in'?0:1,v=WX_U.uWxK.value;if(v.x!==WX_K[0]*k)v.set(WX_K[0]*k,WX_K[1]*k,WX_K[2]*k,WX_K[3]*k);}   // (from render: none inside a building. The lab is clean and white, and rain streaks down its walls and grime on its benches made it a cellar)
+function weather(mat,o){
+  o=o||{};const S=surfTex(),U={uSfA:{value:S.A},uSfV:{value:S.V},uWxK:WX_U.uWxK,uWxS:{value:new T.Vector3(o.s||1/46,o.dirt??1,o.sat??1)}};
+  mat.userData.wx={s:o.s,dirt:o.dirt,sat:o.sat};mat.extensions={derivatives:true};
+  mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWxP,vWxN;')
+      .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n#ifdef USE_INSTANCING\n  vWxN=mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal;\n#else\n  vWxN=mat3(modelMatrix)*objectNormal;\n#endif')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\n  vWxP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\n  vWxP=(modelMatrix*vec4(transformed,1.)).xyz;\n#endif');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWxP,vWxN;uniform sampler2D uSfA,uSfV;uniform vec4 uWxK;uniform vec3 uWxS;float wxD=.5,wxUp=0.;\n#define wxOn min(1.,(uWxK.x+uWxK.y)*2.)')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+  {vec3 wn=normalize(vWxN),an=abs(wn);wxUp=smoothstep(.55,.9,wn.y);float sx=an.x/(an.x+an.z+1e-4);
+   float st=mix(texture2D(uSfV,vec2(vWxP.x,-vWxP.y)*uWxS.x).a,texture2D(uSfV,vec2(vWxP.z,-vWxP.y)*uWxS.x).a,sx),gr=texture2D(uSfA,vWxP.xz*uWxS.x*1.3).a;
+   wxD=mix(st,gr,wxUp);vec3 wc=diffuseColor.rgb;float wl=dot(wc,vec3(.3,.5,.2));
+   wc=mix(wc,vec3(wl),uWxK.w*uWxS.z)*(1.+(wxD-.5)*2.*mix(uWxK.y,uWxK.x,wxUp));
+   diffuseColor.rgb=mix(wc,vec3(.034,.029,.023)*(.5+wl*5.),smoothstep(7.,0.,vWxP.y)*(1.-wxUp)*uWxK.z*uWxS.y*(.5+st));}`)
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n  roughnessFactor=clamp(roughnessFactor*(1.+(wxD-.5)*.6*wxOn)-wxUp*.1*wxOn,.05,1.);')
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  {float sh=wxD*.3*wxOn;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),cA=cross(sy,normal),cB=cross(normal,sx);float det=dot(sx,cA);
+   normal=normalize(abs(det)*normal-sign(det)*(dFdx(sh)*cA+dFdy(sh)*cB));}`);};
+  mat.customProgramCacheKey=()=>'wx2';mat.needsUpdate=true;return mat;
+}
+function cloneMat(m){const c=m.clone();if(c.userData&&c.userData.wx)weather(c,c.userData.wx);return c;}
+
+/* ---------- ground mist (since v133): thin fog lying low over a map, in patches that drift with the wind, a little brighter
+   and warmer where a lamp stands in it. mistField(sc,b,list,seed,o) lays soft flat cards a few units up over the bounds b and
+   a margin beyond (one mesh, one draw call): what's taller than the mist stands out of it, what's on the ground is veiled a
+   little. A card's own edge never shows (it fades to nothing toward it), the patches come from a tiling cloud picture read by
+   where a point is in the world and moved by the clock (MIST_U.uMT, from render through mistFrame), and each corner of a card
+   carries the lamps' light there (mistLight; worked out again when a lamp goes off or comes on, the power cut). It fades out
+   close to the camera so a close look at the squad stays clear, and it isn't drawn at the lowest picture tier (a slow phone).
+   MIST: k how thick at most, tile how far a cloud picture reaches, near where it starts and is whole (view depth), col its
+   own colour in the moonlight, glow how much of a lamp's light it takes. ---------- */
+const MIST={tex:null,k:.42,tile:520,near:[80,240],col:[.032,.044,.066],glow:.085,per:44000},MIST_U={uMT:{value:0},uMK:{value:new T.Vector4(MIST.k,1/MIST.tile,MIST.near[0],MIST.near[1])},uMC:{value:new T.Vector3(...MIST.col)}};
+function mistTex(){   // a cloud picture that tiles: four layers of soft noise, each on a grid that wraps
+  if(MIST.tex)return MIST.tex;
+  const N=128,d=new Uint8Array(N*N*4),r=rng(911),oct=[[4,.5],[8,.27],[16,.15],[32,.08]],lat=oct.map(([n])=>{const a=new Float32Array(n*n);for(let i=0;i<a.length;i++)a[i]=r();return a;}),sm=t=>t*t*(3-2*t);
+  const val=(k,x,y)=>{const n=oct[k][0],a=lat[k],fx=x*n/N,fy=y*n/N,xa=Math.floor(fx)%n,ya=Math.floor(fy)%n,xb=(xa+1)%n,yb=(ya+1)%n,u=sm(fx-Math.floor(fx)),v=sm(fy-Math.floor(fy));
+    return(a[ya*n+xa]*(1-u)+a[ya*n+xb]*u)*(1-v)+(a[yb*n+xa]*(1-u)+a[yb*n+xb]*u)*v;};
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){let s=0;for(let k=0;k<oct.length;k++)s+=val(k,x,y)*oct[k][1];const i=(y*N+x)*4;d[i]=d[i+1]=d[i+2]=Math.round(clamp(s,0,1)*255);d[i+3]=255;}
+  const t=new T.DataTexture(d,N,N,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;return MIST.tex=t;
+}
+function mistMat(){
+  const m=new T.MeshBasicMaterial({map:mistTex(),transparent:true,depthWrite:false,fog:true,side:T.DoubleSide});
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,MIST_U);
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec3 glow;varying vec3 vMg,vMw;varying float vMd;')
+      .replace('#include <project_vertex>','#include <project_vertex>\n  vMg=glow;vMw=(modelMatrix*vec4(transformed,1.)).xyz;vMd=-mvPosition.z;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vMg,vMw;varying float vMd;uniform float uMT;uniform vec4 uMK;uniform vec3 uMC;')
+      .replace('#include <map_fragment>',`{vec2 mq=vMw.xz*uMK.y;float na=texture2D(map,mq+uMT*vec2(.011,.004)).r,nb=texture2D(map,mq*2.1-uMT*vec2(.006,.013)).r;
+   float den=smoothstep(.38,.72,na*.75+nb*.25),mr=length(vUv-.5)*2.;
+   diffuseColor.a*=uMK.x*den*smoothstep(1.,.3,mr)*smoothstep(uMK.z,uMK.w,vMd);diffuseColor.rgb=uMC+vMg;}`);};
+  m.customProgramCacheKey=()=>'mist1';return m;
+}
+function mistLight(M){   // the lamps' light on the mist, corner by corner; a lamp that's off gives none
+  const g=M.m.geometry,P=g.attributes.position,G=g.attributes.glow,c=new T.Color(),on=M.list.filter(L=>!L.off).map(L=>{c.setHex(L.c);const k=L.i*MIST.glow;return{x:L.x,z:L.y,d:L.d*1.1,r:c.r*k,g:c.g*k,b:c.b*k};});
+  for(let i=0;i<P.count;i++){const x=P.getX(i),z=P.getZ(i);let r=0,gg=0,b=0;for(const L of on){const dd=hyp(x-L.x,z-L.z);if(dd<L.d){const f=(1-dd/L.d)**2;r+=L.r*f;gg+=L.g*f;b+=L.b*f;}}G.setXYZ(i,r,gg,b);}
+  G.needsUpdate=true;M.key=M.list.reduce((a,L,i)=>a+(L.off?i+1:0),0);
+}
+function mistField(sc,b,list,seed,o={}){
+  const R=rng(seed),pad=o.pad??170,X0=b.x0-pad,X1=b.x1+pad,Z0=b.y0-pad,Z1=b.y1+pad,n=Math.round((X1-X0)*(Z1-Z0)/(o.per||MIST.per)),S=5,P=[],U=[],I=[];
+  for(let k=0;k<n;k++){const cx=X0+R()*(X1-X0),cz=Z0+R()*(Z1-Z0),w=180+R()*200,h=w*(.55+R()*.4),a=R()*6.283,y=3+R()*R()*15,ca=Math.cos(a),sa=Math.sin(a),tx=(R()-.5)*.05,tz=(R()-.5)*.05,v0=P.length/3;
+    for(let j=0;j<=S;j++)for(let i=0;i<=S;i++){const lx=(i/S-.5)*w,lz=(j/S-.5)*h;P.push(cx+lx*ca-lz*sa,y+lx*tx+lz*tz,cz+lx*sa+lz*ca);U.push(i/S,j/S);}
+    for(let j=0;j<S;j++)for(let i=0;i<S;i++){const p=v0+j*(S+1)+i,q=p+S+1;I.push(p,q,p+1,p+1,q,q+1);}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setAttribute('glow',new T.Float32BufferAttribute(new Float32Array(P.length),3));g.setIndex(I);
+  const m=new T.Mesh(g,mistMat());m.renderOrder=1;m.frustumCulled=false;m.name='mist';sc.add(m);const M=sc.userData.mist={m,list:list||[],key:-1,cards:n};mistLight(M);return M;   // (renderOrder 1: after the water, before the glows)
+}
+function mistFrame(now){   // from render: the clock, the tier, and the lamps' light again if one of them changed
+  if(!reduced&&now>0)MIST_U.uMT.value=now;const M=scene&&scene.userData.mist;if(!M)return;
+  M.m.visible=typeof POST==='undefined'||POST.tier>0;if(M.m.visible&&M.list.reduce((a,L,i)=>a+(L.off?i+1:0),0)!==M.key)mistLight(M);
 }
 
 /* ---------- 3D effects that glow: muzzle flashes at the real muzzle, fireballs and smoke from blasts ----------
