@@ -73,13 +73,13 @@ function endPtr(ev,cancel){
       if(got.length){select(got);preview=null;mode=null;}
       else if(loop.length>2)banner('No soldiers inside the loop.',1400);
     }else if(ptr.kind==='draw'){
-      if(!cancel)finishDraw();
+      if(!cancel){const f=followSnap();finishDraw();followAfter(f);}
     }else if(ptr.kind==='pan'){
       // the glide: the drag's speed over its last ~0.1 s (not between two touch events, which can come 1 ms apart and
       // made the speed look huge: the camera flew off), capped, and only if the finger was still moving when it lifted
       const h=ptr.hist||[],now=performance.now();
       if(h.length>1&&now-ptr.lt<80){const a=h[0],b=h[h.length-1],dt=(b.t-a.t)/1000;if(dt>=.03){const mx=1400/zoom;inertia.vx=clamp((b.x-a.x)/dt,-mx,mx);inertia.vy=clamp((b.z-a.z)/dt,-mx,mx);}}
-    }else if(!ptr.lp&&state==='play')tap(ptr.sx,ptr.sy);
+    }else if(!ptr.lp&&state==='play'){const f=followSnap();tap(ptr.sx,ptr.sy);followAfter(f);}   // (the camera goes with whoever that sent: followAfter)
   }
   ptr=null;hud();
 }
@@ -87,7 +87,7 @@ function bindInput(){
   for(const t of['gesturestart','gesturechange','gestureend','dblclick'])document.addEventListener(t,e=>e.preventDefault(),{passive:false});   // (Safari's own pinch and double-tap zoom: never the page's, CSS's touch-action too; the map's pinch is the game's, below)
   ov.addEventListener('pointerdown',ev=>{
     if(camHeld())return;   // (no panning, turning or zooming while the camera's locked on the walk east: road.js)
-    camPan=null;   // touching the map stops any camera move in progress
+    camPan=null;camCutT=performance.now();   // touching the map stops any camera move in progress (camCutT: when, so a move meant to come back doesn't: level2.js's l2ShowBoat)
     // a new touch with no other finger down (the browser's own count: isPrimary) starts clean. If a lift was ever lost (a
     // gesture taken over by the page around the game, a system swipe), a phantom finger stayed in the list and every one-
     // finger drag turned into a two-finger twist: the camera spun but wouldn't move (Bryan, Level 2 at the containers)
@@ -161,7 +161,7 @@ function bindInput(){
       // moves the map the same amount as anywhere else; capped per move
       const[ax,az]=toW(cw/2,ch/2),[bx,bz]=toW(cw/2+x-ptr.lx,ch/2+y-ptr.ly),cap=160/zoom;
       const dx=clamp(ax-bx,-cap,cap),dy=clamp(az-bz,-cap,cap);
-      camT.x+=dx;camT.z+=dy;clampCam();updateCamera();if(typeof dd!=='undefined'&&dd&&dd.track)dd.track=null;   // (the player moved the camera: it stops following)
+      camT.x+=dx;camT.z+=dy;clampCam();updateCamera();camFollow=null;if(typeof dd!=='undefined'&&dd&&dd.track)dd.track=null;   // (the player moved the camera: it stops following)
       (ptr.hist=ptr.hist||[]).push({t:now,x:camT.x,z:camT.z});while(ptr.hist.length>1&&now-ptr.hist[0].t>120)ptr.hist.shift();
       ptr.lx=x;ptr.ly=y;ptr.lt=now;
     }
@@ -173,7 +173,7 @@ function bindInput(){
   addEventListener('blur',dropAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)dropAll();});
   ov.addEventListener('contextmenu',ev=>ev.preventDefault());
   ov.addEventListener('wheel',ev=>{ev.preventDefault();if(camHeld())return;if(ev.shiftKey){tiltCam(tilt+(ev.deltaY||ev.deltaX)*0.0015);return;}const[sx,sy]=localXY(ev);zoomAround(sx,sy,zoom*Math.exp(-ev.deltaY*0.0015));},{passive:false});
-  $('#fitBtn').addEventListener('click',()=>{if(camHeld())return;zoom=1;yaw=0;tilt=0;camT={x:(VB.x0+VB.x1)/2,z:(VB.z0+VB.z1)/2};inertia.vx=inertia.vy=0;clampCam();updateCamera();});
+  $('#fitBtn').addEventListener('click',()=>{if(camHeld())return;camFollow=null;zoom=1;yaw=0;tilt=0;camT={x:(VB.x0+VB.x1)/2,z:(VB.z0+VB.z1)/2};inertia.vx=inertia.vy=0;clampCam();updateCamera();});
 }
 
 // changing the selection: soldiers who weren't already selected go back to the automatic sneak/run choice.
@@ -205,6 +205,40 @@ function mayLeave(list){
 function goTo(list){const live=list.filter(p=>alive(p)&&!p.offMap);if(!live.length)return;const m=midOf(live);
   {const F=mapFloors();if(F){const f=F.of(live[0].x,live[0].y);if(f&&f!==curFloor){F.set(f,m);return;}}}   // (their floor first: the office building, the Headquarters, the hill)
   camT={x:m.x,z:m.y};clampCam();updateCamera();}
+/* ---------- the camera goes with the men you send (Bryan, after v130: "Can the camera follow the group when it's moving? The
+   player can cancel it by moving the camera on their own") ----------
+   A tap, or a drawn route, that sends men somewhere arms it (followSnap before the order, followAfter after it: whoever's
+   lastOrder or path changed and has a way to go), if they're on screen: sent from a view somewhere else, the player is looking where he
+   wants to look. Every frame (followTick, main.js, real time) the view eases after a point a little ahead of them on their way
+   (FOLLOW.lead of the ground across the screen, so what they're running into is in view, not what's behind them), and only
+   once that point is off the middle (FOLLOW.dead): a short move in the middle of the screen moves nothing. It ends when they've
+   all stopped, and the moment the player drags the map or presses Fit map; pinching and turning go on round them. Not during the
+   game's own camera moves (camPan, camLock) or while nobody takes orders. */
+const FOLLOW={lead:.2,dead:.1,k:4,still:.8};
+let camFollow=null;   // {men, still}
+let camCutT=-1e9;   // (real ms: the last touch on the map)
+const followSnap=()=>new Map(players.map(p=>[p,[p.lastOrder,p.path]]));   // (his path too: two orders in one paused moment have the same clock)
+const followOK=p=>alive(p)&&!p.offMap&&!offFloor(p)&&!p.inBoat&&!p.inHeli&&!p.away&&!p.carriedBy;
+function followAfter(snap){
+  if(state!=='play'||camHeld()||noOrders())return;
+  const men=players.filter(p=>{const q=snap.get(p);return q&&(p.lastOrder!==q[0]||p.path!==q[1])&&p.path&&p.path.length&&followOK(p);});
+  if(!men.length||!inView(midOf(men)))return;
+  camFollow={men,still:0};inertia.vx=inertia.vy=0;
+}
+function followTick(rdt){
+  const F=camFollow;if(!F)return;
+  if(state!=='play'||camPan||camHeld()||noOrders()||(ptr&&ptr.kind==='pan')){camFollow=null;return;}
+  if(pinch||paused)return;
+  const men=F.men.filter(followOK);if(!men.length){camFollow=null;return;}
+  const go=men.filter(p=>p.path.length);
+  if(!go.length){F.still+=rdt;if(F.still>FOLLOW.still)camFollow=null;return;}F.still=0;
+  let gx=0,gy=0,dx=0,dy=0;for(const p of go){const e=p.path[p.path.length-1];gx+=p.x;gy+=p.y;dx+=e.x;dy+=e.y;}
+  const n=go.length;gx/=n;gy/=n;dx/=n;dy/=n;
+  const[ax,az]=toW(0,ch/2),[bx,bz]=toW(cw,ch/2),vw=Math.min(hyp(bx-ax,bz-az),2000);   // (the ground across the middle of the screen)
+  const L=vw*FOLLOW.lead,dl=hyp(dx-gx,dy-gy),k=dl>L?L/dl:1,px=gx+(dx-gx)*k,py=gy+(dy-gy)*k;
+  const ox=px-camT.x,oy=py-camT.z,d=hyp(ox,oy),R=vw*FOLLOW.dead;if(!(d>R))return;
+  const e=(1-Math.exp(-rdt*FOLLOW.k))*(1-R/d);camT.x+=ox*e;camT.z+=oy*e;clampCam();updateCamera();
+}
 // pick these men; if they're somewhere else the camera goes to them, or nothing happens and the banner says why (false)
 function selectAway(list){const far=elsewhere(list);if(far&&!mayLeave(list))return false;select(list);if(far)goTo(list);return true;}
 function selectTeam(t){if(selectAway(players.filter(p=>p.team===t&&alive(p)))){preview=null;mode=null;}}

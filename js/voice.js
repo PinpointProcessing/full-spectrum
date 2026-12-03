@@ -148,7 +148,7 @@ function voiceClip(sp,clip,o={}){
   const rate=o.rate||(.97+Math.random()*.06),d=c[2]/rate,loud=contact&&!o.muffle?1.3:1;   // (a touch of difference each time)
   const play=buf=>{
     if(!buf||!sndOn)return;const s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;if(o.onSrc)o.onSrc(s);   // (o.onSrc: whoever wants to stop it early, story.js)
-    if(o.radio)radioChain(AC,s,sndMaster,buf.duration/rate,{level:RADIO.level*(o.gain??1)*loud});
+    if(o.radio)radioChain(AC,s,sndMaster,buf.duration/rate,Object.assign({level:RADIO.level*(o.gain??1)*loud},o.fx));   // (o.fx: a radio of its own, the pilot's: level1.js)
     else{
       const out=voice(o.x,o.y,Math.min(1.4,(o.vol??.9)*loud),buf.duration/rate+.4);if(!out)return;
       if(o.muffle){const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=650;s.connect(lp);lp.connect(out);}else s.connect(out);

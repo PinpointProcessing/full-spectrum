@@ -242,13 +242,14 @@ function heliTick(dt){
     while(H.out<n){const i=H.out++,p=players[i];if(!p)break;const sd=i%2?1:-1,c=Math.cos(yaw),sn=Math.sin(yaw);
       p.inHeli=false;p.x=x+sd*12*c+(i<2?6:-6)*sn;p.y=y-sd*12*sn+(i<2?6:-6)*c;p.elev=24;p.ang=-Math.PI/2;
       const st=L1_START[i]||L1_START[0],path=findPath(p.x,p.y,st[0],st[1]);p.path=path||[];p.lastOrder=simT;}}
-  if(t>.8&&!H.said.in&&(pilotSay('heli_in','Thirty seconds to the beach. Get ready.',t>2.4)))H.said.in=1;   // (a moment for his file to load: voice.js)
+  if(t>.8&&!H.said.in&&(pilotSay('heli_in','Get ready.',t>2.4)))H.said.in=1;   // (a moment for his file to load: voice.js)   // (it was "Thirty seconds to the beach. Get ready." with the beach 4 s off, Bryan after v130: the clip cut down to its last two words, tools/voices/README.md)
   if(t>T.out+.3&&!H.said.out&&(pilotSay('heli_out','You\u2019re on your own now. Good luck.',t>T.out+1.6)))H.said.out=1;
   if(t>=T.out+2.6&&H.done){const f=H.done;H.done=null;f();}   // (after the pilot's last word: the tutorial and the mission's line)
   if(t>=T.gone){if(m.parent)m.parent.remove(m);heli=null;}
 }
-function pilotSay(key,text,anyway){   // the pilot over the radio (his voice: sounds/voice/PL.mp3); false while his file's still loading, unless anyway
-  const d=typeof voiceClip==='function'?voiceClip('PL',key+'_1',{radio:true}):0;
+const PILOT_RADIO={lo:520,hi:2350,honkDb:8,drive:4.4,grit:.2,hiss:.05};   // (an aircraft's radio: a tighter band, driven harder, more hiss than the squad's handsets. Bryan, after v130, found him robotic: it's a machine voice, and this only hides some of it)
+function pilotSay(key,text,anyway){   // the pilot over the radio (his voice: sounds/voice/PL2.mp3); false while his file's still loading, unless anyway
+  const d=typeof voiceClip==='function'?voiceClip('PL',key+'_1',{radio:true,fx:PILOT_RADIO}):0;
   if(!d&&!anyway&&sndOn&&typeof VSPR!=='undefined'&&VSPR&&VSPR.speakers.PL)return false;
   if(d&&typeof squelch==='function'){squelch(0);setTimeout(()=>squelch(0),(d+.1)*1000);}
   banner(`Pilot: \u201c${text}\u201d`,Math.max(2400,(d||1.8)*1000+700));return true;
@@ -362,7 +363,7 @@ function l1Exfil(){
   if(l1.exfil||l1.won||state!=='play'||MAPID!=='l1')return;l1.exfil=true;updateObjUI();
   const r=players.find(p=>p.id==='A1'&&alive(p)&&!p.joined)||players.find(alive);
   if(r)callouts.push({x:r.x,y:r.y,t:0,dur:3,text:'Tower\u2019s down. Get to the LZ, the bird\u2019s coming.',col:'#dfe6ea',small:true});
-  pilotSay('heli_back','On my way. Landing zone east of the tower. Thirty seconds.',true);
+  pilotSay('heli_back','On my way. Landing zone east of the tower.',true);   // (he's there in 6 s: no "Thirty seconds")
   const m=makeHeli();if(m.parent)m.parent.remove(m);L1.scene.add(m);l1.pick={t:0,m,ph:'in'};
   hud();
 }

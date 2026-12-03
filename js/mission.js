@@ -546,9 +546,9 @@ function drawLastFoes(now){
 let objPingT=-1e9;
 function objTarget(){
   if(state!=='play')return null;
-  if(MAPID==='l1'&&typeof L1!=='undefined'&&L1&&L1.relay)return l1.relayDown?(l1.exfil?{x:(L1_LZ.x0+L1_LZ.x1)/2,y:(L1_LZ.y0+L1_LZ.y1)/2,n:'HELICOPTER'}:null):{x:L1.relay.x+L1.relay.w/2,y:L1.relay.y+L1.relay.h/2,n:'RADIO TOWER'};
+  if(MAPID==='l1'&&typeof L1!=='undefined'&&L1&&L1.relay)return l1.relayDown?(l1.exfil?{x:(L1_LZ.x0+L1_LZ.x1)/2,y:(L1_LZ.y0+L1_LZ.y1)/2,n:'HELICOPTER',hot:1}:null):{x:L1.relay.x+L1.relay.w/2,y:L1.relay.y+L1.relay.h/2,n:'RADIO TOWER'};
   if(depOn())return depTarget();   // (depot.js)
-  if(MAPID==='l2'&&typeof l2!=='undefined')return l2.powerDown?{x:(L2_BOAT.x0+L2_BOAT.x1)/2,y:(L2_BOAT.y0+L2_BOAT.y1)/2,n:'BOAT'}:{x:512,y:96,n:'POWER PANEL'};
+  if(MAPID==='l2'&&typeof l2!=='undefined')return l2.powerDown?{x:(L2_BOAT.x0+L2_BOAT.x1)/2,y:(L2_BOAT.y0+L2_BOAT.y1)/2,n:'BOAT',hot:1}:{x:512,y:96,n:'POWER PANEL'};   // (hot: the way out, its arrow bright with its name and distance the whole time, Bryan after v130)
   if(MAPID!=='out'||LEVEL!==3)return null;
   if(obj===3&&!sciOut)return{x:DC_DOOR.x+DC_DOOR.w/2,y:DC.y+DC.h+20,n:'BIO LAB'};
   if(obj===4&&typeof PANEL!=='undefined')return{x:PANEL.x,y:PANEL.y,n:'BIO SCANNER'};
@@ -558,7 +558,7 @@ function objTarget(){
 function drawObjArrow(now){
   const t=objTarget();if(!t||(typeof cineOn==='function'&&cineOn())||(typeof talkActive==='function'&&talkActive())||(typeof depBusy==='function'&&depBusy()))return;   // (nor on the train out of Depot 9: depot.js)
   toSBack=false;const[sx,sy]=toS(t.x,t.y,4);if(!toSBack&&sx>24&&sy>24&&sx<cw-24&&sy<ch-24)return;   // on screen: its own marker says it
-  const ping=Math.max(0,1-(performance.now()-objPingT)/5000),mx=cw/2,my=ch/2;
+  const ping=Math.max(t.hot?.75:0,1-(performance.now()-objPingT)/5000),mx=cw/2,my=ch/2;
   const d=hyp(t.x-camT.x,t.y-camT.z)||1,[ax,ay]=toS(camT.x,camT.z),[bx,by]=toS(camT.x+(t.x-camT.x)/d*40,camT.z+(t.y-camT.z)/d*40);
   let vx=bx-ax,vy=by-ay;const vl=hyp(vx,vy)||1;vx/=vl;vy/=vl;
   const m=26,k=Math.min((vx>0?cw-m-mx:mx-m)/Math.abs(vx||1e-6),(vy>0?ch-m-my:my-m)/Math.abs(vy||1e-6)),px=mx+vx*k,py=my+vy*k,a=Math.atan2(vy,vx);

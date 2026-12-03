@@ -243,6 +243,19 @@ function torchOn(e){   // a hostile's torch in the dark: the squad's beam on his
 }
 
 /* ---------- the way out ---------- */
+// Shown once, the moment it opens (Bryan, after v130: "The exit boat on the second level was confusing, a new player wouldn't know
+// what to do"; until then a banner for 3.6 s said "south-east" and a faint arrow sat at the screen's edge): the view goes over to the
+// boat, holds there and comes back, the game at quarter speed meanwhile (state.js's camShowT), a card says what to do, and the
+// marker itself reads BOAT · TAP TO BOARD (interior.js's boatExit). A touch on the map while it's over there keeps it there
+// (input.js's camCutT): the marker's on screen to be tapped. The arrow at the screen's edge stays bright with its name and distance
+// for the way out (mission.js's objTarget, hot).
+function l2ShowBoat(){
+  if(state!=='play'||MAPID!=='l2')return;
+  const t0=performance.now(),back={x:camT.x,z:camT.z,zoom},to={x:(L2_BOAT.x0+L2_BOAT.x1)/2-30,z:(L2_BOAT.y0+L2_BOAT.y1)/2-10,zoom:clamp(zoom,1.8,2.6)};
+  camFollow=null;camPan={from:{...back},to,t:0,dur:1.3};camShowT=t0+4700;
+  if(typeof notice==='function')notice('Get to the boat','South-east, on the bay. Tap BOAT there and everyone goes. Carry anyone who’s down.',7500);
+  setTimeout(()=>{if(state!=='play'||MAPID!=='l2'||camCutT>t0){camShowT=0;return;}camPan={from:{x:camT.x,z:camT.z,zoom},to:back,t:0,dur:1.1};},3500);
+}
 const l2BoatNeed=()=>players.filter(p=>!p.dead);
 const l2BoatIn=p=>p.x>=L2_BOAT.x0&&p.x<=L2_BOAT.x1&&p.y>=L2_BOAT.y0&&p.y<=L2_BOAT.y1;
 function l2ExfilTick(dt){
@@ -275,14 +288,14 @@ function l2Threat(){   // before anyone's seen: where previews judge cover from
 function l2Tick(dt){
   if(MAPID!=='l2'||!L2)return;
   l2LandTick(dt);stationTick(dt);useTick(dt);patrolTick();l2ExfilTick(dt);
-  if(l2.powerDown&&!l2.exfil&&simT-l2.darkT>1.6){l2.exfil=true;banner('Every light’s gone. They’re hunting you in the dark. Get to the boat on the bay, south-east.',3600);updateObjUI();hud();}   // (game time: a pause holds it)
+  if(l2.powerDown&&!l2.exfil&&simT-l2.darkT>1.6){l2.exfil=true;banner('Every light’s gone. They’re hunting you in the dark.',3000);l2ShowBoat();updateObjUI();hud();}   // (game time: a pause holds it)
   if(!l2.yardClear&&[...L2.gate,...L2.yard].every(beaten)&&simT-lastNoiseT>3){   // the yard quiet: a checkpoint inside the gate
     l2.yardClear=true;addZones(L2_REST);bigText('Checkpoint','clear');banner('Yard clear. A medic station and an ammo drop are inside the gate.',3200);chatSecured();updateObjUI();
   }
 }
 function l2Hint(){
   if(l2.land)return '';
-  if(l2.exfil)return 'Lights out: get to the boat on the bay’s shore, south-east: tap its arrows and everyone goes. Out by the main gate and across the open ground; the checkpoint holds the road by the east gate. Carry anyone who’s down.';
+  if(l2.exfil)return 'Lights out: get to the boat on the bay’s shore, south-east (the green arrow at the screen’s edge points at it). Tap BOAT there and everyone goes. Out by the main gate and across the open ground; the checkpoint holds the road by the east gate. Carry anyone who’s down.';
   if(l2.powerDown)return 'The power’s out.';
   const inside=players.some(p=>alive(p)&&p.x>48&&p.x<600&&p.y>28&&p.y<490);
   if(!inside)return 'The power station is north. Two men at the fire by the shacks, two at the road checkpoint by its east gate. In by the main gate (a machine gun covers it) or the hole in the fence on the west side.';

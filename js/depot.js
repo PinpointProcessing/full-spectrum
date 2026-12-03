@@ -173,7 +173,7 @@ function depObjUI(el){
 }
 function depTarget(){
   if(!dep.blown){const s=DEP_C4.find(s=>!dep.set[s.k]);if(s)return{x:s.x,y:s.y,n:s.k.toUpperCase()};return{x:300,y:-450,n:'GET CLEAR'};}
-  return{x:680,y:-712,n:'TRAIN'};
+  return{x:680,y:-712,n:'TRAIN',hot:1};   // (hot: the way out, mission.js's drawObjArrow)
 }
 
 /* ---------- the look: the floors, the platform and the rails (scene.js's ground painting) ---------- */

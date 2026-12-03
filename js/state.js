@@ -14,6 +14,7 @@ function mk(side,team,id,name,x,y,ang){
   units.push(u);return u;
 }
 function reset(){
+  camFollow=null;   // (the camera going with the men just sent: input.js)
   if(typeof leaveDDayNow==='function')leaveDDayNow();   // (D-Day: dday.js)
   leaveLevel1Now();leaveLevel2Now();leaveHQNow();leaveTunnelNow();leaveHillNow();   // (Level 4: level4.js)   // (Level 1: level1.js; Level 2: level2.js; the Headquarters: fortress.js)
   leaveInteriorNow();   // a new game or Continue from inside the office building: back to the outdoor map first
@@ -37,4 +38,5 @@ function reset(){
   civs=[];volley=null;resetOffice();resetChatter();resetMonsters();   // (office.js, chatter.js, monsters.js)
   resetWaves();c4Reset();resetHunt();resetOrders();resetLayers();setStatus();buildCards();
 }
-function timeScale(){return paused?0:(preview||mode||(ptr&&ptr.kind==='draw')||tutSlow())?0.25:1;}   // (tutSlow: a tip of Level 1's tutorial waiting, level1.js)
+let camShowT=0;   // (real ms: until then the view is off showing the player something and the game runs slow, level2.js's l2ShowBoat)
+function timeScale(){return paused?0:(preview||mode||(ptr&&ptr.kind==='draw')||tutSlow()||performance.now()<camShowT)?0.25:1;}   // (tutSlow: a tip of Level 1's tutorial waiting, level1.js)

@@ -56,7 +56,8 @@ button.on{border-color:var(--warn);color:var(--warn)}
 #savedChip{background:rgba(10,14,18,.88);color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,transparent)}
 #sndBtn{min-width:40px;padding:0 9px;display:inline-grid;place-items:center}
 #sndBtn svg{width:18px;height:18px;fill:currentColor}
-#sndBtn .mute{display:none}#sndBtn.off{color:var(--dim)}#sndBtn.off .mute{display:inline}#sndBtn.off .wave{display:none}
+#sndBtn .mute{display:none}#sndBtn.off{color:#ffb84a;border-color:#7a5a1e}#sndBtn.off .mute{display:inline}#sndBtn.off .wave{display:none}   /* (muted: amber, so it's noticed) */
+.sndoff{margin:0 0 10px;font-size:13px;color:#ffb84a}.sndoff button{min-height:30px;margin-left:6px;padding:0 10px;border:1px solid #7a5a1e;border-radius:8px;background:rgba(40,28,10,.8);color:#ffd08a;font:inherit;cursor:pointer}
 #obj{position:relative;max-width:100%;padding:5px 9px;border-radius:5px;background:rgba(8,11,14,.86);border:1px solid var(--line);cursor:pointer;display:grid;gap:1px}
 #obj b{font-family:var(--font-hud);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--warn)}
 #obj span{font-size:12px;font-weight:600;line-height:1.25}

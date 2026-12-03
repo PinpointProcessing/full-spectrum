@@ -61,7 +61,9 @@ take, the others' first: his first lost "Too far"). A full repack of a speaker d
 Three lines were added after the cast was done, outside `extract.js`'s sheet, with the same Zonos settings: Level 1's
 helicopter pilot (a new speaker, `PL`, voice from `refs/PL.flac`, made with Kokoro's `am_michael` like the other refs):
 `heli_in_1` "Thirty seconds to the beach. Get ready." and `heli_out_1` "You're on your own now. Good luck." (calm, over the
-radio, `PL.mp3`), and Reyes's `boatgo_1` "Tower's down. Everyone back to the boat." (urgent), added onto the end of `A1.mp3`
+radio, `PL.mp3`; since v131 `PL2.mp3`, with `heli_in_1` cut down to its last two words, "Get ready.": the beach is four seconds
+off, not thirty (Bryan). Cut with ffmpeg, `atrim=start=1.77`, a 20 ms fade in, re-encoded at 16 kHz and 24 kbps like the rest;
+the file renamed so a cached copy can't be read with the new offsets), and Reyes's `boatgo_1` "Tower's down. Everyone back to the boat." (urgent), added onto the end of `A1.mp3`
 with its manifest entry pointing past the old end. Three takes each, the best by `check_zonos.py`. A full repack of A1 with
 `pack_zonos.py` would drop `boatgo_1` (it isn't in `lines.json`): make it again the same way, or add it to the sheet for
 everyone who could say it.

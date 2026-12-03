@@ -14,10 +14,37 @@ const SAMPLE_FILES={shot:['shot-1','shot-2','shot-3','shot-4'],shotgun:['shotgun
 let AC=null,sndMaster=null,sndMuffle=null,sndVerb=null,sndVerbIn=null,noiseBuf=null,sndOn=true,voices=0,loops={},samples={},rainG=[],amb=null;
 try{sndOn=localStorage.getItem(SND_KEY)!=='off';}catch(e){}
 
+/* Waking the sound up (Bryan, after v130: "There is no sound on the last level"; it played in a desktop browser, so the phone had put
+   the sound to sleep and it never came back). A phone stops a page's sound when the app is left, the screen locks, a call or the
+   microphone takes over; an iPhone calls that state 'interrupted', and until now only 'suspended' was woken. Now every tap or key
+   (audioWake) restarts a context in any state but running; one that still isn't running a moment later, or whose clock has stopped
+   though it says it runs (sndWake.wall, kept by audioFrame), is thrown away and a new one built inside that tap (audioRebuild).
+   Turning the sound on with the button builds a new one too, so tapping it twice always brings the sound back. */
+let sndWake={tries:0,at:0,t:-1,wall:0,frame:0},sndLoaded=false,sndRebuilt=-1e9;
+function audioAsleep(){   // (true: this context isn't coming back by itself)
+  if(!AC)return false;const now=performance.now();
+  if(AC.state==='closed')return true;
+  if(AC.state!=='running')return sndWake.tries>=2&&now-sndWake.at>1500;
+  return !document.hidden&&sndWake.wall>0&&now-sndWake.frame<500&&now-sndWake.wall>2500;   // (running, the frames coming, and its clock hasn't moved for 2.5 s)
+}
+function audioWake(){
+  if(!AC){audioInit();return;}
+  if(audioAsleep()){audioRebuild();return;}
+  if(AC.state!=='running'){if(!sndWake.tries)sndWake.at=performance.now();sndWake.tries++;try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+  else sndWake.tries=0;
+}
+function audioRebuild(){
+  const now=performance.now();if(now-sndRebuilt<5000){try{const p=AC&&AC.state!=='closed'&&AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}return;}sndRebuilt=now;   // (not on every tap, if the phone just won't play)
+  const old=AC;AC=null;loops={};rainG=[];amb=null;sndWake={tries:0,at:0,t:-1,wall:0,frame:0};
+  try{if(old&&old.state!=='closed'){const p=old.close();if(p&&p.catch)p.catch(()=>{});}}catch(e){}
+  audioInit();
+}
 function audioInit(){
-  if(AC){if(AC.state==='suspended')AC.resume();return;}
+  if(AC){audioWake();return;}
   const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
-  try{AC=new Ctx();}catch(e){return;}
+  try{AC=new Ctx();}catch(e){AC=null;return;}
+  if(AC.state!=='running'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+  {const ctx=AC;ctx.onstatechange=()=>{if(ctx===AC&&ctx.state==='running')sndWake.tries=0;};}   // (it came back: the count of tries starts over)
   const comp=AC.createDynamicsCompressor();comp.threshold.value=-16;comp.knee.value=12;comp.ratio.value=5;comp.attack.value=.003;comp.release.value=.25;comp.connect(AC.destination);
   sndMaster=AC.createGain();sndMaster.gain.value=sndOn?.9:0;sndMaster.connect(comp);
   sndMuffle=AC.createBiquadFilter();sndMuffle.type='lowpass';sndMuffle.frequency.value=18000;sndMuffle.connect(sndMaster);
@@ -32,6 +59,7 @@ function audioInit(){
     const s=loopNoise(),flt=AC.createBiquadFilter(),g=AC.createGain();flt.type=type;flt.frequency.value=f;g.gain.value=gain;rainG.push([g,gain]);
     s.connect(flt);flt.connect(g);g.connect(sndMuffle);s.start(0,Math.random()*2);
   }
+  if(sndLoaded)return;sndLoaded=true;   // (a context built again keeps the samples it had: they belong to no context)
   // the recorded effects (sounds/sfx: one mp3 per kind, cut from CC0 packs, see sounds/CREDITS.md and tools/sfx): each kind's file is
   // sliced into its clips once decoded, and they join the samples below
   fetch('sounds/sfx/manifest.json').then(r=>r.ok?r.json():Promise.reject()).then(m=>{
@@ -72,6 +100,7 @@ function setSound(on){
   sndOn=on;try{localStorage.setItem(SND_KEY,on?'on':'off');}catch(e){}
   if(sndMaster)sndMaster.gain.setTargetAtTime(on?.9:0,AC.currentTime,.05);
   const b=$('#sndBtn');if(b){b.classList.toggle('off',!on);b.setAttribute('aria-label',on?'Sound on. Press to mute.':'Sound muted. Press to turn on.');b.setAttribute('aria-pressed',String(!on));}
+  const n=$('#sndOff');if(n)n.hidden=on;   // (the intro card says so while it's muted: the mute is remembered from one visit to the next)
 }
 function loopNoise(){const s=AC.createBufferSource();s.buffer=noiseBuf;s.loop=true;return s;}
 // how loud, how far and where: by distance from the view centre and left/right on screen. x null = not placed
@@ -314,6 +343,7 @@ function setLoop(id,level,x,y,rev=1){
 
 /* ---------- every frame ---------- */
 function audioFrame(){
+  if(AC){const now=performance.now(),ct=AC.currentTime;if(ct!==sndWake.t||now-sndWake.frame>500){sndWake.t=ct;sndWake.wall=now;}sndWake.frame=now;if(AC.state==='running')sndWake.tries=0;}   // (the context's clock, watched: audioAsleep)
   if(!AC||!sndOn)return;
   const t=AC.currentTime,live=state==='play'&&!paused;
   if(live)footsteps();
@@ -344,8 +374,11 @@ function audioFrame(){
   else  {const tk=MAPID==='out'&&enemies.find(e=>e.veh&&!e.dead);setLoop('truck',live&&tk?(tk.path.length?.3:.1):0,tk?tk.x:null,tk?tk.y:null,tk&&tk.path.length?1.5:.8);}   // the gun truck: driving, or idling where it's parked
 }
 function bindAudio(){
-  const wake=()=>audioInit();
-  window.addEventListener('pointerdown',wake,true);window.addEventListener('keydown',wake,true);
-  $('#sndBtn').addEventListener('click',()=>{audioInit();setSound(!sndOn);});
+  const wake=()=>audioWake();
+  for(const ev of['pointerdown','pointerup','touchend','click','keydown'])window.addEventListener(ev,wake,true);   // (a phone only lets sound start inside a finished tap: pointerup, touchend or click)
+  const back=()=>{if(document.hidden||!AC)return;sndWake.wall=performance.now();sndWake.frame=0;if(AC.state!=='running'&&AC.state!=='closed'){try{const p=AC.resume();if(p&&p.catch)p.catch(()=>{});}catch(e){}}};   // (back on screen: it may start again without a tap)
+  document.addEventListener('visibilitychange',back);window.addEventListener('pageshow',back);window.addEventListener('focus',back);
+  $('#sndBtn').addEventListener('click',()=>{const on=!sndOn;if(on&&AC&&(AC.state!=='running'||audioAsleep()))audioRebuild();else audioInit();setSound(on);});   // (turned on while the context is stuck: a new one)
+  {const o=$('#sndOnBtn');if(o)o.addEventListener('click',()=>{audioInit();setSound(true);});}
   setSound(sndOn);
 }

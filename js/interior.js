@@ -446,7 +446,7 @@ function gatherZone(){
 const gatherZones=()=>gatherZone();
 // the boats out of Levels 1 and 2 (level1.js's and level2.js's exfilTick push off once everyone's aboard)
 function boatExit(){
-  const mk=(z,need,isIn,at,dir)=>({key:'boat',z,ready:need.length>0&&need.every(isIn),auto:'boat',title:'BOAT',at,dir,need:need.filter(alive),why:need.some(p=>p.downed&&!p.carriedBy&&!isIn(p))?'CARRY THE WOUNDED':null,fn:null});
+  const mk=(z,need,isIn,at,dir)=>({key:'boat',z,ready:need.length>0&&need.every(isIn),auto:'boat',title:'BOAT',tap:'TAP TO BOARD',at,dir,need:need.filter(alive),why:need.some(p=>p.downed&&!p.carriedBy&&!isIn(p))?'CARRY THE WOUNDED':null,fn:null});   // (tap: what a tap does, said on the marker until someone's on his way, Bryan after v130)
   if(MAPID==='l1'&&typeof l1!=='undefined'&&l1&&l1.exfil&&l1.away==null&&!l1.won){const g=mk(L1_LZ,boatNeed(),boatIn,{x:560,y:200},-Math.PI/2);g.title='HELICOPTER';return g;}   // (Level 1's way out since v126: the landing zone by the tower)
   if(MAPID==='l2'&&typeof l2!=='undefined'&&l2&&l2.exfil&&l2.away==null&&!l2.won)return mk(L2_BOAT,l2BoatNeed(),l2BoatIn,{x:878,y:730},0);
   return null;
@@ -470,7 +470,7 @@ function drawExitOne(G,now){
   ox.lineCap='butt';ox.lineJoin='miter';
   // its name over it: what a tap there does, how many are in while they're on their way, or why it can't go yet
   const n=G.need.filter(p=>inZone(p,G.z)).length;
-  const text=G.locked?`${G.title} · LOCKED · THEY'RE SEARCHING`:G.why?`${G.title} · ${G.why}`:going||(G.auto&&n>0)?`${G.title} · ${n}/${G.need.length}`:G.ready&&!G.auto?G.go:G.title;
+  const text=G.locked?`${G.title} · LOCKED · THEY'RE SEARCHING`:G.why?`${G.title} · ${G.why}`:going||(G.auto&&n>0)?`${G.title} · ${n}/${G.need.length}`:G.ready&&!G.auto?G.go:G.tap?`${G.title} · ${G.tap}`:G.title;
   const[sx,sy]=toS(P.x,P.y,20);ox.font=`700 11px ${HUDFONT}`;const tw=ox.measureText(text).width,w=tw+(st==='go'||st==='ready'?26:14),x0=sx-w/2,y0=sy-20;
   ox.fillStyle='rgba(6,9,12,.86)';ox.strokeStyle=col;ox.lineWidth=1.2;ox.beginPath();ox.roundRect?ox.roundRect(x0,y0,w,18,9):ox.rect(x0,y0,w,18);ox.fill();ox.stroke();
   if(st==='go'||st==='ready'){ox.fillStyle=col;ox.beginPath();ox.moveTo(x0+9,y0+5);ox.lineTo(x0+15,y0+9);ox.lineTo(x0+9,y0+13);ox.closePath();ox.fill();}   // (a play mark: a tap goes)
