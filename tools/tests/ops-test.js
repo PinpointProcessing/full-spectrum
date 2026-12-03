@@ -1,6 +1,6 @@
 // The operations map (ops.js): the intro's Operation Nightfall, comms first, the report back to the map, power next, the depot locked until both.
 // node tools/tests/ops-test.js [port] [OUT]
-const {chromium}=require('playwright');const {serve,open}=require(process.env.HARNESS||'/tmp/claude-0/-home-user-full-spectrum/06534f05-c23e-508f-8c0c-c1774a77e081/scratchpad/harness.js');const fs=require('fs');
+const {chromium}=require('playwright');const {serve,open}=require(process.env.HARNESS||require('path').resolve(__dirname,'harness.js'));const fs=require('fs');
 const PORT=+process.argv[2]||9702,OUT=process.argv[3];if(OUT)fs.mkdirSync(OUT,{recursive:true});
 (async()=>{const srv=await serve(process.env.ROOT||'/home/user/full-spectrum',PORT);const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 let fails=0;const ok=(c,m)=>{if(!c)fails++;console.log((c?'ok   ':'FAIL ')+m);};

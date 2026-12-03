@@ -6,7 +6,7 @@
 //  one on a later tap, the rain, the ambience and the samples with it, shots playing; one whose clock has stopped replaced; the sound
 //  button turned on while it's stuck building a new one; the pilot's first line, cut down to "Get ready."
 const {chromium}=require('playwright');const path=require('path');
-const HARNESS=process.env.HARNESS||'/tmp/claude-0/-home-user-full-spectrum/06534f05-c23e-508f-8c0c-c1774a77e081/scratchpad/harness.js';
+const HARNESS=process.env.HARNESS||require('path').resolve(__dirname,'harness.js');
 const {serve,open}=require(HARNESS);
 const PORT=+process.argv[2]||9753;let fails=0;const ok=(c,m,x)=>{console.log((c?'ok   ':'FAIL ')+m+(x!==undefined?'  '+JSON.stringify(x):''));if(!c)fails++;};
 (async()=>{const srv=await serve(process.env.REPO||path.resolve(__dirname,'../..'),PORT);const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});

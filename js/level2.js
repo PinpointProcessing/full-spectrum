@@ -73,8 +73,9 @@ function paintL2Ground(g){
   {const gr=g.createLinearGradient(0,760,0,832);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(.35,'rgba(124,110,86,.5)');gr.addColorStop(1,'rgba(48,43,34,.95)');g.fillStyle=gr;g.fillRect(X,760,w,72);}
   {const gr=g.createLinearGradient(850,0,902,0);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(1,'rgba(60,52,40,.9)');g.fillStyle=gr;g.fillRect(850,500,52,332);}
   for(let i=0;i<1200;i++){g.fillStyle=`rgba(${150+r()*40|0},${135+r()*30|0},${100+r()*30|0},.12)`;g.fillRect(X+r()*w,772+r()*58,1.2,1.2);}
-  g.fillStyle='#0b1216';g.fillRect(X,830,w,80);g.fillRect(900,520,100,320);
-  g.strokeStyle='rgba(196,212,228,.3)';g.lineWidth=1.3;g.beginPath();for(let x=X;x<=900;x+=6)g.lineTo(x,828+Math.sin(x*.07)*1.2+Math.sin(x*.19)*.6);for(let y=828;y>=520;y-=6)g.lineTo(898.5+Math.sin(y*.08)*1.1,y);g.stroke();   // the waterline's foam (since v129)
+  {const st=[[0,'rgba(34,32,27,0)'],[.26,'rgba(34,32,27,.85)'],[.34,'rgba(27,28,26,1)'],[.7,'rgba(14,18,20,1)'],[1,'rgba(8,13,16,1)']];   // (wet sand at the waterline and on under the shallows: the water draws its own edge and foam since v132, post.js's waterMat)
+   let gr=g.createLinearGradient(0,814,0,870);for(const[t,c]of st)gr.addColorStop(t,c);g.fillStyle=gr;g.fillRect(X,814,w,90);
+   gr=g.createLinearGradient(884,0,940,0);for(const[t,c]of st)gr.addColorStop(t,c);g.fillStyle=gr;g.beginPath();g.moveTo(884,500);g.lineTo(900,500);g.lineTo(900,520);g.lineTo(1000,520);g.lineTo(1000,904);g.lineTo(974,904);g.lineTo(884,814);g.closePath();g.fill();}
   // the station: a concrete pad inside the fence, a lighter gravel yard round the transformers, the buildings' floors
   GM.slab(g,null,48,28,552,462,{col:'#424750',joint:40,kerb:true});   // (since v129 through post.js's GM: slabs with joints and a kerb, the transformers' gravel bed kerbed and lined, a lane in from the gate, bays, a real road)
   g.fillStyle='#4b4f4c';g.fillRect(228,188,326,190);for(let i=0;i<2600;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.12)';g.fillRect(228+r()*326,188+r()*190,1.2,1.2);}
@@ -99,7 +100,7 @@ function paintL2Ground(g){
 }
 function paintL2Rough(q){   // how rough each bit is (the same puddles as the colour picture: same seed and order), mirror-smooth
   const w=L2B.x1-L2B.x0,h=L2B.y1-L2B.y0,X=L2B.x0,Y=L2B.y0;q.setTransform(1,0,0,1,-X,-Y);
-  q.fillStyle='rgb(186,186,186)';q.fillRect(X,Y,w,h);q.fillStyle='rgb(232,232,232)';q.fillRect(X,772,w,58);q.fillStyle='rgb(140,140,140)';q.fillRect(48,28,552,462);
+  q.fillStyle='rgb(186,186,186)';q.fillRect(X,Y,w,h);q.fillStyle='rgb(232,232,232)';q.fillRect(X,772,w,58);{let gr=q.createLinearGradient(0,814,0,832);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');q.fillStyle=gr;q.fillRect(X,814,w,90);gr=q.createLinearGradient(884,0,902,0);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');q.fillStyle=gr;q.fillRect(884,500,116,330);}   /* (wet sand at the waterline, smoother) */q.fillStyle='rgb(140,140,140)';q.fillRect(48,28,552,462);
   const r=rng(5151);for(let i=0;i<14000;i++){r();r();r();r();r();}for(let i=0;i<60;i++){r();r();r();}for(let i=0;i<1200;i++){r();r();r();r();r();}for(let i=0;i<2600;i++){r();r();r();}
   for(let i=0;i<32;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-170),rx=8+r()*26,ry=5+r()*12;puddle(q,'rough',x,y,rx,ry,r()*3);}
 }
@@ -125,9 +126,9 @@ function buildLevel2(){
     const om=new T.MeshStandardMaterial({color:0x0e1812,roughness:1}),E=2500;   // the grass verge beyond the west and north edges
     if(typeof edgeWood==='function'){edgeWood(sc,{x0:L2B.x0,y0:L2B.y0,x1:L2B.x1,y1:830},['n','w'],4202,{strips:false});edgeWood(sc,{x0:L2B.x0,y0:L2B.y0,x1:L2B.x1,y1:520},['e'],4203);}   // (and a pine wood on it: terrain.js)
     for(const[x0,z0,x1,z1]of[[-E,L2B.y0-E,L2B.x1+E,L2B.y0],[-E,L2B.y0,L2B.x0,830]]){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);sc.add(m);}
-    const wm=waterMat();   // the sea: south, and the bay running off the east edge
-    const sea=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),wm);sea.rotation.x=-Math.PI/2;sea.position.set((L2B.x0+L2B.x1)/2,.15,830+E/2);sea.receiveShadow=true;sc.add(sea);
-    const bay=new T.Mesh(new T.PlaneGeometry(E,830-500+.1),wm);bay.rotation.x=-Math.PI/2;bay.position.set(900+E/2,.15,(500+830)/2);sc.add(bay);
+    const wm=waterMat({land:[[-1e5,-1e5,900,830],[900,-1e5,1e5,520]]});   // the sea: south, and the bay running off the east edge (the shore it lies against: post.js)
+    const sea=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),wm);sea.rotation.x=-Math.PI/2;sea.position.set((L2B.x0+L2B.x1)/2,.15,830+E/2);sea.receiveShadow=true;sea.renderOrder=-1;sc.add(sea);
+    const bay=new T.Mesh(new T.PlaneGeometry(E,830-500+.1),wm);bay.rotation.x=-Math.PI/2;bay.position.set(900+E/2,.15,(500+830)/2);bay.renderOrder=-1;sc.add(bay);
     const bayN=new T.Mesh(new T.PlaneGeometry(E,600),om);bayN.rotation.x=-Math.PI/2;bayN.position.set(1000+E/2,-.3,200);sc.add(bayN);
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
     // a wooden pier out into the bay (to look at), and the boat out pulled up on the shore beside it

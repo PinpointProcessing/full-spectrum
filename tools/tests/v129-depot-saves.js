@@ -9,7 +9,7 @@
 //  D  the train: nobody fires on it as it pulls out; the thing out of the cold car has its own look (not a scientist's), and
 //     nothing is called out over the ending; a reset after it puts every car back at the platform with the cold car shut
 const {chromium}=require('playwright');const path=require('path');
-const HARNESS=process.env.HARNESS||'/tmp/claude-0/-home-user-full-spectrum/06534f05-c23e-508f-8c0c-c1774a77e081/scratchpad/harness.js';
+const HARNESS=process.env.HARNESS||require('path').resolve(__dirname,'harness.js');
 const {serve,open}=require(HARNESS);
 const PORT=+process.argv[2]||9747,ROOT=process.env.REPO||path.resolve(__dirname,'../..');
 let fails=0;const ok=(c,m,x)=>{console.log((c?'ok   ':'FAIL ')+m+(x!==undefined?'  '+JSON.stringify(x):''));if(!c)fails++;};

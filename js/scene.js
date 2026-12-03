@@ -7,7 +7,7 @@ const T=window.THREE;
 // didn't read. Now a moonlit night: a blue sky light strong enough to show the ground, walls and props, a cool moon that throws
 // shadows, a blue haze for depth; the lamps' warm pools and the torches sit on top of it. `dark`: the sky light once the power's
 // cut (Hollis Station after its panel, Depot 9 with the grid down): dimmer and colder, still readable.
-const NIGHT={sky:0x7f9fe0,gnd:0x222b3d,hemi:.56,dark:.4,moon:0xb4c8ff,moonK:.85,fog:0x0c1622,fogK:.00028,mx:400,my:600,mz:-280,soft:2.4};   // (mx..mz: where the moon stands from what it lights. Since v129 in the north-east: from the north-west its glint off every half-smooth surface came straight back at the camera, a pale sheen over the ground and every roof; soft: the blur on its shadows' edges)
+const NIGHT={sky:0x93a0bd,gnd:0x222b3d,hemi:.56,dark:.4,moon:0xcdd6ea,moonK:.85,fog:0x0c1622,fogK:.00028,mx:400,my:600,mz:-280,soft:2.4};   // (mx..mz: where the moon stands from what it lights. Since v129 in the north-east: from the north-west its glint off every half-smooth surface came straight back at the camera, a pale sheen over the ground and every roof; soft: the blur on its shadows' edges. Since v132 the sky light and the moon are greyer, 0x7f9fe0 and 0xb4c8ff before: slate, not blue)
 const FOG=NIGHT.fog;
 let renderer,scene,camera,_v,_o,_d,gtex,rtex,SG;
 function initGL(){
@@ -30,8 +30,8 @@ function initGL(){
     band:new T.CylinderGeometry(3.45,3.45,1.8,8),ring:new T.RingGeometry(5.8,7.4,36)};
   {const L=120,g=new T.ConeGeometry(L*Math.tan(.3),L,18,1,true);g.rotateZ(Math.PI/2);g.translate(L/2,0,0);SG.beam=g;   // apex at the lens, opening along +x
    const c=document.createElement('canvas');c.width=4;c.height=128;const x=c.getContext('2d'),gr=x.createLinearGradient(0,0,0,128);
-   gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,4,128);
-   SG.beamMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),color:0xcfe0ff,transparent:true,opacity:.13,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false});}
+   gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.18,'rgba(255,255,255,.4)');gr.addColorStop(.6,'rgba(255,255,255,.08)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,4,128);
+   SG.beamMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),color:0xcfe0ff,transparent:true,opacity:.055,   /* (.13 until v131: beside the real bodies of v132 the four beams were white paper cones) */blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false});}
   return true;
 }
 
@@ -393,8 +393,8 @@ function buildWorld(){
      for(const[t,c]of[[0,'#070d16'],[.3,'#0a1420'],[.4,'#10202f'],[.45,'#1a2f42'],[.48,'#243c52'],[.497,'#2c475f'],[.5,'#304c66'],[.52,'#213547'],[.56,'#0f1c2a'],[1,'#0c1622']])g.addColorStop(t,c);x.fillStyle=g;x.fillRect(0,0,w,h);});
    tex.wrapS=tex.wrapT=T.ClampToEdgeWrapping;SKY=new T.Mesh(new T.SphereGeometry(5000,24,32),new T.MeshBasicMaterial({map:tex,side:T.BackSide,fog:false,depthWrite:false}));SKY.renderOrder=-10;SKY.frustumCulled=false;scene.add(SKY);}
   // the dock: glossy black water running off the map's south-west corner, a wooden pier with bollards, and the dinghy the squad lands in (landing in state.js)
-  const water=new T.Mesh(new T.PlaneGeometry(420,330),waterMat());
-  water.rotation.x=-Math.PI/2;water.position.set(175-210,.15,DOCK.quay+165);water.receiveShadow=true;scene.add(water);
+  const water=new T.Mesh(new T.PlaneGeometry(420,330),waterMat({land:[[-1e5,-1e5,1e5,DOCK.quay],[175,-1e5,1e5,1e5]],lap:0,fade:5,foam:.3}));   // (against a quay wall: no beach, little foam)
+  water.rotation.x=-Math.PI/2;water.position.set(175-210,.15,DOCK.quay+165);water.receiveShadow=true;water.renderOrder=-1;scene.add(water);
   {const pr=DOCK.pier,wm=texMat(woodTex,1,2,{color:0x4a3a28,roughness:.9});
    addMesh(new T.BoxGeometry(pr.w,1.2,pr.h+4),wm,pr.x+pr.w/2,.6,pr.y+pr.h/2-2);
    for(const sx of[pr.x+1.5,pr.x+pr.w-1.5])for(const sz of[pr.y+8,pr.y+pr.h-2])addMesh(new T.CylinderGeometry(1.4,1.4,6,8),wm,sx,-1.5,sz);
@@ -403,8 +403,8 @@ function buildWorld(){
   // the canal: glossy water, the main bridge (a concrete deck with railings), the sewer pipe in the west (a crawl-sized
   // concrete pipe with low headwalls; it fades while a soldier is inside, see render) and the broken rail bridge (two rails
   // on a twisted girder with gaps)
-  {const cw2=CANAL.y1-CANAL.y0,wm=waterMat();
-   const cv=new T.Mesh(new T.PlaneGeometry(W+400,cw2),wm);cv.rotation.x=-Math.PI/2;cv.position.set(W/2,.15,(CANAL.y0+CANAL.y1)/2);cv.receiveShadow=true;scene.add(cv);CANAL_PLANE=cv;   // (it stops at the shore once the road east is open: road.js's canalEnd)
+  {const cw2=CANAL.y1-CANAL.y0,wm=waterMat({land:[[-1e5,-1e5,1e5,CANAL.y0],[-1e5,CANAL.y1,1e5,1e5]],lap:0,fade:5,foam:.25});
+   const cv=new T.Mesh(new T.PlaneGeometry(W+400,cw2),wm);cv.rotation.x=-Math.PI/2;cv.position.set(W/2,.15,(CANAL.y0+CANAL.y1)/2);cv.receiveShadow=true;cv.renderOrder=-1;scene.add(cv);CANAL_PLANE=cv;   // (it stops at the shore once the road east is open: road.js's canalEnd)
    const bw=MAINBR.x1-MAINBR.x0,conc=new T.MeshStandardMaterial({color:0x2c2f33,roughness:.9}),rail=new T.MeshStandardMaterial({color:0x121416,roughness:.6,metalness:.5});   // (colours are light here: these were 0x7d7f7a and came out white under the bridge's lamp)
    addMesh(new T.BoxGeometry(bw,2,cw2+14),conc,(MAINBR.x0+MAINBR.x1)/2,1,(CANAL.y0+CANAL.y1)/2);
    {const B=propBatch(),bx=(MAINBR.x0+MAINBR.x1)/2,z0=CANAL.y0-7,L=cw2+14;   // (since v129 the road's lines carry on over the deck: props.js)
@@ -724,10 +724,69 @@ function makeTank(){
   scene.add(g);return{g,tur,mg};
 }
 // the squad's inflatable boat: two grey tubes meeting at a raised bow, a wooden floor, an outboard motor. Bow is -z (north).
-// Level 1's helicopter (level1.js): a utility helicopter in olive drab, nose to +z: the cabin with its doors open, the
+// Level 1's helicopter. Since v132 (Bryan, after v131: "Helicopter looks choppy and really shitty") a model of our own: a
+// twin-engine utility transport built by a script in Blender (tools/models/heli: the hull lofted from cross-sections, the
+// shading in its creases baked into its vertex colours; js/heli-data.js, read through models.js), in dark olive, its cabin
+// doors slid back, on wheels. Its origin as the old one's: the middle of the cabin doors, 13.4 above the ground under its wheels;
+// nose to +z, +x its left. At speed the blades are a blur: a faint disc with four smears and a dull yellow ring where the tips
+// run (the solid blades at 4 turns a second jumped 26 degrees a frame); the tail rotor the same. Blacked out but for its
+// position lights (red left, green right, white tail), two red beacons and a dim green cabin. No lamp of its own: a light
+// added to a scene makes every material compile again, a hitch as it came and as it went. Under it, while it's low, its
+// downwash on the ground (two rings of spray torn outward: heliSpin puts them into the scene it's flying in).
+// level1.js flies it (heliPose) and turns its rotors (heliSpin); heliGone takes it away. makeHeliBlocks is the old one, the
+// fallback when the model's data isn't there.
+let HELI_ART=null;
+function heliArt(){
+  if(HELI_ART)return HELI_ART;
+  const N=256,ss=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
+  const mk=f=>{const c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),im=g.createImageData(N,N),m=N/2;
+    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i-m+.5)/m,y=(j-m+.5)/m,o=f(Math.hypot(x,y),Math.atan2(y,x)),k=(j*N+i)*4;im.data[k]=o[0];im.data[k+1]=o[1];im.data[k+2]=o[2];im.data[k+3]=o[3]*255;}
+    g.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t;};
+  const disc=mk((r,a)=>{if(r>=1||r<.06)return[0,0,0,0];const veil=ss(.06,.2,r)*(1-ss(.94,1,r))*(.05+.17*Math.pow(Math.abs(Math.cos(a*2)),12)),tip=Math.exp(-Math.pow((r-.968)/.012,2))*.3,s=veil+tip||1;
+    return[(120*veil+205*tip)/s,(128*veil+172*tip)/s,(136*veil+78*tip)/s,Math.min(1,veil+tip)];});
+  const r=rng(77),ph=[r()*TAU,r()*TAU,r()*TAU,r()*TAU];
+  const wash=mk((q,a)=>{if(q>=1)return[0,0,0,0];const ring=ss(.2,.55,q)*(1-ss(.62,1,q)),n=.5+.2*Math.sin(a*7+ph[0]+q*5)+.16*Math.sin(a*13+ph[1]-q*9)+.12*Math.sin(a*29+ph[2]+q*14)+.08*Math.sin(a*47+ph[3]);return[196,206,212,ring*clamp(n,0,1)*.42];});
+  const env=nightEnv(),lite={},basic=o=>new T.MeshBasicMaterial(o);
+  return HELI_ART={
+    body:new T.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.1,envMap:env,envMapIntensity:.3}),
+    glass:new T.MeshStandardMaterial({color:0x28323c,roughness:.08,metalness:1,envMap:env,envMapIntensity:1.2}),
+    disc:basic({map:disc,transparent:true,depthWrite:false,side:T.DoubleSide}),
+    wash:[0,1].map(()=>basic({map:wash,transparent:true,depthWrite:false,opacity:0})),
+    cabin:basic({color:0x2c8a5c,transparent:true,opacity:.13,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}),
+    lite:c=>lite[c]||(lite[c]=basic({color:c,toneMapped:false}))};
+}
+function makeHeli(){
+  const P=typeof modelParts==='function'&&modelParts('heli');if(!P)return makeHeliBlocks();
+  const A=heliArt(),D=MODEL_DATA.heli,S=10,OY=-13.4,OZ=-11.9,g=new T.Group(),by=n=>P.find(p=>p.n===n);
+  const at=(o,v)=>{o.position.set(v[0]*S,v[1]*S+OY,v[2]*S+OZ);return o;};
+  const put=(n,mat,par)=>{const p=by(n),m=new T.Mesh(p.g,mat);m.scale.setScalar(S);if(par)par.add(m);else g.add(at(m,p.p));m.castShadow=true;return m;};
+  put('body',A.body);put('glass',A.glass);
+  const rotor=at(new T.Group(),D.hub);g.add(rotor);
+  const hub=put('hub',A.body,rotor),blades=put('blades',A.body,rotor);blades.visible=false;
+  const disc=new T.Mesh(new T.CircleGeometry(D.R*S,48),A.disc);disc.rotation.x=-Math.PI/2;disc.position.y=1.4;disc.renderOrder=4;rotor.add(disc);
+  const tail=put('tail',A.body),ca=D.cant*Math.PI/180,tax=new T.Vector3(-Math.cos(ca),-Math.sin(ca),0);   // (its axle: out to its right and a little up, as it's canted)
+  const tdisc=new T.Mesh(new T.CircleGeometry(15,24),A.disc);tdisc.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),tax);at(tdisc,D.tr).position.addScaledVector(tax,1.3);tdisc.renderOrder=4;g.add(tdisc);
+  const L=(c,x,y,z,r=.85)=>{const m=at(new T.Mesh(new T.SphereGeometry(r,8,6),A.lite(c)),[x,y,z]);g.add(m);return m;};
+  L(0xff2a1a,1.1,1.72,2.3);L(0x2aff6a,-1.1,1.72,2.3);L(0xe8eeff,0,1.6,-7.0,.6);
+  const beacon=L(0xff3020,0,3.5,-7.72,1),strobe=L(0xff3020,0,.4,.5,1);
+  const cab=at(new T.Mesh(new T.BoxGeometry(19.5,12,17.5),A.cabin),[0,1.28,1.19]);g.add(cab);
+  const wash=A.wash.map(m=>{const w=new T.Mesh(new T.PlaneGeometry(230,230),m);w.rotation.x=-Math.PI/2;w.renderOrder=1;w.visible=false;return w;});
+  scene.add(g);g.userData={hub,blades,disc,tail,tdisc,tax,beacon,strobe,wash};return g;
+}
+function heliSpin(m,dt,t){   // its rotors, its lights and its downwash, every tick it's flying
+  const ud=m.userData;
+  if(!ud.hub){ud.rotor.rotation.y+=dt*15;ud.tr.rotation.x+=dt*42;ud.strobe.visible=Math.sin(t*9)>.85;ud.beacon.visible=Math.sin(t*5)>.2;return;}   // (the old model)
+  ud.hub.rotation.y+=dt*27;ud.disc.rotation.z-=dt*2.3;ud.tail.rotateOnAxis(ud.tax,dt*80);ud.tdisc.rotateZ(dt*3.1);
+  ud.beacon.visible=(t*1.3)%1<.13;ud.strobe.visible=(t*1.3+.5)%1<.13;
+  const sc=m.parent,k=clamp(1-(m.position.y-22)/75,0,1);   // (the wash: strongest when it's low)
+  ud.wash.forEach((w,i)=>{if(w.parent!==sc){if(w.parent)w.parent.remove(w);if(sc)sc.add(w);}
+    const p=(t*(i?.41:.55)+i*.5)%1;w.visible=k>.02;w.position.set(m.position.x,.5+i*.06,m.position.z);w.rotation.z+=dt*(i?-.9:1.3);w.scale.setScalar(.72+.5*p);w.material.opacity=k*(1-p)*Math.min(1,p*5);});
+}
+function heliGone(m){if(!m)return;for(const w of m.userData.wash||[])if(w.parent)w.parent.remove(w);if(m.parent)m.parent.remove(m);}
+// The old one (until v131), kept as the fallback: a utility helicopter in olive drab, nose to +z: the cabin with its doors open, the
 // cockpit glass, the tail boom, fin and tail rotor, skids, a two-blade main rotor with a faint blur disc, and its lights
 // (red and green on the sides, a white strobe on the tail, a red beacon on top). Rotors and lights are animated by level1.js.
-function makeHeli(){
+function makeHeliBlocks(){
   const g=new T.Group(),body=new T.MeshStandardMaterial({color:0x3b4132,roughness:.68,metalness:.25}),dark=new T.MeshStandardMaterial({color:0x14171a,roughness:.6,metalness:.4}),
     glass=new T.MeshStandardMaterial({color:0x16242e,roughness:.12,metalness:.7}),inside=new T.MeshStandardMaterial({color:0x0b0d0f,roughness:.9});
   const part=(geo,mat,x,y,z,par=g)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;par.add(m);return m;};
@@ -753,8 +812,7 @@ function makeHeli(){
   const disc=new T.Mesh(new T.CircleGeometry(74,40),new T.MeshBasicMaterial({color:0x8a949c,transparent:true,opacity:.07,depthWrite:false,side:T.DoubleSide}));disc.rotation.x=-Math.PI/2;disc.position.y=17.4;g.add(disc);
   const L=(c,x,y,z,r=.9)=>{const m=new T.Mesh(new T.SphereGeometry(r,8,6),new T.MeshBasicMaterial({color:c,toneMapped:false}));m.position.set(x,y,z);g.add(m);return m;};
   L(0xff2a1a,-9.8,2,8);L(0x2aff6a,9.8,2,8);const strobe=L(0xffffff,0,17,-80,1.1),beacon=L(0xff3020,0,12.6,-8,1.1);
-  const lamp=new T.SpotLight(0xdfe8ff,0,320,.5,.6,1.4);lamp.position.set(0,-6,20);const lt=new T.Object3D();lt.position.set(0,-60,40);g.add(lamp,lt);lamp.target=lt;   // a landing light under the nose
-  scene.add(g);g.userData={rotor,tr,strobe,beacon,lamp,disc};return g;
+  scene.add(g);g.userData={rotor,tr,strobe,beacon,disc};return g;   // (its landing light went in v132: a light added to a scene makes every material compile again)
 }
 function makeDinghy(){
   // (since v128, "The vehicles too": a rigid inflatable big enough for the four: one collar round a pointed bow, a rubbing strake,

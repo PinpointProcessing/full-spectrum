@@ -7,7 +7,7 @@
 //  C  without the intel: the talk says the lab's still down there; the knock; one of them opens it, it jumps him, the others
 //     kill it; he lives, BITTEN on his card and on the ledger
 const {chromium}=require('playwright');const path=require('path');const fs=require('fs');
-const HARNESS=process.env.HARNESS||'/tmp/claude-0/-home-user-full-spectrum/06534f05-c23e-508f-8c0c-c1774a77e081/scratchpad/harness.js';
+const HARNESS=process.env.HARNESS||require('path').resolve(__dirname,'harness.js');
 const {serve,open}=require(HARNESS);
 const PORT=+process.argv[2]||9722,OUT=process.argv[3],ROOT=process.env.REPO||path.resolve(__dirname,'../..');if(OUT)fs.mkdirSync(OUT,{recursive:true});
 let fails=0;const ok=(c,m,x)=>{console.log((c?'ok   ':'FAIL ')+m+(x!==undefined?'  '+JSON.stringify(x):''));if(!c)fails++;};

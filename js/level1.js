@@ -68,8 +68,7 @@ function paintL1Ground(g){
   // the beach: sand darkening to the waterline, then the river (a glossy plane over it in the scene)
   {const gr=g.createLinearGradient(0,766,0,862);gr.addColorStop(0,'rgba(168,146,106,0)');gr.addColorStop(.3,'rgba(168,146,106,.7)');gr.addColorStop(1,'rgba(74,66,50,.95)');g.fillStyle=gr;g.fillRect(X,766,w,96);}
   for(let i=0;i<900;i++){g.fillStyle=`rgba(${150+r()*40|0},${135+r()*30|0},${100+r()*30|0},.12)`;g.fillRect(X+r()*w,780+r()*76,1.2,1.2);}
-  g.fillStyle='#161918';g.fillRect(X,855,w,8);g.fillStyle='#0b1216';g.fillRect(X,862,w,40);
-  g.strokeStyle='rgba(196,212,228,.3)';g.lineWidth=1.3;g.beginPath();for(let x=X;x<=X+w;x+=6)g.lineTo(x,859.6+Math.sin(x*.07)*1.2+Math.sin(x*.19)*.6);g.stroke();   // the waterline's foam (since v129)
+  {const gr=g.createLinearGradient(0,846,0,902);for(const[t,c]of[[0,'rgba(40,37,30,0)'],[.26,'rgba(40,37,30,.8)'],[.34,'rgba(30,30,27,1)'],[.7,'rgba(15,19,20,1)'],[1,'rgba(8,13,16,1)']])gr.addColorStop(t,c);g.fillStyle=gr;g.fillRect(X,846,w,56);}   // (wet sand at the waterline, 862, and on under the shallows: since v132 the water thins to nothing at its edge and draws its own foam, post.js's waterMat)
   // the yard: compacted gravel, a little lighter, with tyre tracks round the truck
   // (since v129 the yard is an asphalt apron with a kerb and paint on it, not a lighter patch of the same gravel: a lane from
   //  the gate to the wall's gap, bays where the truck stands, a hatched keep-clear box inside the gate: post.js's GM)
@@ -104,6 +103,7 @@ function paintL1Rough(q){
   const w=L1B.x1-L1B.x0,h=L1B.y1-L1B.y0,X=L1B.x0,Y=L1B.y0;q.setTransform(1,0,0,1,-X,-Y);
   q.fillStyle='rgb(186,186,186)';q.fillRect(X,Y,w,h);
   q.fillStyle='rgb(232,232,232)';q.fillRect(X,780,w,82);   // dry sand up the beach
+  {const gr=q.createLinearGradient(0,846,0,864);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');q.fillStyle=gr;q.fillRect(X,846,w,56);}   // (and wet, smoother, at the waterline)
   q.fillStyle='rgb(172,172,172)';q.fillRect(14,302,692,296);q.fillStyle='rgb(160,160,160)';q.fillRect(40,130,650,162);   // the yard's asphalt, the concrete pad
   // (the puddles: replay paintL1Ground's random numbers up to its puddles)
   const r=rng(4242);for(let i=0;i<11000;i++){r();r();r();r();r();}for(let i=0;i<46;i++){r();r();r();}for(let i=0;i<900;i++){r();r();r();r();r();}
@@ -131,8 +131,8 @@ function buildLevel1(){
     // beyond the edges: dark ground west, north and east; the river runs on south
     const om=new T.MeshStandardMaterial({color:0x1c1f22,roughness:1}),E=2500;
     for(const[x0,z0,x1,z1]of[[-E,L1B.y0-E,L1B.x1+E,L1B.y0],[-E,L1B.y0,L1B.x0,862],[L1B.x1,L1B.y0,L1B.x1+E,862]]){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);sc.add(m);}
-    const water=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),waterMat());
-    water.rotation.x=-Math.PI/2;water.position.set((L1B.x0+L1B.x1)/2,.15,862+E/2);water.receiveShadow=true;sc.add(water);
+    const water=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),waterMat({land:[[-1e5,-1e5,1e5,862]]}));   // (the river against the beach: post.js)
+    water.rotation.x=-Math.PI/2;water.position.set((L1B.x0+L1B.x1)/2,.15,862+E/2);water.receiveShadow=true;water.renderOrder=-1;sc.add(water);
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
     if(typeof edgeWood==='function')edgeWood(sc,{x0:L1B.x0,y0:L1B.y0,x1:L1B.x1,y1:862},['n','w','e'],4101);   // (a pine wood beyond the fences: terrain.js)
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(138,.1,858);d.rotation.y=.4;d.rotation.z=.05;L1.boat=d;   // pulled up on the beach: the way out (l1Exfil)
@@ -220,7 +220,7 @@ function startLevel3(){   // the data center (it was Level 2 until Bryan asked f
    It comes in low over the river from the south-east, hovers over the sand, the four jump out one after another and move
    up to their spots, and it climbs away to the south-west; the pilot on the radio as it comes in and as it goes. No orders
    until they're all down (heliBusy, input.js); the tutorial starts as it lifts away. */
-const HELI={hover:{x:250,y:824,h:34},from:{x:600,y:1240,h:150},to:{x:-300,y:1200,h:190},T:{in:4.8,drop:5.3,gap:.42,out:7.6,gone:12}};
+const HELI={hover:{x:250,y:824,h:28},from:{x:600,y:1240,h:150},to:{x:-300,y:1200,h:190},T:{in:4.8,drop:5.3,gap:.42,out:7.6,gone:12}};
 let heli=null;
 function startHeli(onDone){
   const m=makeHeli();if(m.parent)m.parent.remove(m);L1.scene.add(m);
@@ -229,23 +229,51 @@ function startHeli(onDone){
   zoom=2.1;camT={x:240,z:790};clampCam();updateCamera();heliTick(0);
 }
 const heliBusy=()=>!!heli&&heli.out<players.length;   // (input.js: no orders until they're all on the ground)
+/* How it flies (since v132; Bryan, after v131: "Helicopter looks choppy"). What was wrong: its nose went from 10 degrees up to
+   level in one frame at the hover and from 7 down to level a moment before; the hover's sway began with a jolt; it swung its
+   nose 84 degrees at a steady rate with a hard start and stop as it left; at the pick-up it turned 130 degrees in one frame and,
+   once the level was won, stopped dead in the air with its rotor still (update stops at the end of a level). Now where it is
+   comes from one smooth path a flight (heliDropAt; lzInAt and lzOutAt at the pick-up: in at speed, braking harder and then
+   easing off with no jolt at either end; out the same the other way round, along a curve that starts the way its nose points),
+   and how it sits in the air comes from how it's moving (heliPose): nose up as it brakes, down as it gathers speed, banked
+   into its turn, its nose following the way it goes once it has some speed; all eased. heliEndFrame flies it on after a win. */
+const heliEase=k=>k<=0?1.6*k:k>=1?1:1.6*k+.4*k*k*k-2.2*k*k*k*k+1.2*k*k*k*k*k;   // arriving, 0 to 1: in at speed, stopped at 1 (no acceleration at either end)
+const heliGo=k=>1-heliEase(1-k);                                                 // leaving: from rest, gone at speed
+const heliS=k=>{k=clamp(k,0,1);return k*k*(3-2*k);};
+const angD=(a,b)=>{let d=(a-b)%TAU;if(d>Math.PI)d-=TAU;else if(d<-Math.PI)d+=TAU;return d;};
+function heliBez(A,B,C,D,e){   // a curve from A to D pulled toward B and C; past its end, straight on
+  if(e>1)return{x:D.x+(D.x-C.x)*3*(e-1),y:D.y+(D.y-C.y)*3*(e-1)};
+  const u=1-e,a=u*u*u,b=3*u*u*e,c=3*u*e*e,d=e*e*e;return{x:a*A.x+b*B.x+c*C.x+d*D.x,y:a*A.y+b*B.y+c*C.y+d*D.y};}
+function heliPose(F,pos,t,dt,rest,calm){   // F: the flight ({m} and what it remembers), pos(t): where it is at a time, rest: the heading it holds when it's going nowhere, calm: on its wheels
+  const d=.08,a=pos(t-d),b=pos(t),c=pos(t+d),vx=(c.x-a.x)/(2*d),vy=(c.y-a.y)/(2*d),ax=(c.x-2*b.x+a.x)/(d*d),ay=(c.y-2*b.y+a.y)/(d*d),sp=Math.hypot(vx,vy),w=heliS((sp-8)/70);
+  const yawT=rest+(sp>1?angD(Math.atan2(vx,vy),rest)*w:0);
+  if(F.yaw===undefined){F.yaw=yawT;F.pitch=0;F.roll=0;}
+  F.yaw+=angD(yawT,F.yaw)*(1-Math.exp(-dt*5));
+  const fx=Math.sin(F.yaw),fy=Math.cos(F.yaw),e2=1-Math.exp(-dt*3.5),sw=calm?0:1-w;   // (along its nose: fx, fy; to its left: fy, -fx)
+  F.pitch+=(clamp((ax*fx+ay*fy)*.0034,-.26,.23)+.05*w-F.pitch)*e2;F.roll+=(clamp(-(ax*fy-ay*fx)*.004,-.4,.4)-F.roll)*e2;
+  const m=F.m;m.position.set(b.x,b.h,b.y);m.rotation.set(0,0,0);m.rotateY(F.yaw);m.rotateX(F.pitch+Math.sin(t*.83)*.012*sw);m.rotateZ(F.roll+Math.sin(t*.61+1.3)*.016*sw);
+  heliSpin(m,dt,t);return b;
+}
+const HELI_Y0=Math.atan2(HELI.hover.x-HELI.from.x,HELI.hover.y-HELI.from.y);   // the way it faces coming in, and over the beach
+function heliDropAt(t){   // the drop-off: in to the hover, a gentle sway over the sand while they jump, then off round to the south-west
+  const T=HELI.T,A=HELI.from,P=HELI.hover,Z=HELI.to;
+  if(t<=T.in){const e=heliEase(t/T.in);return{x:A.x+(P.x-A.x)*e,y:A.y+(P.y-A.y)*e,h:A.h+(P.h-A.h)*e};}
+  if(t<T.out){const k=heliS((t-T.in)/1.4)*heliS((T.out-t)/.9);return{x:P.x+Math.sin(t*.9)*1.6*k,y:P.y+Math.cos(t*.7)*1.3*k,h:P.h+Math.sin(t*1.3)*.9*k};}
+  const k=(t-T.out)/(T.gone-T.out),e=heliGo(k),B={x:P.x+Math.sin(HELI_Y0)*70,y:P.y+Math.cos(HELI_Y0)*70},dx=Z.x-B.x,dy=Z.y-B.y,L=Math.hypot(dx,dy);   // (one turn: the curve's second handle on the line from its first to where it's going)
+  const q=heliBez(P,B,{x:Z.x-dx/L*260,y:Z.y-dy/L*260},Z,e);
+  return{x:q.x,y:q.y,h:P.h+(Z.h-P.h)*(.3*heliS(k*1.8)+.7*Math.max(0,e))};
+}
 function heliTick(dt){
-  const H=heli;if(!H)return;H.t+=dt;const t=H.t,T=HELI.T,m=H.m,ud=m.userData,A=HELI.from,P=HELI.hover,Z=HELI.to;
-  let x,y,h,yaw,pitch=0,roll=0;
-  if(t<T.in){const k=t/T.in,e=1-Math.pow(1-k,2.4);x=A.x+(P.x-A.x)*e;y=A.y+(P.y-A.y)*e;h=A.h+(P.h-A.h)*(1-Math.pow(1-k,1.6));yaw=Math.atan2(P.x-A.x,P.y-A.y);pitch=k<.75?.12:-.18*(k-.75)/.25;}   // nose down coming in, flaring at the end
-  else if(t<T.out){x=P.x+Math.sin(t*1.3)*1.5;y=P.y+Math.cos(t*1.1)*1.2;h=P.h+Math.sin(t*2.1)*.8;yaw=Math.atan2(P.x-A.x,P.y-A.y)+Math.sin(t*.6)*.03;}
-  else{const k=Math.min(1,(t-T.out)/(T.gone-T.out)),e=k*k;x=P.x+(Z.x-P.x)*e;y=P.y+(Z.y-P.y)*e;h=P.h+(Z.h-P.h)*Math.min(1,k*1.6);const y0=Math.atan2(P.x-A.x,P.y-A.y),y1=Math.atan2(Z.x-P.x,Z.y-P.y);yaw=y0+(y1-y0)*Math.min(1,k*3);pitch=.14*Math.min(1,k*4);roll=-.2*Math.sin(Math.min(1,k*3)*Math.PI);}
-  m.position.set(x,h,y);m.rotation.set(0,0,0);m.rotateY(yaw);m.rotateX(pitch);m.rotateZ(roll);
-  ud.rotor.rotation.y+=dt*15;ud.tr.rotation.x+=dt*42;ud.strobe.visible=Math.sin(t*9)>.85;ud.beacon.visible=Math.sin(t*5)>.2;ud.lamp.intensity=t<T.out+1.5?3:0;
-  H.pos={x,y,h};
+  const H=heli;if(!H)return;H.t+=dt;const t=H.t,T=HELI.T,b=heliPose(H,heliDropAt,t,dt,HELI_Y0),x=b.x,y=b.y,yaw=H.yaw;
+  H.pos={x,y,h:b.h};
   if(t>=T.drop){const n=Math.min(players.length,Math.floor((t-T.drop)/T.gap)+1);   // out of the doors one after another
     while(H.out<n){const i=H.out++,p=players[i];if(!p)break;const sd=i%2?1:-1,c=Math.cos(yaw),sn=Math.sin(yaw);
-      p.inHeli=false;p.x=x+sd*12*c+(i<2?6:-6)*sn;p.y=y-sd*12*sn+(i<2?6:-6)*c;p.elev=24;p.ang=-Math.PI/2;
+      p.inHeli=false;p.x=x+sd*12*c+(i<2?6:-6)*sn;p.y=y-sd*12*sn+(i<2?6:-6)*c;p.elev=b.h-8;p.ang=-Math.PI/2;   // (from the cabin's floor)
       const st=L1_START[i]||L1_START[0],path=findPath(p.x,p.y,st[0],st[1]);p.path=path||[];p.lastOrder=simT;}}
   if(t>.8&&!H.said.in&&(pilotSay('heli_in','Get ready.',t>2.4)))H.said.in=1;   // (a moment for his file to load: voice.js)   // (it was "Thirty seconds to the beach. Get ready." with the beach 4 s off, Bryan after v130: the clip cut down to its last two words, tools/voices/README.md)
-  if(t>T.out+.3&&!H.said.out&&(pilotSay('heli_out','You\u2019re on your own now. Good luck.',t>T.out+1.6)))H.said.out=1;
+  if(t>T.out+.3&&!H.said.out&&(pilotSay('heli_out','You’re on your own now. Good luck.',t>T.out+1.6)))H.said.out=1;
   if(t>=T.out+2.6&&H.done){const f=H.done;H.done=null;f();}   // (after the pilot's last word: the tutorial and the mission's line)
-  if(t>=T.gone){if(m.parent)m.parent.remove(m);heli=null;}
+  if(t>=T.gone+2.5){heliGone(H.m);heli=null;}   // (well off the screen by then, a wide one too)
 }
 const PILOT_RADIO={lo:520,hi:2350,honkDb:8,drive:4.4,grit:.2,hiss:.05};   // (an aircraft's radio: a tighter band, driven harder, more hiss than the squad's handsets. Bryan, after v130, found him robotic: it's a machine voice, and this only hides some of it)
 function pilotSay(key,text,anyway){   // the pilot over the radio (his voice: sounds/voice/PL2.mp3); false while his file's still loading, unless anyway
@@ -254,7 +282,7 @@ function pilotSay(key,text,anyway){   // the pilot over the radio (his voice: so
   if(d&&typeof squelch==='function'){squelch(0);setTimeout(()=>squelch(0),(d+.1)*1000);}
   banner(`Pilot: \u201c${text}\u201d`,Math.max(2400,(d||1.8)*1000+700));return true;
 }
-function leaveHeli(){if(heli&&heli.m&&heli.m.parent)heli.m.parent.remove(heli.m);heli=null;if(typeof l1!=='undefined'&&l1.pick&&l1.pick.m&&l1.pick.m.parent)l1.pick.m.parent.remove(l1.pick.m);for(const p of players)p.inHeli=false;}   // (leaving Level 1, or starting it again)
+function leaveHeli(){if(heli&&heli.m)heliGone(heli.m);heli=null;if(typeof l1!=='undefined'&&l1.pick&&l1.pick.m)heliGone(l1.pick.m);for(const p of players)p.inHeli=false;}   // (leaving Level 1, or starting it again)
 
 /* ---------- the scout, the checkpoint, the relay ---------- */
 function l1Acts(){
@@ -355,7 +383,7 @@ function relayDown(){
    off, the boat heads out over the river, and the mission's complete. ---------- */
 const L1_BOAT={x0:110,x1:240,y0:804,y1:858};
 // (since v126, Bryan: "the first level should have an easier way to exit near the communication tower": no walk back to the beach.
-//  With the tower down the helicopter that dropped them comes back to a landing zone beside it, L1_LZ, north-east of the mast;
+//  With the tower down the helicopter that dropped them comes back to a landing zone beside it, L1_LZ, north-east of the mast (it lands there on its wheels and waits, since v132: it hovered);
 //  it's a way through like the boat was (interior.js's boatExit): a tap sends everyone, and once all who are alive are in it
 //  (anyone down carried in) they climb aboard, it lifts away north, and the mission's complete. The boat stays on the beach.)
 const L1_LZ={x0:520,x1:690,y0:132,y1:212},LZ_HOVER={x:605,y:168,h:26};
@@ -369,22 +397,30 @@ function l1Exfil(){
 }
 const boatNeed=()=>players.filter(p=>!p.dead);
 const boatIn=p=>p.x>=L1_LZ.x0&&p.x<=L1_LZ.x1&&p.y>=L1_LZ.y0&&p.y<=L1_LZ.y1;
-function lzPose(P,x,y,h,yaw,pitch,dt){const m=P.m,ud=m.userData;m.position.set(x,h,y);m.rotation.set(0,0,0);m.rotateY(yaw);m.rotateX(pitch||0);
-  ud.rotor.rotation.y+=dt*15;ud.tr.rotation.x+=dt*42;ud.strobe.visible=Math.sin(simT*9)>.85;ud.beacon.visible=Math.sin(simT*5)>.2;ud.lamp.intensity=3;}
+const LZ_A={x:380,y:600,h:130},LZ_Y0=Math.atan2(LZ_HOVER.x-LZ_A.x,LZ_HOVER.y-LZ_A.y),LZ_GROUND=13.7,LZ_T=7.8;   // where it comes from, the way it faces, its height on its wheels, and how long until it's down (since v132 in from the south-west over the yard, its tail over the pad: from the north-east it came down through the wood's treetops and sat with its tail in them)
+function lzInAt(t){const H=LZ_HOVER,A=LZ_A,e=heliEase(t/6);return{x:A.x+(H.x-A.x)*e,y:A.y+(H.y-A.y)*e,h:A.h+(H.h-A.h)*e+(LZ_GROUND-H.h)*heliS((t-6)/1.8)};}   // in over 6 s to a low hover, then down onto its wheels
+function lzOutAt(t){   // up off its wheels, then away the way it's facing, north over the wood and climbing
+  const H=LZ_HOVER,e=heliGo(t/5),Z={x:H.x+220,y:H.y-620},B={x:H.x+Math.sin(LZ_Y0)*110,y:H.y+Math.cos(LZ_Y0)*110},dx=Z.x-B.x,dy=Z.y-B.y,L=Math.hypot(dx,dy),q=heliBez(H,B,{x:Z.x-dx/L*240,y:Z.y-dy/L*240},Z,e);
+  return{x:q.x,y:q.y,h:LZ_GROUND+14*heliS(t/1.3)+170*Math.max(0,e)};}
+const lzSitAt=()=>({x:LZ_HOVER.x,y:LZ_HOVER.y,h:LZ_GROUND});
 function exfilTick(dt){
-  if(!l1.exfil||l1.won)return;const P=l1.pick;if(!P)return;P.t+=dt;const H=LZ_HOVER,A={x:860,y:-60,h:120};
-  if(P.ph==='in'){const k=Math.min(1,P.t/6),e=1-Math.pow(1-k,2.2);lzPose(P,A.x+(H.x-A.x)*e,A.y+(H.y-A.y)*e,A.h+(H.h-A.h)*e,Math.atan2(H.x-A.x,H.y-A.y),k<.8?.12:-.1,dt);if(k>=1){P.ph='wait';P.t=0;}}
-  else if(P.ph==='wait'){lzPose(P,H.x+Math.sin(simT*1.3)*1.2,H.y+Math.cos(simT*1.1)*1,H.h+Math.sin(simT*2)*.6,Math.atan2(H.x-A.x,H.y-A.y),0,dt);
+  if(!l1.exfil||l1.won)return;const P=l1.pick;if(!P)return;P.t+=dt;const H=LZ_HOVER;
+  if(P.ph==='in'){P.pos=heliPose(P,lzInAt,P.t,dt,LZ_Y0);if(P.t>=LZ_T){P.ph='wait';P.t=0;}}
+  else if(P.ph==='wait'){heliPose(P,lzSitAt,P.t,dt,LZ_Y0,true);
     const need=boatNeed();
     if(need.length&&need.every(boatIn)&&need.every(p=>!p.downed||p.carriedBy||boatIn(p))){   // all at the LZ: aboard
       P.ph='board';P.t=0;tutStop();sel=[];cardGroup=[];preview=null;mode=null;l1.away=0;
       for(const p of need){if(p.carry){const c=p.carry;c.carriedBy=null;p.carry=null;}Object.assign(p,{path:[],supT:null,focus:null,silent:null});}
       bigText('Everyone aboard','clear');hud();}}
-  else if(P.ph==='board'){lzPose(P,H.x,H.y,H.h,Math.atan2(H.x-A.x,H.y-A.y),0,dt);
+  else if(P.ph==='board'){heliPose(P,lzSitAt,P.t,dt,LZ_Y0,true);
     const need=boatNeed(),n=Math.min(need.length,Math.floor(P.t/.35)+1);need.slice(0,n).forEach(p=>{p.inHeli=true;p.x=H.x;p.y=H.y;});
     if(P.t>need.length*.35+.6){P.ph='out';P.t=0;}}
-  else if(P.ph==='out'){const k=Math.min(1,P.t/4),e=k*k;lzPose(P,H.x+e*80,H.y-e*700,H.h+e*170,Math.PI,.14,dt);for(const p of boatNeed()){p.x=H.x;p.y=H.y;}
+  else if(P.ph==='out'){P.pos=heliPose(P,lzOutAt,P.t,dt,LZ_Y0);for(const p of boatNeed()){p.x=H.x;p.y=H.y;}
     if(P.t>=1.6&&!l1.won)l1Win();}
+}
+function heliEndFrame(dt){   // (main.js's frame, once the level's won: update has stopped, and the helicopter flies on out of sight behind the report)
+  if(MAPID!=='l1'||!L1||typeof l1==='undefined')return;const P=l1.pick;
+  if(P&&P.ph==='out'&&P.m){P.t+=dt;P.pos=heliPose(P,lzOutAt,P.t,dt,LZ_Y0);if(P.t>9){heliGone(P.m);P.m=null;}}
 }
 function l1Win(){
   if(l1.won||state!=='play'||MAPID!=='l1')return;l1.won=true;tutStop();

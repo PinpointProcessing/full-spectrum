@@ -25,6 +25,26 @@ const LEG=[4.0,3.8],ARM=[3.0,2.7],ANKLE=.8;
 const FIG_GEO=new Map();   // built geometries by look (shared by everyone who looks the same)
 const extraFigs=[];        // people drawn and animated who aren't units (Level 1's wounded scout)
 
+/* ---------- the realistic body (since v132; Bryan, after v131: "The players look worse now", "I want a realistic military look") ----------
+   The squad and the hostiles are no longer built from blocks: their body is one skinned mesh made by an artist (an armoured
+   soldier: helmet with a visor, plates over a dark suit, pouches, boots), refitted offline to the skeleton above in its rest
+   pose, so every pose and gait below drives it as it drove the blocks (js/body-data.js, made by tools/models/body; the model's
+   source and licence: docs/model-credits.md). Its texture is repainted for each side (olive drab for the squad, a coyote
+   brown for theirs) and its stripes take the team's colour. The weapon is still ours, on the gun bone. Scientists, prisoners
+   and the test subject keep their block figures. Without the data file everyone is built from blocks as before. */
+let BODY=null;
+function bodyData(){
+  if(BODY!==null)return BODY;if(typeof BODY_DATA==='undefined')return BODY=false;
+  const D=BODY_DATA,b64=t=>{const a=atob(t),u=new Uint8Array(a.length);for(let i=0;i<a.length;i++)u[i]=a.charCodeAt(i);return u;};
+  const p16=new Uint16Array(b64(D.pos).buffer),n8=new Int8Array(b64(D.nor).buffer),u16=new Uint16Array(b64(D.uv).buffer),n=D.n;
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);
+  for(let i=0;i<n*3;i++){pos[i]=D.q[i%3]+p16[i]*D.q[3+i%3];nor[i]=n8[i]/127;}
+  for(let i=0;i<n*2;i++)uv[i]=u16[i]/65535;
+  const tex=(k,srgb)=>{const t=new T.TextureLoader().load(D.tex[k]);t.flipY=false;if(srgb)t.encoding=T.sRGBEncoding;t.anisotropy=4;return t;};
+  return BODY={n,pos,nor,uv,si:b64(D.si),sw:b64(D.sw),idx:new Uint16Array(b64(D.idx).buffer),tex:{sq:tex('sq',1),en:tex('en',1),mask:tex('mask',0)}};
+}
+const figReal=k=>(k==='sq'||k==='en')&&!!bodyData();   // (who has the realistic body: the squad and the hostiles)
+
 /* ---------- building blocks ---------- */
 const FC=h=>{const c=new T.Color(h);c.convertSRGBToLinear();return[c.r,c.g,c.b];};
 // a block with rounded edges: w along x, h along y, d along z (3 segments a side; the inner grid lines moved to the rounding)
@@ -62,6 +82,7 @@ function figLook(u){
   const r=rng(seedOf(u)),skin=SKINS[(r()*5)|0];r();   // (the portrait draws the helmet colour next)
   const k=u.kind==='sci'?'sci':u.kind==='subject'?'sub':u.kind==='prisoner'?'pri':u.side==='E'?'en':'sq';   // (sub: one of Depot 9's test subjects, depot.js)
   const L={k,skin,hair:HAIRS[(r()*4)|0],cloth:u.cloth||(k==='sq'?'#6c7d6c':k==='pri'?'#7d8184':k==='sci'?'#d8dcd6':ECLOTH[(r()*4)|0]),hat:(r()*3)|0,team:teamCol(u)};   // (u.cloth: the dead in the tunnel, their own clothes: tunnel.js)
+  {const a=r(),b=r();L.tint=new T.Color(.9+a*.2,.9+a*.2,.9+a*.2);if(k==='en'){L.tint.r*=1+(b-.5)*.16;L.tint.b*=1-(b-.5)*.2;}}   // (the realistic body's paint: a little lighter or darker a man, theirs a little redder or greyer too)
   if(k==='sub'){L.skin='#7f8c7e';L.cloth=u.cloth||'#6f8782';}   // (grey with the cold, in a hospital gown gone grey-green: anything paler burnt white in the squad's torches)
   return L;
 }
@@ -79,12 +100,12 @@ function figKitKey(u,L){
 }
 
 /* ---------- the parts ---------- */
-function figParts(key){
+function figParts(key,real){   // real: the realistic body stands in for the blocks; only the weapon and what's marked X.on is built
   const [k,w,flags,hatS,role]=key.split('|'),hat=+hatS,helm=flags.includes('h'),radio=flags.includes('r'),gl=flags.includes('g');
-  const out=[],E=new T.Euler(),Q=new T.Quaternion(),V=new T.Vector3(),S=new T.Vector3(1,1,1);
+  const out=[],E=new T.Euler(),Q=new T.Quaternion(),V=new T.Vector3(),S=new T.Vector3(1,1,1),X={on:false};
   // add(bone, geometry, colour, kind, x,y,z, [rx,ry,rz], [sx,sy,sz]); kind: 0 colour as given, 1 skin, 2 team colour (glows),
   // 3 hair, 4 gun metal, 5 gun furniture, 7 lamp lens, 8 uniform (the colour multiplies the person's cloth colour)
-  const add=(b,g,col,mid,x=0,y=0,z=0,rot,sc)=>{E.set(...(rot||[0,0,0]),'YZX');Q.setFromEuler(E);V.set(x,y,z);if(sc)S.set(...sc);else S.set(1,1,1);
+  const add=(b,g,col,mid,x=0,y=0,z=0,rot,sc)=>{if(real&&b!=='gun'&&!X.on)return;E.set(...(rot||[0,0,0]),'YZX');Q.setFromEuler(E);V.set(x,y,z);if(sc)S.set(...sc);else S.set(1,1,1);
     out.push({b:BI[b],g,c:FC(col),mid,m:new T.Matrix4().compose(V,Q,S)});};
   const sq=k==='sq',en=k==='en',sub=k==='sub',civ=k==='pri'||k==='sci'||sub,sci=k==='sci',W='#ffffff',Wd='#c9c9c9',BLOOD='#4a0d0d';
   // legs
@@ -133,10 +154,12 @@ function figParts(key){
     add('chest',rbox(1.8,.6,2.8,.25),COL.packD,0,-2.25,2.85,0);
     add('chest',rbox(.14,.4,1.7,.06),W,2,-3.12,2.15,0);                // team stripe (glows)
     if(role==='med'){add('chest',rbox(.12,.9,.3,.03),'#c8302a',0,-3.12,1.2,0);add('chest',rbox(.12,.3,.9,.03),'#c8302a',0,-3.12,1.2,0);}   // a red cross
-    if(role==='lead')add('chest',cyl(.07,.07,5.5,4),COL.dark,0,-2.6,5.0,-.9,[0,0,-.12]);   // the team leader's radio antenna
+    X.on=true;if(role==='lead')add('chest',cyl(.07,.07,5.5,4),COL.dark,0,-2.6,5.0,-.9,[0,0,-.12]);X.on=false;   // the team leader's radio antenna
     if(role==='mg')add('chest',rbox(1.0,1.0,1.0,.2),COL.olive,0,-2.4,-.4,1.2);              // spare ammo
   }
-  if(radio){add('chest',rbox(1.5,2.6,2.4,.35),COL.olive,0,-2.1,1.1,0);add('chest',cyl(.08,.08,6.5,4),COL.dark,0,-2.5,5.2,-.8,[0,0,-.1]);}
+  X.on=true;if(radio){add('chest',rbox(1.5,2.6,2.4,.35),COL.olive,0,real?-2.5:-2.1,1.1,0);add('chest',cyl(.08,.08,6.5,4),COL.dark,0,real?-2.9:-2.5,5.2,-.8,[0,0,-.1]);}   // (their radio man's set and its antenna: what tells him apart)
+  if(real&&sq)add('head',rbox(.34,.3,.42,.08),W,2,-.84,1.62,0);   // the strobe on the back of his helmet (glows in his team's colour)
+  X.on=false;
   // neck and head
   add('neck',cyl(.8,.95,1.1),sq?COL.gaiter:en?COL.scarf:'#ffffff',sq||en?0:1,0,.35,0);
   if(en)add('neck',cyl(1.15,1.3,.9),COL.scarf,0,0,-.1,0);
@@ -206,7 +229,11 @@ const STOCKY={head:[1.5,1.5,1.5],neck:[1.3,1,1.3],arm:[1.45,1,1.45],fore:[1.45,1
 // (since v127, the look pass: people read on a phone. Everyone is drawn FIG_S bigger than life (the weapons were already), with
 //  a dark ink line round him as wide on screen whatever the zoom (FIG_INK_W, set from the camera each frame: figInkFrame from
 //  scene.js's syncUnits), more light of his own, and a rim in his side's colour: cool blue for ours, red for theirs.)
-const FIG_S=1.25,FIG_INK_W={value:.3};
+// (since v132, Bryan after v131: "The players look worse now": no ink line round anyone, and 1.15 of life size, not 1.25 (at life
+//  size a real body, slimmer than the block men were, was too small to find on a phone); FIG_INK_ON brings the line back, FIG_S
+//  the size. FIG_LOOK: the realistic body's rim light and the share of its own colour it gives off, so a man still reads against
+//  dark ground at night without glowing)
+const FIG_S=1.15,FIG_INK_ON=false,FIG_INK_W={value:.3},FIG_LOOK={rim:.26,fill:.2};
 let FIG_INK=null;
 function figInk(){   // an ink line round him: the same mesh drawn again, its back faces only, pushed out along its normals
   if(FIG_INK)return FIG_INK;const m=new T.MeshBasicMaterial({color:0x070a0e,side:T.BackSide,skinning:true});
@@ -220,13 +247,14 @@ function figInkHot(){   // the same line in orange and thicker: the man who's do
 }
 function figGeometry(key){
   let G=FIG_GEO.get(key);if(G)return G;
-  const parts=figParts(key),stocky=key.split('|')[2].includes('S');let nv=0,ni=0;
+  const real=figReal(key.split('|')[0]),parts=figParts(key,real),stocky=key.split('|')[2].includes('S'),Bd=real?BODY:null;let nv=Bd?Bd.n:0,ni=Bd?Bd.idx.length:0;
   for(const p of parts){nv+=p.g.attributes.position.count;ni+=p.g.index?p.g.index.count:p.g.attributes.position.count;}
-  const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),col=new Float32Array(nv*3),mid=new Float32Array(nv),si=new Uint16Array(nv*4),sw=new Float32Array(nv*4),idx=new Uint32Array(ni);
+  const pos=new Float32Array(nv*3),nor=new Float32Array(nv*3),col=new Float32Array(nv*3),mid=new Float32Array(nv),si=new Uint16Array(nv*4),sw=new Float32Array(nv*4),idx=new Uint32Array(ni),uv=new Float32Array(nv*2);
   const M=new T.Matrix4(),N=new T.Matrix3(),v3=new T.Vector3();let v=0,k=0;
+  if(Bd){pos.set(Bd.pos);nor.set(Bd.nor);uv.set(Bd.uv);col.fill(1,0,Bd.n*3);mid.fill(9,0,Bd.n);si.set(Bd.si);for(let i=0;i<Bd.n*4;i++)sw[i]=Bd.sw[i]/255;idx.set(Bd.idx);v=Bd.n;k=Bd.idx.length;}   // (mid 9: the textured body)
   for(const p of parts){
     const g=p.g,P=g.attributes.position,Nn=g.attributes.normal,base=v,R=FB_REST[p.b];
-    M.makeTranslation(R[0],R[1],R[2]);const sc=p.b===BI.gun?GUN_S:p.b===BI.head?1.1:1;if(stocky){const q=STOCKY[FB[p.b][0].replace(/[LR]$/,'')]||[1,1,1];M.multiply(new T.Matrix4().makeScale(q[0],q[1],q[2]));}else if(sc!==1)M.multiply(new T.Matrix4().makeScale(sc,sc,sc));M.multiply(p.m);N.getNormalMatrix(M);
+    M.makeTranslation(R[0],R[1],R[2]);const sc=p.b===BI.gun?GUN_S:p.b===BI.head&&!real?1.1:1;if(stocky){const q=STOCKY[FB[p.b][0].replace(/[LR]$/,'')]||[1,1,1];M.multiply(new T.Matrix4().makeScale(q[0],q[1],q[2]));}else if(sc!==1)M.multiply(new T.Matrix4().makeScale(sc,sc,sc));M.multiply(p.m);N.getNormalMatrix(M);
     for(let i=0;i<P.count;i++,v++){
       v3.fromBufferAttribute(P,i).applyMatrix4(M);pos[v*3]=v3.x;pos[v*3+1]=v3.y;pos[v*3+2]=v3.z;
       v3.fromBufferAttribute(Nn,i).applyMatrix3(N).normalize();nor[v*3]=v3.x;nor[v*3+1]=v3.y;nor[v*3+2]=v3.z;
@@ -237,28 +265,34 @@ function figGeometry(key){
   }
   G=new T.BufferGeometry();
   G.setAttribute('position',new T.BufferAttribute(pos,3));G.setAttribute('normal',new T.BufferAttribute(nor,3));G.setAttribute('color',new T.BufferAttribute(col,3));
-  G.setAttribute('mid',new T.BufferAttribute(mid,1));G.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));G.setAttribute('skinWeight',new T.BufferAttribute(sw,4));
+  G.setAttribute('mid',new T.BufferAttribute(mid,1));G.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));G.setAttribute('skinWeight',new T.BufferAttribute(sw,4));if(real)G.setAttribute('uv',new T.BufferAttribute(uv,2));
   G.setIndex(new T.BufferAttribute(idx,1));G.boundingSphere=new T.Sphere(new T.Vector3(0,7,0),16);G.boundingBox=new T.Box3(new T.Vector3(-16,-2,-16),new T.Vector3(16,20,16));
   FIG_GEO.set(key,G);return G;
 }
 
 /* ---------- the material: one per person (their skin, hair, cloth and team colour), one shader program for everyone ---------- */
-function figMaterial(L,side){
+function figMaterial(L,side,real){
   const m=new T.MeshStandardMaterial({vertexColors:true,skinning:true,roughness:.8,metalness:.04});
   const c=h=>new T.Color(h).convertSRGBToLinear();
   const U={uSkin:{value:c(L.skin)},uHair:{value:c(L.hair)},uCloth:{value:c(L.cloth)},uTeam:{value:c(L.team)},uGlow:{value:side==='P'?1.6:0},
     uRim:{value:c(side==='E'?'#d0503a':side==='P'?'#4f8fd8':'#7a828c').multiplyScalar(side==='P'?.62:side==='E'?.5:.32)},uFill:{value:side==='P'?.3:.26},uHit:{value:0},uLamp:{value:c('#dfeaff').multiplyScalar(2.2)}};
+  if(real){   // the realistic body: its own texture, a tint a man (so no two are quite the same), the stripes' mask; a faint cool rim and little light of its own
+    m.map=BODY.tex[side==='P'?'sq':'en'];U.uMask={value:BODY.tex.mask};U.uCloth.value.copy(L.tint);
+    U.uRim.value.copy(c(side==='E'?'#b8a090':'#93a8c2')).multiplyScalar(FIG_LOOK.rim);U.uFill.value=FIG_LOOK.fill;U.uGlow.value=side==='P'?1.1:0;
+  }
   m.userData.U=U;
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float mid;\nvarying float vMid;').replace('#include <begin_vertex>','#include <begin_vertex>\nvMid=mid;');
     s.fragmentShader=s.fragmentShader
-      .replace('#include <common>','#include <common>\nvarying float vMid;\nuniform vec3 uSkin,uHair,uCloth,uTeam,uRim,uLamp;\nuniform float uGlow,uHit,uFill;')
-      .replace('#include <color_fragment>','#include <color_fragment>\n  if(abs(vMid-1.)<.5)diffuseColor.rgb=uSkin*vColor;else if(abs(vMid-2.)<.5)diffuseColor.rgb=uTeam*.6;else if(abs(vMid-3.)<.5)diffuseColor.rgb=uHair*vColor;else if(abs(vMid-8.)<.5)diffuseColor.rgb=uCloth*vColor;')
-      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n  if(abs(vMid-4.)<.5){roughnessFactor=.36;metalnessFactor=.65;}else if(abs(vMid-5.)<.5){roughnessFactor=.6;}else if(abs(vMid-1.)<.5){roughnessFactor=.58;}')
-      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n  {float f=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=uRim*(f*f*(3.-2.*f))+diffuseColor.rgb*uFill;}\n  if(abs(vMid-2.)<.5)totalEmissiveRadiance+=uTeam*uGlow;if(abs(vMid-7.)<.5)totalEmissiveRadiance+=uLamp;totalEmissiveRadiance+=vec3(uHit);');
+      .replace('#include <common>','#include <common>\nvarying float vMid;\nuniform vec3 uSkin,uHair,uCloth,uTeam,uRim,uLamp;\nuniform float uGlow,uHit,uFill;\nuniform sampler2D uMask;')
+      // (the realistic body, mid 9: its texture tinted for this man; everything else, the weapon, keeps its own colour whatever the texture says)
+      .replace('#include <map_fragment>','#ifdef USE_MAP\n  float fBody=step(8.5,vMid);vec4 texelColor=mapTexelToLinear(texture2D(map,vUv));float fStripe=texture2D(uMask,vUv).g*fBody;\n  diffuseColor.rgb*=mix(vec3(1.),texelColor.rgb*uCloth,fBody);\n#endif')
+      .replace('#include <color_fragment>','#include <color_fragment>\n  if(abs(vMid-1.)<.5)diffuseColor.rgb=uSkin*vColor;else if(abs(vMid-2.)<.5)diffuseColor.rgb=uTeam*.6;else if(abs(vMid-3.)<.5)diffuseColor.rgb=uHair*vColor;else if(abs(vMid-8.)<.5)diffuseColor.rgb=uCloth*vColor;\n#ifdef USE_MAP\n  diffuseColor.rgb=mix(diffuseColor.rgb,uTeam*(.25+.6*dot(texelColor.rgb,vec3(.33))),fStripe);\n#endif')
+      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n  if(abs(vMid-4.)<.5){roughnessFactor=.36;metalnessFactor=.65;}else if(abs(vMid-5.)<.5){roughnessFactor=.6;}else if(abs(vMid-1.)<.5){roughnessFactor=.58;}else if(vMid>8.5){roughnessFactor=.62;metalnessFactor=.08;}')
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n  {float f=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=uRim*(f*f*(3.-2.*f))+diffuseColor.rgb*uFill;}\n  if(abs(vMid-2.)<.5)totalEmissiveRadiance+=uTeam*uGlow;if(abs(vMid-7.)<.5)totalEmissiveRadiance+=uLamp;totalEmissiveRadiance+=vec3(uHit);\n#ifdef USE_MAP\n  totalEmissiveRadiance+=uTeam*uGlow*fStripe*.45;\n#endif');
   };
-  m.customProgramCacheKey=()=>'fig1';
+  m.customProgramCacheKey=()=>real?'fig2':'fig1';
   return m;
 }
 
@@ -266,11 +300,11 @@ function figMaterial(L,side){
 function makeFigure(u){
   const L=figLook(u),key=figKitKey(u,L),P=u.side==='P'&&L.k==='sq';
   const g=new T.Group(),pose=new T.Group();g.add(pose);
-  const mat=figMaterial(L,L.k==='sq'?'P':L.k==='en'||L.k==='sub'?'E':'C'),mesh=new T.SkinnedMesh(figGeometry(key),mat);
+  const real=figReal(L.k),mat=figMaterial(L,L.k==='sq'?'P':L.k==='en'||L.k==='sub'?'E':'C',real),mesh=new T.SkinnedMesh(figGeometry(key),mat);
   const bones=FB.map(([n,,o])=>{const b=new T.Bone();b.name=n;b.position.set(...o);return b;});
   FB.forEach(([,p],i)=>{if(p>=0)bones[p].add(bones[i]);});
   mesh.add(bones[0]);mesh.bind(new T.Skeleton(bones));mesh.castShadow=true;pose.add(mesh);
-  let ink=null;{ink=new T.SkinnedMesh(mesh.geometry,figInk());ink.bind(mesh.skeleton,mesh.bindMatrix);ink.frustumCulled=false;pose.add(ink);}
+  let ink=null;if(FIG_INK_ON){ink=new T.SkinnedMesh(mesh.geometry,figInk());ink.bind(mesh.skeleton,mesh.bindMatrix);ink.frustumCulled=false;pose.add(ink);}
   pose.scale.setScalar(FIG_S);
   const col=new T.Color(teamCol(u)),civ=L.k==='pri'||L.k==='sci';
   const ring=new T.Mesh(SG.ring,new T.MeshBasicMaterial({color:u.side==='P'||!civ?col:new T.Color(L.k==='pri'?'#9aa3a8':'#e8ecef'),transparent:true,opacity:u.side==='P'||!civ?.85:.45,depthWrite:false,toneMapped:false}));

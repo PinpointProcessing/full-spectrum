@@ -76,7 +76,7 @@ function postRender(sc,cam){
     B.tSrc.value=POST.c2.texture;B.dir.value.set(0,1/ch2);pass(M.blur,POST.c1);
   }
   const F=M.final.uniforms;F.tScene.value=POST.rt.texture;F.tB1.value=POST.b1.texture;F.tB2.value=wide?POST.c1.texture:POST.b1.texture;F.bloom2.value=wide?.65:0;
-  {const day=MAPID==='dd';F.sat.value=day?1.2:1.16;F.cold.value=day?.12:.55;F.vig.value=day?0:.42;F.grain.value=day?.012:.03;F.bloom1.value=day?.35:1;M.bright.uniforms.thr.value=day?.86:POST_THR;}   // (D-Day: daylight)
+  {const day=MAPID==='dd';F.sat.value=day?1.2:.9;F.cold.value=day?.12:.4;F.vig.value=day?0:.42;F.grain.value=day?.012:.03;F.bloom1.value=day?.35:1;M.bright.uniforms.thr.value=day?.86:POST_THR;}   // (D-Day: daylight. The night since v132: colour turned down, .9 from 1.16, and less blue pushed into the shadows, .4 from .55: Bryan wants "a realistic military look", and the ground came out blue and purple)
   F.time.value=reduced?0:performance.now()/1000;F.res.value.set(POST.w,POST.h);
   pass(M.final,null);
 }
@@ -190,18 +190,67 @@ const GM={
     for(const s of[-1,1]){g.beginPath();pts.forEach((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ox=-dy/L*s*(w/2-2.4),oy=dx/L*s*(w/2-2.4);i?g.lineTo(p[0]+ox,p[1]+oy):g.moveTo(p[0]+ox,p[1]+oy);});g.stroke();}
     g.strokeStyle=o.mid||GM.yellow;g.lineWidth=1.5;g.setLineDash([10,9]);path();g.stroke();g.restore();}
 };
-// the water of every map (since v127): dark blue with the sky in it, not near-black
-// (since v129 it moves: two layers of ripple drifting across each other, laid out in the world's own units so every sheet of
-//  water has the same grain whatever its size, the lamps and the moon breaking up on them. Flat, it was one dead blue sheet
-//  over half the screen on the beach. road.js's rippleTex is the ripple; render moves WATER_U.uT.)
-const WATER_U={uT:{value:0}};
-function waterMat(){
-  const m=new T.MeshStandardMaterial({color:0x050d15,roughness:.5,metalness:.1});   // (very dark: a material's colour is taken as light, and under the moonlit night anything lighter came out a day-blue)
-  m.onBeforeCompile=s=>{s.uniforms.uT=WATER_U.uT;s.uniforms.uRip={value:rippleTex()};
+// the water of every map. Since v132 (Bryan, after v131: "Water looks bad"; it was one flat blue sheet of noise with a ruled
+// edge): night water. Nearly black, with the sky and the lamps in it (nightEnv); three layers of wavelets drifting across
+// each other, laid out in the world's own units; glints where a wavelet tips the bright part of the overcast toward the eye;
+// raindrops' rings; and a shore: the water thins to nothing at the waterline so the sand shows through the shallows, the
+// waterline creeps in and out, foam lies along it and thin lines of it come in.
+//   waterMat({land:[[x0,z0,x1,z1],..], lap, fade, foam})   land: up to three rectangles of ground the water lies against
+//   (map units), lap: how far the waterline moves, fade: how wide the shallows are, foam: how much of it (a quay: little)
+// uGl (in the material's userData.water) is the glints: how steep the long swell is, how tight a glint, how bright, and how
+// much of it is left on the glassy patches between the gusts (steep, loose and everywhere, it came out as white floes). The
+// glints are the game's own: a light that keeps ahead of the camera, so there's some life in the water whichever way it's
+// turned, and only on the wavelets' crests; the moon's and the lamps' real shine on it is turned down to a trace.
+// render moves WATER_U.uT; the mesh wants renderOrder -1 (it's see-through at its edge, and must be drawn before the glows).
+const WATER_U={uT:{value:0},uRain:{value:1}};
+let WATER_N=null;
+function waterNormalTex(){   // the wavelets' slopes (red, green) and height (blue): 22 sine waves a tile, whole cycles so it tiles, most running one way like wind-blown water, crests sharpened
+  if(WATER_N)return WATER_N;
+  const N=128,r=rng(9127),W=[];
+  while(W.length<22){const f=2+Math.floor(r()*r()*19),a=(r()-.5)*2.4+(W.length%4?0:1.5),kx=Math.round(Math.cos(a)*f),ky=Math.round(Math.sin(a)*f);if(kx||ky)W.push([kx,ky,r()*6.2832,1/Math.pow(Math.hypot(kx,ky),1.15)]);}
+  const h=new Float32Array(N*N),TAU=6.2832/N;let lo=1e9,hi=-1e9;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){let s=0;for(const[kx,ky,p,am]of W){const v=.5+.5*Math.sin(TAU*(kx*i+ky*j)+p);s+=am*(v*Math.sqrt(v)*2-1);}h[j*N+i]=s;if(s<lo)lo=s;if(s>hi)hi=s;}
+  const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),im=x.createImageData(N,N),at=(a,b)=>h[((b+N)%N)*N+(a+N)%N];
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const dx=(at(i+1,j)-at(i-1,j))*1.9,dy=(at(i,j+1)-at(i,j-1))*1.9,k=(j*N+i)*4;
+    im.data[k]=clamp(.5-dx*.5,0,1)*255;im.data[k+1]=clamp(.5-dy*.5,0,1)*255;im.data[k+2]=(h[j*N+i]-lo)/(hi-lo)*255;im.data[k+3]=255;}
+  x.putImageData(im,0,0);WATER_N=new T.CanvasTexture(c);WATER_N.wrapS=WATER_N.wrapT=T.RepeatWrapping;return WATER_N;
+}
+function waterMat(o={}){
+  const m=new T.MeshStandardMaterial({color:new T.Color(.0035,.0058,.0085),roughness:.16,metalness:0,transparent:true});   // (a material's colour is taken as light: even 0x02060b came out a strong blue under the night's sky light. This is black, and the sky in it is what you see)
+  const env=nightEnv();if(env){m.envMap=env;m.envMapIntensity=.5;}
+  const far=[9e6,9e6,9e6,9e6],land=(o.land||[]).concat([far,far,far]).slice(0,3).map(q=>new T.Vector4(q[0],q[1],q[2],q[3]));
+  const U={uT:WATER_U.uT,uRain:WATER_U.uRain,uRip:{value:waterNormalTex()},uLand:{value:land},uShore:{value:new T.Vector3(o.lap??2.2,o.fade??24,o.foam??1)},uShal:{value:o.shallow?new T.Color(o.shallow):new T.Color(.022,.034,.034)},uGl:{value:new T.Vector4(.06,1600,1.3,.4)}};
+  m.userData.water=U;
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\n  vWp=(modelMatrix*vec4(position,1.)).xz;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uT;uniform sampler2D uRip;varying vec2 vWp;')
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n  {vec3 ra=texture2D(uRip,vWp/96.+vec2(uT*.007,uT*.004)).xyz*2.-1.,rb=texture2D(uRip,vWp/41.-vec2(uT*.010,-uT*.006)).xyz*2.-1.;vec2 rd=(ra.xy+rb.xy*.6)*.2;vec3 Tt=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),Bt=normalize((viewMatrix*vec4(0.,0.,-1.,0.)).xyz);normal=normalize(Tt*rd.x+Bt*rd.y+normal);}');};
-  m.customProgramCacheKey=()=>'water129c';return m;
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+uniform float uT,uRain;uniform sampler2D uRip;uniform vec4 uLand[3],uGl;uniform vec3 uShore,uShal;varying vec2 vWp;
+float wHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec3 wRing(vec2 p,float cell,float sp){   // a raindrop's ring in each square of a grid, a new place each time: xy the slope it adds, z how strong
+  vec2 g=floor(p/cell);float h=wHash(g),tt=uT*sp*(.7+.6*h)+h*7.,n=floor(tt),ph=tt-n;
+  vec2 c=(g+.2+.6*vec2(wHash(g+n*1.31),wHash(g.yx+n*2.17+5.)))*cell,dv=p-c;float d=length(dv),e=(d-ph*cell*.42-.3)/.7,k=exp(-e*e)*(1.-ph)*(1.-ph);
+  return vec3(dv/max(d,.01)*e*k,k);}`)
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  float wSpark=0.;
+  {float sd=1e5;for(int i=0;i<3;i++){vec4 L=uLand[i];sd=min(sd,length(max(vec2(0.),max(L.xy-vWp,vWp-L.zw))));}
+   vec4 w0=texture2D(uRip,vWp/310.+vec2(uT*.0026,uT*.0011)),w1=texture2D(uRip,vec2(vWp.x*.936-vWp.y*.352,vWp.x*.352+vWp.y*.936)/118.+vec2(-uT*.006,uT*.0045)),w2=texture2D(uRip,vec2(vWp.x*.6+vWp.y*.8,vWp.y*.6-vWp.x*.8)/47.+vec2(uT*.011,-uT*.008));   // (each layer turned its own way: laid square to each other, the finest one's repeat showed as a weave over open water)
+   float dd=sd-uShore.x*(.5+.5*sin(uT*.5+w0.z*9.+vWp.x*.013+vWp.y*.017)),deep=smoothstep(0.,uShore.y,dd);   // (dd: how far out from the waterline, which creeps in and out)
+   float gust=smoothstep(.34,.7,texture2D(uRip,vWp/760.+vec2(uT*.0012,-uT*.0007)).z);   // (ruffled here, glassy there: the wind comes over it in patches)
+   vec2 sl=(w0.xy-.5)*uGl.x+((w1.xy-.5)*.17+(w2.xy-.5)*.1)*mix(.12,1.,gust);
+   vec3 rr=wRing(vWp,10.,1.5)+wRing(vWp+vec2(8.3,5.1),15.,1.15);sl+=rr.xy*uRain*.13;
+   sl*=mix(.4,1.,deep);
+   vec3 nW=normalize(vec3(-sl.x,1.,-sl.y));normal=normalize((viewMatrix*vec4(nW,0.)).xyz);
+   float brk=smoothstep(.3,.62,w2.z*.55+w1.z*.45),foam=(1.-smoothstep(.1,2.1,dd))*smoothstep(-.3,.15,dd)*mix(.3,1.,brk);   // (the foam along the waterline, broken up)
+   for(int i=0;i<2;i++){float ph=fract(uT*.085+float(i)*.5+w0.z*.7),dl=(1.-ph)*uShore.y*1.25,e=(dd-dl)/1.1;foam+=exp(-e*e)*smoothstep(0.,.3,ph)*(1.-smoothstep(.82,1.,ph))*brk*.6*step(0.,dd);}   // (and two thin lines of it coming in)
+   foam=clamp(foam*uShore.z,0.,1.);
+   diffuseColor.rgb=mix(mix(uShal,diffuseColor.rgb,deep),vec3(.5,.56,.6),foam);
+   diffuseColor.a=max(smoothstep(-.4,.4,dd)*mix(.3,1.,smoothstep(0.,uShore.y*.8,dd)),foam*.85);
+   roughnessFactor=mix(roughnessFactor,.95,foam);
+   vec3 wp=vec3(vWp.x,0.,vWp.y),Vw=normalize(cameraPosition-wp);vec2 fw=normalize(vWp-cameraPosition.xz);
+   float dR=max(dot(reflect(-Vw,nW),normalize(vec3(fw.x*.64,.77,fw.y*.64))),0.),cr=smoothstep(.56,.8,w2.z)*smoothstep(.3,.62,w1.z);   // (cr: only the wavelets' crests glint. Every part of the water that faced the light glinting, a camera tilted down to that angle saw one burnt-out white sheet)
+   wSpark=(pow(dR,uGl.y)*cr*uGl.z*mix(uGl.w,1.,gust)+pow(dR,48.)*.02)*(1.-foam)*deep+rr.z*uRain*.03;}`)
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n  reflectedLight.directSpecular*=.07;reflectedLight.indirectSpecular+=vec3(.3,.36,.46)*wSpark;');};   // (the moon's and the lamps' own shine turned well down: on water this smooth, a camera turned toward the moon saw one burnt-out white sheet across the bay)
+  m.customProgramCacheKey=()=>'water132j';return m;
 }
 // the night the wet ground reflects: dark all round, a few dim lamp glows and a cold patch of sky (puddles show them as
 // glints; there was nothing to reflect, so they looked flat). The lights sit inside a dark dome: an empty background in a
