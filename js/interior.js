@@ -214,7 +214,7 @@ function stashOut(going){
 }
 function useMap(st){   // put a map's objects, boxes, lamps, scene and lights in play
   objs.length=0;objs.push(...st.objs);HQ_ZONES.length=0;HQ_ZONES.push(...st.hq);SLOW.length=0;SLOW.push(...st.slow);lamps.length=0;lamps.push(...st.lamps);
-  EAST_X=st.x1||W;rebuildNav();scene=st.scene;({hemi,moon,lampPool,muzzle,boomL}=st.lights);
+  EAST_X=st.x1||W;rebuildNav();scene=st.scene;({hemi,moon,lampPool,muzzle,boomL}=st.lights);if(typeof lgUse==='function')lgUse(scene);   // (the lamps' baked light of the map now in play, or none: light.js, since v134)
   shots=[];tracers=[];flashes=[];sparks=[];nades=[];booms=[];callouts=[];bubbles=[];smokes=[];preview=null;mode=null;
 }
 function moveMesh(u,to){if(u.m&&u.m.g.parent!==to){if(u.m.g.parent)u.m.g.parent.remove(u.m.g);to.add(u.m.g);}}
@@ -421,7 +421,9 @@ function drawActs(now){
   for(const a of actsHere()){
     if(a.floor&&a.floor!==curFloor)continue;
     gPath(a.x,a.y,a.r+pulse*3);ox.strokeStyle=a.pickup?'#7ff0ff':a.col||'#ffcf4a';ox.lineWidth=2;ox.setLineDash([5,5]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);
-    toSBack=false;const[lx,ly]=below(a.x,a.y+a.r,6);if(toSBack)continue;if(act&&!a.pickup)pillAt(a.label,lx,ly,C.good);else labelAt(a.label,lx,ly,a.pickup?'#7ff0ff':a.col||'#ffcf4a',9,700);   // (since v129 kept off each other: overlay.js's LBL)
+    toSBack=false;const[lx,ly]=below(a.x,a.y+a.r,6);if(toSBack)continue;const col=act&&!a.pickup?C.good:a.pickup?'#7ff0ff':a.col||'#ffcf4a';
+    if(a.head)pillAt(a.head(),lx,ly,a.headCol||col,a.short||a.label,col);   // (since v134: a place with a name of its own, Level 1's mast: one pill, its name over what to do there)
+    else pillAt(a.label,lx,ly,col);   // (since v129 kept off each other: overlay.js's LBL)
   }
   for(const g of useGos)if(!g.u.path.length&&(g.secs||g.a.secs)){const u=g.u,T2=g.secs||g.a.secs;gPath(u.x,u.y,14,-Math.PI/2,-Math.PI/2+g.prog/T2*TAU);ox.strokeStyle='#ffcf4a';ox.lineWidth=2.4;ox.stroke();}
 }
@@ -472,7 +474,7 @@ function drawExitOne(G,now){
   const n=G.need.filter(p=>inZone(p,G.z)).length;
   const text=G.locked?`${G.title} · LOCKED · THEY'RE SEARCHING`:G.why?`${G.title} · ${G.why}`:going||(G.auto&&n>0)?`${G.title} · ${n}/${G.need.length}`:G.ready&&!G.auto?G.go:G.tap?`${G.title} · ${G.tap}`:G.title;
   const[sx,sy]=toS(P.x,P.y,20);ox.font=`700 11px ${HUDFONT}`;const tw=ox.measureText(text).width,w=tw+(st==='go'||st==='ready'?26:14),x0=sx-w/2,y0=sy-20;
-  ox.fillStyle='rgba(6,9,12,.86)';ox.strokeStyle=col;ox.lineWidth=1.2;ox.beginPath();ox.roundRect?ox.roundRect(x0,y0,w,18,9):ox.rect(x0,y0,w,18);ox.fill();ox.stroke();
+  ox.fillStyle=PILL.bg;ox.strokeStyle=col;ox.lineWidth=1.2;ox.beginPath();ox.roundRect?ox.roundRect(x0,y0,w,18,9):ox.rect(x0,y0,w,18);ox.fill();ox.stroke();
   if(st==='go'||st==='ready'){ox.fillStyle=col;ox.beginPath();ox.moveTo(x0+9,y0+5);ox.lineTo(x0+15,y0+9);ox.lineTo(x0+9,y0+13);ox.closePath();ox.fill();}   // (a play mark: a tap goes)
   ox.fillStyle=col;ox.textAlign='center';ox.textBaseline='middle';ox.fillText(text,x0+w/2+(st==='go'||st==='ready'?6:0),y0+9.5);
   ox.strokeStyle=`rgba(${rgb},.5)`;ox.lineWidth=1;ox.beginPath();ox.moveTo(sx,y0+18);ox.lineTo(...toS(P.x,P.y,4));ox.stroke();   // (a thread down to the marker)

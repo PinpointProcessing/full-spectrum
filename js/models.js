@@ -43,7 +43,7 @@ function modelGeo(name,o={}){
 }
 // (worn: post.js's wear on it, since v133: rain streaks, grime on its roof, dirt up its sides. It's laid by where a point is in
 //  the world, so only for a vehicle that stands still: on one that drives, the streaks would stay behind as it moved.)
-function modelMat(o={},worn){const key=JSON.stringify(o)+(worn?'|w':'');if(!MODEL_MAT.has(key)){const m=new T.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.74,metalness:.1,side:T.DoubleSide},o));MODEL_MAT.set(key,worn&&typeof weather==='function'?weather(m,{sat:1.5}):m);}return MODEL_MAT.get(key);}
+function modelMat(o={},worn){const key=JSON.stringify(o)+(worn?'|w':'');if(!MODEL_MAT.has(key)){const m=new T.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.5,metalness:.2,side:T.DoubleSide},o));MODEL_MAT.set(key,worn&&typeof weather==='function'?weather(m,{sat:1.5}):m);}return MODEL_MAT.get(key);}   // (wet paint since v134, the AAA pass: .5 and a little metal, .74 and .1 before, so a lamp beside the truck or the train shows on it; the burnt-out car keeps its own, matte soot)
 function modelPlace(name,x,y,z,yaw,o={}){
   const parts=modelGeo(name,o);if(!parts)return null;
   const S=Array.isArray(o.s)?o.s:[o.s||10,o.s||10,o.s||10],cs=Math.cos(yaw),sn=Math.sin(yaw),out=[],mat=o.material||modelMat(o.mat,o.worn);

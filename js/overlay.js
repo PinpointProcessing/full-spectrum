@@ -67,20 +67,26 @@ function lblPlace(x,y,w,h,dir,max){
   LBL.push({x,y,w,h});return y;
 }
 const lblX=(x,w)=>x>-w/2&&x<cw+w/2&&w<cw-8?clamp(x,w/2+3,cw-w/2-3):x;
-function pillAt(text,x,y,col){   // a pill at (x,y), or just below it if another's there
-  ox.font=`700 10px ${HUDFONT}`;const w=ox.measureText(text).width+10,x2=lblX(x,w),y2=lblPlace(x2,y,w,15,1,6);
-  if(y2-y>8){ox.strokeStyle='rgba(205,215,225,.5)';ox.lineWidth=1;ox.beginPath();ox.moveTo(x,y-9);ox.lineTo(clamp(x,x2-w/2+4,x2+w/2-4),y2-7.5);ox.stroke();}
-  pill(text,x2,y2,col);
+/* (since v134, the AAA pass: the critique's "labels in four styles, some over each other") one style for every name on the map: a dark
+   pill you can see the ground through (PILL.bg), the words in the colour asked for with a faint edge of it; a second line (sub) when
+   two things name one place (Level 1's mast: what it is, and PLANT C4), smaller, in its own colour. Unit status words (PINNED, the
+   team tags, callouts) keep the stroked text of label() above. */
+const PILL={bg:'rgba(8,11,14,.66)',edge:.55,f1:10,f2:9,pad:6,h1:15,h2:11,r:4};
+function pillW(text,sub){ox.font=`700 ${PILL.f1}px ${HUDFONT}`;let w=ox.measureText(text).width;if(sub){ox.font=`600 ${PILL.f2}px ${HUDFONT}`;w=Math.max(w,ox.measureText(sub).width);}return w+PILL.pad*2;}
+function pillAt(text,x,y,col,sub,subCol){   // a pill at (x,y), or just below it if another's there
+  const w=pillW(text,sub),h=PILL.h1+(sub?PILL.h2:0),d=(h-PILL.h1)/2,x2=lblX(x,w),y2=lblPlace(x2,y+d,w,h,1,6)-d;
+  if(y2-y>8){ox.strokeStyle='rgba(205,215,225,.5)';ox.lineWidth=1;ox.beginPath();ox.moveTo(x,y-9);ox.lineTo(clamp(x,x2-w/2+4,x2+w/2-4),y2-PILL.h1/2);ox.stroke();}
+  pill(text,x2,y2,col,sub,subCol);
 }
-function labelAt(text,x,y,col,size=10,weight=600,dir=1){   // label(), kept off the others and in view
-  ox.font=`${weight} ${size}px ${HUDFONT}`;const w=ox.measureText(text).width+6,x2=lblX(x,w);
-  label(text,x2,lblPlace(x2,y,w,size+3,dir,6),col,size,weight);
+function labelAt(text,x,y,col,size=10,weight=600,dir=1){   // a name kept off the others and in view: a pill since v134 (size and weight: one style now)
+  const w=pillW(text),x2=lblX(x,w);pill(text,x2,lblPlace(x2,y,w,PILL.h1,dir,6),col);
 }
-function pill(text,x,y,col){
-  ox.font=`700 10px ${HUDFONT}`;const w=ox.measureText(text).width+10;
-  ox.fillStyle='rgba(6,9,12,.88)';ox.strokeStyle=col;ox.lineWidth=1;
-  ox.beginPath();ox.roundRect?ox.roundRect(x-w/2,y-7,w,14,3):ox.rect(x-w/2,y-7,w,14);ox.fill();ox.stroke();
-  ox.fillStyle=col;ox.textAlign='center';ox.textBaseline='middle';ox.fillText(text,x,y+.5);
+function pill(text,x,y,col,sub,subCol){   // y: the middle of its first line
+  const w=pillW(text,sub),h=PILL.h1+(sub?PILL.h2:0),y0=y-PILL.h1/2,A=ox.globalAlpha;   // (A: a pill fading out, drawn under a globalAlpha)
+  ox.fillStyle=PILL.bg;ox.beginPath();ox.roundRect?ox.roundRect(x-w/2,y0,w,h,PILL.r):ox.rect(x-w/2,y0,w,h);ox.fill();
+  ox.globalAlpha=A*PILL.edge;ox.strokeStyle=col;ox.lineWidth=1;ox.stroke();ox.globalAlpha=A;
+  ox.textAlign='center';ox.textBaseline='middle';ox.fillStyle=col;ox.font=`700 ${PILL.f1}px ${HUDFONT}`;ox.fillText(text,x,y+.5);
+  if(sub){ox.fillStyle=subCol||col;ox.globalAlpha=A*(subCol?1:.8);ox.font=`600 ${PILL.f2}px ${HUDFONT}`;ox.fillText(sub,x,y0+PILL.h1+PILL.h2/2-1);ox.globalAlpha=A;}
 }
 /* speech bubbles (combat.js's bubble(): Bryan, after v104, a soldier who can't do what he's told says why "as a voice bubble
    above them"): a white rounded box over his head with a tail down to him, popping in, gone after BUBBLE_MS real milliseconds;
@@ -123,6 +129,11 @@ function drawSmoke(){
     }
   }
 }
+// the guards' view cones (since v134): the fill's opacity at the man (fill), held to a third of the way (hold, as a share of fill at that
+// point), gone to `far` at its reach; `hot` more for a man noticing something (times his awareness); its colour calm to noticing
+// (fillC, hotC: [r,g,b]); the edge's colour calm to noticing (calm, hotC), its opacity and width calm plus noticing times awareness,
+// fading along it to rimFar (a share of its opacity at him). tie: cones within this much awareness of each other share one outline
+const VCONE={fill:.16,hold:.8,far:.015,hot:.02,fillC:[255,100,60],calm:[255,150,96],hotC:[255,52,36],rim:.42,rimHot:.5,rimFar:.25,w:1.2,wHot:.9,tie:.05};
 function drawOverlay(rdt,now){
   if(!(rdt>=0))rdt=0;if(!(now>=0))now=performance.now()/1000;   // (called without a frame time, by a test or a tool: the rain and every pulse went NaN)
   LBL.length=0;
@@ -130,23 +141,40 @@ function drawOverlay(rdt,now){
   if(typeof cineOn==='function'&&cineOn())return;   // (the montage after the Headquarters: just the picture, base.js)
   const pulse=(Math.sin(now*4)+1)/2;
   // enemy view cones (unaware, seen). Since v127 (the look pass): each is cut off where walls and containers block his view,
-  // outdoors too (coneCut), all of them are one shape filled once, faintly, so cones that overlap don't add up to a red flood
-  // (four guards and the sniper used to turn half the screen red), each has a thin edge, and a man who's noticing something
-  // gets a stronger fill of his own
-  {const cones=[];
+  // outdoors too (coneCut), and cones that overlap don't add up to a red flood (four guards and the sniper used to turn half the
+  // screen red). Since v134 (the AAA pass: "cones read as painted wedges"): the fill is faint but plain near the man and fades out
+  // toward his reach (VCONE), each cone clipped clear of those drawn before it so overlaps still don't add up; its edge is a crisp
+  // line that carries how much he's noticing, amber and thin when he's calm to red, brighter and wider as he notices, and cones
+  // that cross share one outline (only cones whose boxes on screen overlap clip each other)
+  {const cones=[],V=VCONE,mixC=(p,q,k)=>p.map((v,i)=>Math.round(v+(q[i]-v)*k)).join(',');
    for(const e of enemies){
      if(e.dead||e.alerted||e.surr||!e.vis||offFloor(e)||e.cone)continue;   // (e.cone: the tower's sniper has his own on the ground, mission.js)
-     toSBack=false;const s=[toS(e.x,e.y)];for(const p of coneCut(e))s.push(toS(p[0],p[1]));if(!toSBack)cones.push({e,s});}
+     toSBack=false;const s=[toS(e.x,e.y)];for(const p of coneCut(e))s.push(toS(p[0],p[1]));if(toSBack)continue;
+     let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,R=1;for(const p of s){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);R=Math.max(R,hyp(p[0]-s[0][0],p[1]-s[0][1]));}
+     if(x1<-4||y1<-4||x0>cw+4||y0>ch+4)continue;   // (off screen)
+     cones.push({e,s,a:Math.min(1,e.aware||0),b:[x0-3,y0-3,x1+3,y1+3],R});}
    const trace=c=>{ox.moveTo(c.s[0][0],c.s[0][1]);for(let i=1;i<c.s.length;i++)ox.lineTo(c.s[i][0],c.s[i][1]);ox.closePath();};
-   if(cones.length){ox.beginPath();for(const c of cones)trace(c);ox.fillStyle='rgba(255,72,52,.085)';ox.fill('nonzero');
-     const hot=cones.filter(c=>(c.e.aware||0)>.03);   // the ones noticing something: one more fill for them all, as strong as the most aware
-     if(hot.length){ox.beginPath();for(const c of hot)trace(c);ox.fillStyle=`rgba(255,80,60,${(Math.max(...hot.map(c=>c.e.aware))*.16).toFixed(3)})`;ox.fill('nonzero');}
-     for(const c of cones){ox.beginPath();trace(c);const a=c.e.aware||0;ox.strokeStyle=`rgba(255,120,96,${(.11+a*.45).toFixed(3)})`;ox.lineWidth=.8;ox.stroke();}}}
+   const meet=(p,q)=>p.b[0]<q.b[2]&&q.b[0]<p.b[2]&&p.b[1]<q.b[3]&&q.b[1]<p.b[3];   // (their boxes overlap: only those clip each other, not every pair)
+   const outside=c=>{ox.beginPath();ox.rect(-9,-9,cw+18,ch+18);trace(c);ox.clip('evenodd');};
+   cones.sort((p,q)=>q.a-p.a);   // (the most aware first: where two overlap, his fill is the one that shows)
+   // the fills: each clipped clear of those drawn before it, so overlaps don't add up to a flood
+   for(let i=0;i<cones.length;i++){const c=cones[i],[x0,y0]=c.s[0],k=V.fill+V.hot*c.a,col=mixC(V.fillC,V.hotC,c.a);
+     ox.save();for(let j=0;j<i;j++)if(meet(c,cones[j]))outside(cones[j]);
+     const g=ox.createRadialGradient(x0,y0,0,x0,y0,c.R);g.addColorStop(0,`rgba(${col},${k.toFixed(3)})`);g.addColorStop(.35,`rgba(${col},${(k*V.hold).toFixed(3)})`);
+     g.addColorStop(.7,`rgba(${col},${(k*.4).toFixed(3)})`);g.addColorStop(1,`rgba(${col},${V.far.toFixed(3)})`);
+     ox.beginPath();trace(c);ox.fillStyle=g;ox.fill();ox.restore();}
+   // the rims: one outline round cones that look the same way at the same pitch of alarm (each clipped out of the others that are at
+   // least as aware: two calm guards' cones crossing show the outline of both, not a web of lines through each other), while a man
+   // noticing more keeps his whole edge, drawn over the calmer cones (a web of crossing lines over the yard: the judge, after v134's first build)
+   for(let i=0;i<cones.length;i++){const c=cones[i],a=c.a,col=mixC(V.calm,V.hotC,a),[x0,y0]=c.s[0],A=V.rim+V.rimHot*a;
+     ox.save();for(let j=0;j<cones.length;j++)if(j!==i&&cones[j].a>=a-V.tie&&meet(c,cones[j]))outside(cones[j]);
+     const g=ox.createRadialGradient(x0,y0,0,x0,y0,c.R);g.addColorStop(0,`rgba(${col},${A.toFixed(3)})`);g.addColorStop(1,`rgba(${col},${(A*V.rimFar).toFixed(3)})`);
+     ox.beginPath();trace(c);ox.strokeStyle=g;ox.lineWidth=V.w+V.wHot*a;ox.lineJoin='round';ox.stroke();ox.restore();}}
   // suppression zones
   const zones=new Map();for(const p of players)if(alive(p)&&p.supT)zones.set(p.supT.x+','+p.supT.y,p.supT);
   for(const s of zones.values()){
     gPath(s.x,s.y,55);ox.setLineDash([5,5]);ox.lineDashOffset=-now*20;ox.strokeStyle=C.warn;ox.globalAlpha=.55+pulse*.3;ox.lineWidth=1.5;ox.stroke();ox.setLineDash([]);ox.globalAlpha=1;
-    const[lx,ly]=below(s.x,s.y,62);label('SUPPRESSING',lx,ly,C.warn,9);
+    const[lx,ly]=below(s.x,s.y,62);pillAt('SUPPRESSING',lx,ly,C.warn);
   }
   // move paths
   for(const u of players){
@@ -171,7 +199,7 @@ function drawOverlay(rdt,now){
     if(!preview.veh){   // a drive order draws its own ghost (vehicle.js)
       gPath(preview.x,preview.y,15+pulse*3);ox.strokeStyle='rgba(235,240,245,.9)';ox.lineWidth=1.6;ox.stroke();
       const covN=preview.as.filter(a=>a.cov).length,[px,py]=below(preview.x,preview.y,24);
-      label(`TAP AGAIN TO MOVE · ${covN}/${preview.as.length} IN COVER`,px,py+6,'#eef2f5',10,700);
+      pill(`TAP AGAIN TO MOVE · ${covN}/${preview.as.length} IN COVER`,px,py+6,'#eef2f5');
     }
   }
   // a route being drawn (hold a soldier, then drag: input.js): the line, and a ring where it ends, green in cover, red in the open
@@ -207,7 +235,7 @@ function drawOverlay(rdt,now){
   drawStations(now);drawVehicle(rdt,now);drawMission(rdt,now);   // (the medic stations' and ammo drops' rings: hq.js; the Headquarters' own bar is drawn from drawMission)
   // where the hunters think the squad is (hunt.js): a faint ring where they're searching
   {const done=[];for(const e of enemies){if(e.dead||!e.alerted||!e.hunt||!e.lkp||offFloor(e))continue;const L=e.lkp;if(done.some(d=>hyp(d.x-L.x,d.y-L.y)<80))continue;done.push(L);
-    gPath(L.x,L.y,22+Math.sin(now*3)*2);ox.setLineDash([3,5]);ox.strokeStyle='rgba(205,210,215,.55)';ox.lineWidth=1.4;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(L.x,L.y+22,4);label('SEARCHING',lx,ly,'rgba(205,210,215,.75)',8,700);}}
+    gPath(L.x,L.y,22+Math.sin(now*3)*2);ox.setLineDash([3,5]);ox.strokeStyle='rgba(205,210,215,.55)';ox.lineWidth=1.4;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(L.x,L.y+22,4);pillAt('SEARCHING',lx,ly,'rgba(205,210,215,.8)');}}
   // enemy info
   const act=sel.filter(alive),crowd=enemies.reduce((n,e)=>n+(e.vis&&!e.dead&&!e.mon&&!e.surr&&!offFloor(e)?1:0),0)>=4;
   for(const e of enemies){

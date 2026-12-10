@@ -63,8 +63,8 @@ function crMat(key,o={}){
   const U={uRim:{value:new T.Color(o.rim??0x8494a6).convertSRGBToLinear().multiplyScalar(o.rimK??.2)},uFill:{value:o.fill??.025}};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uRim;uniform float uFill;')
-      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n {float f=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=uRim*(f*f*f)+diffuseColor.rgb*uFill;}');};
-  m.customProgramCacheKey=()=>'cr-'+key;m.userData.U=U;return CR.mats[key]=m;}
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n {float f=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=uRim*(f*f*f)+diffuseColor.rgb*uFill;}');if(typeof lgPatch==='function')lgPatch(s,{sky:.6});};   // (lgPatch: the lamps' baked light where a map has it, light.js, since v134)
+  m.customProgramCacheKey=()=>'cr-'+key+(typeof lgKey==='function'?lgKey():'');m.userData.U=U;return CR.mats[key]=m;}
 
 /* ---------- shapes ---------- */
 // a tube along a centreline (parallel-transport frames), its radius per point or a function of the way along (0..1);

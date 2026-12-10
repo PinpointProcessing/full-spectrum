@@ -23,9 +23,9 @@ const L1S=1.5;   // ground texture: px per unit
 const L1_LAMPS=[
   {x:120,y:850,h:14,c:0xffc27a,i:1.4,d:150,pole:1},   // the beach, by the dinghy
   {x:538,y:632,h:20,c:0xffa860,i:2.2,d:200},          // a work lamp on the shed
-  {x:284,y:596,h:30,c:0xc4d6ff,i:2.4,d:240,pole:1},{x:376,y:596,h:30,c:0xc4d6ff,i:2.4,d:240,pole:1},   // the gate
+  {x:284,y:596,h:30,c:0xffb878,i:2.4,d:240,pole:1},{x:376,y:596,h:30,c:0xffb878,i:2.4,d:240,pole:1},   // the gate (warm white since v134: they were a cold blue)
   {x:120,y:432,h:36,c:0xffa860,i:2.4,d:280,pole:1},{x:646,y:330,h:36,c:0xffa860,i:2.4,d:280,pole:1},   // the yard
-  {x:360,y:254,h:20,c:0xffd9a8,i:2,d:180},            // over the hut's door
+  {x:360,y:254,h:20,c:0xffb878,i:2,d:180,lgK:.8},            // over the hut's door (lgK: its baked light a fifth less, light.js: low over the pale pad, its pool burnt white)
   {x:264,y:353,h:7,c:0xff8a3a,i:1.5,d:130,flick:1,fire:1},   // the fire in the barrel the yard's guards stand round (since v129: it was a barrel with no fire in it)
 ];
 const l1={};   // the run: {yardClear,words,scoutDead,diedT,scoutUp,relayHP,relayDown,won,t0}
@@ -50,9 +50,9 @@ function l1Objects(){
   O1('sandbag',178,388,56,12);O1('sandbag',298,372,56,12);O1('sandbag',440,380,56,12);O1('sandbag',572,398,56,12);
   O1('barrel',257,346,14,14,{col:'#4a3a2a',fire:true});
   // the low wall between the yard and the relay compound, a gap in the middle
-  O1('wall',40,292,240,10);O1('wall',360,292,320,10);
+  O1('wall',40,292,240,10,{clad:'yard'});O1('wall',360,292,320,10,{clad:'yard'});   // (clad: props.js's WALL_CLAD, since v134)
   // the relay hut (its door in the south wall) and the relay mast beside it
-  O1('wall',300,160,120,10);O1('wall',300,170,10,70);O1('wall',410,170,10,70);O1('wall',300,240,40,10);O1('wall',380,240,40,10);
+  for(const[x,y,w,h]of[[300,160,120,10],[300,170,10,70],[410,170,10,70],[300,240,40,10],[380,240,40,10]])O1('wall',x,y,w,h,{clad:'hut'});
   O1('rack',318,178,64,12);
   O1('relay',468,178,24,24);
   out.push(...voidRects([L1B]));
@@ -66,31 +66,36 @@ function paintL1Ground(g){
   const blot=(x,y,rad,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();};
   for(let i=0;i<46;i++)blot(X+r()*w,Y+r()*h,30+r()*90,.13);
   // the beach: sand darkening to the waterline, then the river (a glossy plane over it in the scene)
-  {const gr=g.createLinearGradient(0,766,0,862);gr.addColorStop(0,'rgba(168,146,106,0)');gr.addColorStop(.3,'rgba(168,146,106,.7)');gr.addColorStop(1,'rgba(74,66,50,.95)');g.fillStyle=gr;g.fillRect(X,766,w,96);}
-  for(let i=0;i<900;i++){g.fillStyle=`rgba(${150+r()*40|0},${135+r()*30|0},${100+r()*30|0},.12)`;g.fillRect(X+r()*w,780+r()*76,1.2,1.2);}
-  {const gr=g.createLinearGradient(0,846,0,902);for(const[t,c]of[[0,'rgba(40,37,30,0)'],[.26,'rgba(40,37,30,.8)'],[.34,'rgba(30,30,27,1)'],[.7,'rgba(15,19,20,1)'],[1,'rgba(8,13,16,1)']])gr.addColorStop(t,c);g.fillStyle=gr;g.fillRect(X,846,w,56);}   // (wet sand at the waterline, 862, and on under the shallows: since v132 the water thins to nothing at its edge and draws its own foam, post.js's waterMat)
+  {const gr=g.createLinearGradient(0,766,0,862);gr.addColorStop(0,'rgba(108,89,66,0)');gr.addColorStop(.3,'rgba(108,89,66,.7)');gr.addColorStop(1,'rgba(60,53,40,.95)');g.fillStyle=gr;g.fillRect(X,766,w,96+SHORE_W);}   // (since v134, the AAA pass: a darker, wetter sand, about sRGB 88 where it was 130: it glowed beside the scrub, three times as bright)
+  for(let i=0;i<900;i++){g.fillStyle=`rgba(${104+r()*30|0},${92+r()*24|0},${70+r()*22|0},.12)`;g.fillRect(X+r()*w,780+r()*76,1.2,1.2);}
+  shoreShift(g,'x',862,X,X+w,c=>{const gr=c.createLinearGradient(0,846,0,902);for(const[t,col]of[[0,'rgba(40,37,30,0)'],[.26,'rgba(40,37,30,.8)'],[.34,'rgba(30,30,27,1)'],[.7,'rgba(15,19,20,1)'],[1,'rgba(8,13,16,1)']])gr.addColorStop(t,col);c.fillStyle=gr;c.fillRect(X,846,w,56+SHORE_W);});   // (wet sand at the waterline, 862, and on under the shallows: since v132 the water thins to nothing at its edge and draws its own foam, post.js's waterMat; since v134's second round laid along the waterline's wander, shoreShift)
   // the yard: compacted gravel, a little lighter, with tyre tracks round the truck
   // (since v129 the yard is an asphalt apron with a kerb and paint on it, not a lighter patch of the same gravel: a lane from
   //  the gate to the wall's gap, bays where the truck stands, a hatched keep-clear box inside the gate: post.js's GM)
-  GM.slab(g,null,14,302,692,296,{col:'#262b31',kerb:true});
+  // (since v134, the AAA pass: wet, and worn. PAVE (post.js) lays drier patches and damp ones, puddles along the kerbs and in
+  //  the corners, strips laid again and tar in the cracks, and mud carried in from the scrub at its edges; the paint goes onto a
+  //  layer of its own, M, and is chipped and broken before it's laid down. The asphalt a little lighter: wetGround darkens the wet)
+  const avoid=l1Avoid(),M=PAVE.lay(g);
+  GM.slab(g,null,14,302,692,296,{col:'#292e35',kerb:true});PAVE.pave(g,null,14,302,692,296,L1_PAVE[0](avoid));PAVE.mud(g,14,302,692,296,'tblr',4311);
   g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=4;
   for(const o of[-12,12]){g.beginPath();g.moveTo(583+o,596);g.bezierCurveTo(590+o,560,585+o,520,583+o,440);g.stroke();}
-  GM.line(g,[[292,596],[292,306]],1.4,GM.white);GM.line(g,[[368,596],[368,306]],1.4,GM.white);GM.line(g,[[330,570],[330,316]],1.3,GM.yellow,[9,9]);
-  GM.hatch(g,296,560,68,26,GM.yellow,9);GM.arrow(g,330,470,-Math.PI/2,26);
-  GM.bays(g,516,426,3,46,112,'x',GM.white);GM.text(g,'P',539,444,13,GM.white);
-  GM.bays(g,30,330,4,40,70,'y',GM.white);
+  GM.line(M,[[292,596],[292,306]],1.4,GM.white);GM.line(M,[[368,596],[368,306]],1.4,GM.white);GM.line(M,[[330,570],[330,316]],1.3,GM.yellow,[9,9]);
+  GM.hatch(M,296,560,68,26,GM.yellow,9);GM.arrow(M,330,470,-Math.PI/2,26);
+  GM.bays(M,516,426,3,46,112,'x',GM.white);GM.text(M,'P',539,444,13,GM.white);
+  GM.bays(M,30,330,4,40,70,'y',GM.white);
   // the relay compound: a concrete pad, and the hut's floor
-  GM.slab(g,null,40,130,650,162,{col:'#474c53',joint:40,kerb:true});   // (and since v129 out to the landing pad north-east of the mast, where the helicopter comes back for them)
+  GM.slab(g,null,40,130,650,162,{col:'#4a4f56',joint:40,kerb:true,seed:4312});PAVE.pave(g,null,40,130,650,162,L1_PAVE[1](avoid));PAVE.mud(g,40,130,650,162,'tlrb',4313);   // (and since v129 out to the landing pad north-east of the mast, where the helicopter comes back for them)
   g.fillStyle='#3a3f45';g.fillRect(310,170,100,70);
-  GM.pad(g,LZ_HOVER.x,LZ_HOVER.y+4,31);GM.rect(g,446,160,60,56,GM.yellow,1.4);
+  GM.pad(M,LZ_HOVER.x,LZ_HOVER.y+4,31);GM.rect(M,446,160,60,56,GM.yellow,1.4);
   // worn tracks: up from the beach to the gate, through the yard to the hut
   GM.track(g,[[200,826],[300,720],[330,640],[330,606]],28,'#4b4d48');   // (compacted gravel, lighter than the scrub round it and soft at its edges; a dark band until v129)
   g.strokeStyle='rgba(0,0,0,.14)';g.lineWidth=18;g.lineCap='round';g.beginPath();g.moveTo(322,300);g.lineTo(360,256);g.stroke();
   // hazard stripes across the gate
-  g.save();g.beginPath();g.rect(290,606,80,8);g.clip();g.fillStyle='rgba(228,182,40,.8)';for(let x=280;x<380;x+=10){g.beginPath();g.moveTo(x,614);g.lineTo(x+5,614);g.lineTo(x+14,606);g.lineTo(x+9,606);g.fill();}g.restore();
+  M.save();M.beginPath();M.rect(290,606,80,8);M.clip();M.fillStyle='rgba(228,182,40,.8)';for(let x=280;x<380;x+=10){M.beginPath();M.moveTo(x,614);M.lineTo(x+5,614);M.lineTo(x+14,606);M.lineTo(x+9,606);M.fill();}M.restore();
+  PAVE.wear(g,M,4314);   // (the paint, chipped and broken, laid down)
+  PAVE.field(g,X,600,X+w,770,4315,(x,y)=>(x>0&&x<720&&y>292&&y<610)||(y<300)||PAVE.hit(avoid,x,y,14));   // (the scrub between the yard and the beach: ruts, bare earth, gravel, a damp hollow every 15-25 m)
   groundDecals(g,902,X,Y,X+w,850);   // (wear: post.js)
-  // puddles catching the lamplight
-  for(let i=0;i<24;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-140),rx=8+r()*26,ry=5+r()*12;puddle(g,'col',x,y,rx,ry,r()*3);}
+  // (the puddles: on the paving since v134, PAVE's, along the kerbs and in the low corners; 24 scattered anywhere until then)
   l1Blood(g);   // (the scout's, in the hut: since v126)
 }
 // how rough each bit of Level 1's ground is: the same puddles as the colour picture (same seed and order), mirror-smooth
@@ -102,13 +107,15 @@ function l1Blood(g){   // a pool under the scout's chair, dark and wet, and drip
 function paintL1Rough(q){
   const w=L1B.x1-L1B.x0,h=L1B.y1-L1B.y0,X=L1B.x0,Y=L1B.y0;q.setTransform(1,0,0,1,-X,-Y);
   q.fillStyle='rgb(186,186,186)';q.fillRect(X,Y,w,h);
-  q.fillStyle='rgb(232,232,232)';q.fillRect(X,780,w,82);   // dry sand up the beach
-  {const gr=q.createLinearGradient(0,846,0,864);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');q.fillStyle=gr;q.fillRect(X,846,w,56);}   // (and wet, smoother, at the waterline)
-  q.fillStyle='rgb(172,172,172)';q.fillRect(14,302,692,296);q.fillStyle='rgb(160,160,160)';q.fillRect(40,130,650,162);   // the yard's asphalt, the concrete pad
-  // (the puddles: replay paintL1Ground's random numbers up to its puddles)
-  const r=rng(4242);for(let i=0;i<11000;i++){r();r();r();r();r();}for(let i=0;i<46;i++){r();r();r();}for(let i=0;i<900;i++){r();r();r();r();r();}
-  for(let i=0;i<24;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-140),rx=8+r()*26,ry=5+r()*12;puddle(q,'rough',x,y,rx,ry,r()*3);}
+  q.fillStyle='rgb(232,232,232)';q.fillRect(X,780,w,82+SHORE_W);   // dry sand up the beach
+  shoreShift(q,'x',862,X,X+w,c=>{const gr=c.createLinearGradient(0,846,0,864);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');c.fillStyle=gr;c.fillRect(X,846,w,56+SHORE_W);});   // (and wet, smoother, at the waterline: along its wander, as the colour's)
+  const avoid=l1Avoid();PAVE.pave(null,q,14,302,692,296,L1_PAVE[0](avoid));PAVE.pave(null,q,40,130,650,162,L1_PAVE[1](avoid));   // the yard's asphalt and the concrete pad, wet, with their drier patches, damp spots and puddles (the same calls as paintL1Ground's: PAVE, post.js)
+  q.fillStyle='rgb(150,150,150)';q.fillRect(310,170,100,70);   // (the hut's floor, under its roof)
 }
+// (since v134) PAVE's weather for the yard and the pad, the same for the colour and the roughness pictures; and what to keep
+// the puddles out from under: what stands there, and the hut, which has a roof
+const L1_PAVE=[a=>({seed:4301,asph:true,avoid:a,pud:.08}),a=>({seed:4302,avoid:a,pud:.07})];
+function l1Avoid(){return(L1&&L1.objs||[]).filter(o=>o.kind!=='void').concat([{x:300,y:160,w:120,h:90}]);}
 function disposeL1(){
   if(!L1||!L1.scene)return;
   L1.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of[].concat(o.material)){if(m.map&&m.map!==L1.tex)m.map.dispose();m.dispose();}}});
@@ -131,14 +138,14 @@ function buildLevel1(){
     // beyond the edges: dark ground west, north and east; the river runs on south
     const om=new T.MeshStandardMaterial({color:0x1c1f22,roughness:1}),E=2500;
     for(const[x0,z0,x1,z1]of[[-E,L1B.y0-E,L1B.x1+E,L1B.y0],[-E,L1B.y0,L1B.x0,862],[L1B.x1,L1B.y0,L1B.x1+E,862]]){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);sc.add(m);}
-    const water=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),waterMat({land:[[-1e5,-1e5,1e5,862]]}));   // (the river against the beach: post.js)
-    water.rotation.x=-Math.PI/2;water.position.set((L1B.x0+L1B.x1)/2,.15,862+E/2);water.receiveShadow=true;water.renderOrder=-1;sc.add(water);
+    const water=new T.Mesh(new T.PlaneGeometry(gw+2*E,E+SHORE_W),waterMat({land:[[-1e5,-1e5,1e5,862]]}));   // (the river against the beach: post.js; it reaches SHORE_W in over the beach, where its line wanders in)
+    water.rotation.x=-Math.PI/2;water.position.set((L1B.x0+L1B.x1)/2,.15,862-SHORE_W+(E+SHORE_W)/2);water.receiveShadow=true;water.renderOrder=-1;sc.add(water);
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
     if(typeof edgeWood==='function')edgeWood(sc,{x0:L1B.x0,y0:L1B.y0,x1:L1B.x1,y1:862},['n','w','e'],4101);   // (a pine wood beyond the fences: terrain.js)
     if(typeof scrubTufts==='function')scrubTufts(sc,fc,L1B,L1S,4111,objsL);   // (grass tufts and ferns wherever the ground's green: terrain.js, since v133)
     if(typeof mistField==='function')mistField(sc,L1B,L1.lamps,4121);   // (thin ground mist, lit by the lamps it lies under: post.js, since v133)
     const d=makeDinghy();if(d.parent)d.parent.remove(d);sc.add(d);d.position.set(138,.1,858);d.rotation.y=.4;d.rotation.z=.05;L1.boat=d;   // pulled up on the beach: the way out (l1Exfil)
-    for(const L of L1.lamps){if(L.fire){propFlame(L,sc);continue;}const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);lampGlow(L,sc);if(L.pole)propLampPole(L,sc);}
+    for(const L of L1.lamps){if(L.fire){propFlame(L,sc);continue;}const hd=new T.Mesh(new T.BoxGeometry(6,2,4),new T.MeshBasicMaterial({color:L.c,toneMapped:false}));hd.position.set(L.x,L.h+1.6,L.y);sc.add(hd);L.head=hd;lampGlow(L,sc);if(L.pole)propLampPole(L,sc);}
     // the scout, dying by the hut's door (a soldier's model, no torch; Bryan, after v125: "the scout is alive, dying: his last
     // words are to take out the radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to
     // take."): down, his breath laboured (critical, figure.js), until one of ours gets to him (scoutTalk)
@@ -160,10 +167,11 @@ function buildLevel1(){
     const moon1=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon1.position.set(360+NIGHT.mx,NIGHT.my,500+NIGHT.mz);moon1.target.position.set(360,0,500);
     const phone=matchMedia('(pointer:coarse)').matches;moon1.castShadow=true;moon1.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);
     Object.assign(moon1.shadow.camera,{left:-620,right:620,top:620,bottom:-620,near:50,far:1900});moon1.shadow.bias=-0.0008;moon1.shadow.radius=NIGHT.soft;sc.add(moon1,moon1.target);
-    const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}
+    const pool=[];for(let k=0;k<(typeof lgPoolN==='function'?lgPoolN():LAMP_POOL);k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}   // (two with the lamps baked, light.js: the fire's)
     const mz=[];for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);sc.add(m);mz.push(m);}
     const bl=new T.PointLight(0xffa050,0,280,1.6);sc.add(bl);
     L1.lights={hemi:hemi1,moon:moon1,lampPool:pool,muzzle:mz,boomL:bl};
+    if(typeof lgGrid==='function'&&lgGrid(sc,'l1',L1B,objsL,L1.lamps,3,{moon:moon1,hemi:hemi1}))lgPrewarm(sc);   // (the lamps' light baked, with the walls' shadows and the sky each spot sees: light.js, since v134)
   }finally{scene=keep;}
   L1.relay=objsL.find(o=>o.kind==='relay');
 }
@@ -301,7 +309,7 @@ function l1Acts(){
     avail:()=>!l1.scoutUp&&!l1.words,act:u=>scoutUp(u)});
   // C4 at the tower's foot (the rework: Kilo Relay teaches the charge the depot's production line needs; c4.js). Its blast
   // brings the tower down through l1Blast like a rocket's; the RPG and grenades still do it too.
-  const R=L1.relay;if(R)c4Site({id:'c4-relay',map:'l1',x:R.x+R.w/2,y:R.y+R.h+10,r:16,label:'TOWER \u00b7 PLANT C4',avail:()=>!l1.relayDown});
+  const R=L1.relay;if(R)c4Site({id:'c4-relay',map:'l1',x:R.x+R.w/2,y:R.y+R.h+10,r:16,label:'TOWER \u00b7 PLANT C4',head:l1RelayHead,headCol:'#ff8a6a',short:'PLANT C4',avail:()=>!l1.relayDown});   // (head, short: since v134 its pill and the tower's are one, RADIO TOWER over PLANT C4)
 }
 /* ---------- the scout's last words (Bryan, after v125: "Tutorial: the scout is alive, dying: his last words are to take out the
    radio tower and to be careful, 'there is a real evil out there'. His sniper rifle still to take.") ----------
@@ -463,12 +471,13 @@ function drawL1(now){
     const u=players.find(p=>p.id===src.guide.id),g=src.guide;
     if(u&&alive(u)){toSBack=false;const a=toS(u.x,u.y,1),b=toS(g.x,g.y,1);if(!toSBack){ox.setLineDash([3,7]);ox.lineDashOffset=-now*14;ox.strokeStyle='rgba(77,243,255,.85)';ox.lineWidth=2.6;ox.lineCap='round';ox.beginPath();ox.moveTo(...a);ox.lineTo(...b);ox.stroke();ox.setLineDash([]);ox.lineCap='butt';}}
   }
-  if(m0){const p=(Math.sin(now*4)+1)/2,col=m0.col||'#4df3ff';toSBack=false;gPath(m0.x,m0.y,m0.r+p*4);if(!toSBack){ox.strokeStyle=col;ox.lineWidth=2.6;ox.setLineDash([6,5]);ox.lineDashOffset=-now*12;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(m0.x,m0.y+m0.r,6);label(m0.label||'HERE',lx,ly,col,10,700);}}   // the spot to tap
+  if(m0){const p=(Math.sin(now*4)+1)/2,col=m0.col||'#4df3ff';toSBack=false;gPath(m0.x,m0.y,m0.r+p*4);if(!toSBack){ox.strokeStyle=col;ox.lineWidth=2.6;ox.setLineDash([6,5]);ox.lineDashOffset=-now*12;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(m0.x,m0.y+m0.r,6);pillAt(m0.label||'HERE',lx,ly,col);}}   // the spot to tap (pillAt since v134: drawn before the things to use, so their pills keep off it)
   // (the way out, the boat on the beach, is a marker with the other ways through since v116: interior.js's boatExit and drawGather)
   const R=L1.relay,cx=R.x+R.w/2,cy=R.y+R.h/2;
   if(l1.scoutUp&&!l1.relayDown&&!(tip&&tip.k==='rpg')){const p=(Math.sin(now*3)+1)/2;toSBack=false;gPath(cx,cy,30+p*3);if(!toSBack){ox.strokeStyle='rgba(255,138,106,.85)';ox.lineWidth=2.4;ox.setLineDash([7,5]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);}}   // the ring under the tower: what to aim at (Bryan)
-  if(!l1.relayDown){toSBack=false;const[lx,ly]=below(cx,cy+R.h/2,10);if(!toSBack)labelAt(l1.relayHP<100?`RADIO TOWER · C4 OR RPG · ${Math.max(0,Math.round(l1.relayHP))}%`:'RADIO TOWER · C4 OR RPG',lx,ly,'#ff8a6a',10,700);}   // (Bryan: "it should say Radio Tower - RPG")
+  if(!l1.relayDown&&!actsHere().some(a=>a.id==='c4-relay')){toSBack=false;const[lx,ly]=below(cx,cy+R.h/2,10);if(!toSBack)labelAt(l1RelayHead(),lx,ly,'#ff8a6a');}   // (Bryan: "it should say Radio Tower - RPG". Since v134 it's the first line of the C4 spot's pill while that's there, drawActs: one pill for the one mast)
 }
+function l1RelayHead(){return l1.relayHP<100?`RADIO TOWER · C4 OR RPG · ${Math.max(0,Math.round(l1.relayHP))}%`:'RADIO TOWER · C4 OR RPG';}
 
 /* ---------- the tutorial (docs/tutorial.md): the boot camp on the beach, then tips the first time things come up ----------
    A step ends when the player does the thing; what to touch pulses (a tab, a card, a button, a ring on the ground). Tips wait

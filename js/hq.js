@@ -74,7 +74,7 @@ function drawStations(now){
     if(!z.r||offFloor(z))continue;   // (a station on another floor of the office building)
     toSBack=false;gPath(z.x,z.y,z.r);if(toSBack)continue;
     ox.setLineDash([7,6]);ox.lineDashOffset=-now*6;ox.strokeStyle=`rgba(${z.col},.85)`;ox.lineWidth=2;ox.stroke();ox.setLineDash([]);
-    const[lx,ly]=below(z.x,z.y+z.r,6);label(z.label,lx,ly,`rgba(${z.col},.95)`,9,700);
+    const[lx,ly]=below(z.x,z.y+z.r,6);pillAt(z.label,lx,ly,`rgba(${z.col},.95)`);
   }
   for(const p of players)if(alive(p)&&p.restock>0){gPath(p.x,p.y,14,-Math.PI/2,-Math.PI/2+p.restock/SUPPLY_T*TAU);ox.strokeStyle='rgba(255,163,72,.95)';ox.lineWidth=2.2;ox.stroke();}
 }

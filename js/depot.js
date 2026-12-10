@@ -26,6 +26,7 @@ function depNight(){   // at the start (from waves.js's landing end, and a Conti
 function depDark(on){   // every lamp on the big map off (not only the front's), the floodlights and the searchlight dead, torches on
   darkFront(on);if(typeof hemi!=='undefined'&&hemi&&MAPID==='out')hemi.userData.base=on?NIGHT.dark:NIGHT.hemi;   // (the grid down: the sky light dimmer, scene.js's NIGHT)
   for(const L of lamps){L.off=!!on;if(L.head)L.head.material.color.setHex(on?0x1c1f22:L.c);}
+  if(typeof lgEmerg==='function'){lgEmerg(LG_EMERG.out,!!on);if(MAPID==='out')lgUse(scene);}   // (the battery lights over the depot's and the warehouse's doors: light.js, since v134)
   if(on)for(const e of enemies)if(!e.dead&&!e.dog&&typeof torchOn==='function')torchOn(e);
 }
 
@@ -177,24 +178,24 @@ function depTarget(){
 }
 
 /* ---------- the look: the floors, the platform and the rails (scene.js's ground painting) ---------- */
-function depotPaint(g,q){
+function depotPaint(g,q,M){
   if(!DEPOT)return;
-  const D=DEP;
+  const D=DEP,P=M||g;   // (P: the paint, onto scene.js's layer since v134, which PAVE.wear chips and lays down)
   // the building's concrete floor, worn lanes and the line's yellow safety band
-  GM.slab(g,q,D.x0,D.y0,D.x1-D.x0,D.y1-D.y0,{col:'#3c4249',joint:30,rough:170});   // (since v129 through post.js's GM; its roughness was 120, a polished floor that shone like foil)
-  GM.hatch(g,84,-600,350,7,GM.yellow,7);g.fillStyle='rgba(214,170,42,.8)';g.fillRect(84,-664,350,2.4);            // the line's safety band, hatched on the walking side
-  for(const o of objs)if(o.kind==='mrack')GM.rect(g,o.x-4,o.y-4,o.w+8,o.h+8,GM.yellow,1.3);                      // each missile rack in a painted bay
-  GM.line(g,[[D.x0+16,-520],[D.mid-20,-520]],1.3,GM.white,[9,9]);GM.line(g,[[D.mid+20,-520],[D.x1-16,-520]],1.3,GM.white,[9,9]);GM.arrow(g,150,-532,0,22);GM.arrow(g,520,-532,Math.PI,22);   // a walkway down the hall
-  GM.road(g,q,[[595,-300],[595,-468]],46);   // the truck lane out of the bay door
-  // the platform: pale concrete with a yellow edge
-  GM.slab(g,q,380,-722,600,42,{col:'#555a61',joint:30,rough:170});
-  g.fillStyle='rgba(214,170,42,.9)';g.fillRect(380,-722,600,3);g.fillStyle='rgba(230,232,236,.5)';for(let x=384;x<978;x+=6)g.fillRect(x,-718,3,1.6);   // its yellow edge and a row of studs
+  GM.slab(g,q,D.x0,D.y0,D.x1-D.x0,D.y1-D.y0,{col:'#3c4249',joint:30,rough:170,seed:1801});   // (since v129 through post.js's GM; its roughness was 120, a polished floor that shone like foil. Dry, under the roof; since v134 one slab in ten another tone, cracked or stained)
+  GM.hatch(P,84,-600,350,7,GM.yellow,7);P.fillStyle='rgba(214,170,42,.8)';P.fillRect(84,-664,350,2.4);            // the line's safety band, hatched on the walking side
+  for(const o of objs)if(o.kind==='mrack')GM.rect(P,o.x-4,o.y-4,o.w+8,o.h+8,GM.yellow,1.3);                      // each missile rack in a painted bay
+  GM.line(P,[[D.x0+16,-520],[D.mid-20,-520]],1.3,GM.white,[9,9]);GM.line(P,[[D.mid+20,-520],[D.x1-16,-520]],1.3,GM.white,[9,9]);GM.arrow(P,150,-532,0,22);GM.arrow(P,520,-532,Math.PI,22);   // a walkway down the hall
+  GM.road(g,q,[[595,-300],[595,-468]],46,{L:P});   // the truck lane out of the bay door
+  // the platform: pale concrete with a yellow edge, out in the rain (wet since v134: PAVE, post.js)
+  GM.slab(g,q,380,-722,600,42,{col:'#585d64',joint:30,rough:170,seed:1802});PAVE.pave(g,q,380,-722,600,42,{seed:1803,kerb:'b',corner:false,pud:.05,avoid:objs.filter(o=>o.kind!=='void')});
+  P.fillStyle='rgba(214,170,42,.9)';P.fillRect(380,-722,600,3);P.fillStyle='rgba(230,232,236,.5)';for(let x=384;x<978;x+=6)P.fillRect(x,-718,3,1.6);   // its yellow edge and a row of studs
   // the rails: ballast, sleepers, two steel lines running off east
   g.fillStyle='#2f2c29';g.fillRect(0,-756,W,34);
   g.fillStyle='#463a2d';for(let x=0;x<W;x+=9)g.fillRect(x,-752,4,28);
   g.fillStyle='#8f969c';g.fillRect(0,-745,W,1.6);g.fillRect(0,-731,W,1.6);
   // painted words by the doors
-  g.save();g.fillStyle='rgba(230,230,220,.55)';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText('BAY C',595,-490);g.fillText('PLATFORM',625,-690);g.restore();
+  P.save();P.fillStyle='rgba(230,230,220,.55)';P.font='bold 11px sans-serif';P.textAlign='center';P.fillText('BAY C',595,-490);P.fillText('PLATFORM',625,-690);P.restore();
 }
 
 /* ---------- the look: the line's stations, the belt, the missile racks, the lift, the train (scene.js's buildWorld) ---------- */

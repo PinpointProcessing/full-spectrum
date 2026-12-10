@@ -21,9 +21,9 @@ const L2S=1.4;   // ground texture: px per unit
 const L2_LAMPS=[
   {x:236,y:640,h:7,c:0xff8a3a,i:1.8,d:150,flick:1,fire:1},   // the fire at the shacks (it doesn't go out with the power)
   {x:690,y:420,h:24,c:0xffa860,i:2.2,d:220,pole:1},          // the road checkpoint, up by the east gate
-  {x:290,y:500,h:30,c:0xc4d6ff,i:2.6,d:260,pole:1},{x:380,y:500,h:30,c:0xc4d6ff,i:2.6,d:260,pole:1},   // the main gate's floodlights
-  {x:250,y:240,h:32,c:0xc4d6ff,i:2.3,d:260,pole:1},{x:520,y:320,h:32,c:0xc4d6ff,i:2.3,d:260,pole:1},   // the transformer yard
-  {x:170,y:184,h:20,c:0xffd9a8,i:1.8,d:170},{x:440,y:176,h:20,c:0xffd9a8,i:1.8,d:170},            // the hall's door, the control building's door
+  {x:290,y:500,h:30,c:0xffb878,i:2.6,d:260,pole:1},{x:380,y:500,h:30,c:0xffb878,i:2.6,d:260,pole:1},   // the main gate's floodlights (warm white since v134: they were a cold blue)
+  {x:250,y:240,h:32,c:0xffb878,i:2.3,d:260,pole:1,lgK:.8},{x:520,y:320,h:32,c:0xffb878,i:2.3,d:260,pole:1,lgK:.8},   // the transformer yard (lgK: their baked light a fifth less, light.js: over the pale pad their pools were the hottest in the game)
+  {x:170,y:184,h:20,c:0xffb878,i:1.8,d:170,lgK:.8},{x:440,y:176,h:20,c:0xffb878,i:1.8,d:170,lgK:.8},            // the hall's door, the control building's door (lgK: their baked light a fifth less, light.js, since v134: low over pale concrete, their pools burnt white)
   {x:880,y:700,h:16,c:0xffc27a,i:1.6,d:160,pole:1},          // the bay, by the boat
 ];
 const l2={};   // the run: {land, yardClear, powerDown, exfil, away, won, t0}
@@ -49,12 +49,11 @@ function l2Objects(){
   O2('container',92,294,34,96,{col:'#4f565b',tag:'TGHU 2201'});   // a store container just inside the hole: it screens the hole from the yard's patrol
   for(const y of[200,270,340])for(let k=0;k<5;k++)O2('xfmr',240+k*62,y,40,26);   // the transformer yard (full: they block sight)
   // the generator hall: its door south (x 150-190), two generators inside
-  O2('wall',80,60,170,8);O2('wall',80,68,8,102);O2('wall',242,68,8,102);O2('wall',80,170,70,8);O2('wall',190,170,60,8);
+  for(const[x,y,w,h]of[[80,60,170,8],[80,68,8,102],[242,68,8,102],[80,170,70,8],[190,170,60,8]])O2('wall',x,y,w,h,{clad:'hall'});   // (clad: props.js's WALL_CLAD, since v134)
   O2('rack',100,76,56,16,{gen:true});O2('rack',172,76,56,16,{gen:true});   // (gen: drawn as generators, props.js's propGenerator; they were shelving)
   // the control building: two rooms; the front door into the west one (x 420-460), the back door into the east one
   // (x 530-570) off the strip along the north fence, a doorway between them (y 94-134); the panel on the east room's north wall
-  O2('wall',400,64,130,8);O2('wall',570,64,10,8);O2('wall',400,72,8,92);O2('wall',572,72,8,92);O2('wall',400,156,20,8);O2('wall',460,156,120,8);
-  O2('wall',486,72,8,22);O2('wall',486,134,8,22);
+  for(const[x,y,w,h]of[[400,64,130,8],[570,64,10,8],[400,72,8,92],[572,72,8,92],[400,156,20,8],[460,156,120,8],[486,72,8,22],[486,134,8,22]])O2('wall',x,y,w,h,{clad:'ctrl'});
   O2('desk',414,80,40,12);O2('console',497,76,30,12);   // (the console west of the back door: the doorway stays clear)
   out.push(...voidRects([L2B]));
   return out;
@@ -70,39 +69,51 @@ function paintL2Ground(g){
   const blot=(x,y,rad,a)=>{const gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,`rgba(0,0,0,${a})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();};
   for(let i=0;i<60;i++)blot(X+r()*w,Y+r()*h,30+r()*90,.13);
   // the shore: sand down to the sea, and along the bay
-  {const gr=g.createLinearGradient(0,760,0,832);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(.35,'rgba(124,110,86,.5)');gr.addColorStop(1,'rgba(48,43,34,.95)');g.fillStyle=gr;g.fillRect(X,760,w,72);}
-  {const gr=g.createLinearGradient(850,0,902,0);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(1,'rgba(60,52,40,.9)');g.fillStyle=gr;g.fillRect(850,500,52,332);}
-  for(let i=0;i<1200;i++){g.fillStyle=`rgba(${150+r()*40|0},${135+r()*30|0},${100+r()*30|0},.12)`;g.fillRect(X+r()*w,772+r()*58,1.2,1.2);}
+  {const gr=g.createLinearGradient(0,760,0,832);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(.35,'rgba(124,110,86,.5)');gr.addColorStop(1,'rgba(48,43,34,.95)');g.fillStyle=gr;g.fillRect(X,760,w,72+SHORE_W);}
+  {const gr=g.createLinearGradient(850,0,902,0);gr.addColorStop(0,'rgba(124,110,86,0)');gr.addColorStop(1,'rgba(60,52,40,.9)');g.fillStyle=gr;g.fillRect(850,500,52+SHORE_W,332);}
+  for(let i=0;i<1200;i++){g.fillStyle=`rgba(${104+r()*30|0},${92+r()*24|0},${70+r()*22|0},.12)`;g.fillRect(X+r()*w,772+r()*58,1.2,1.2);}   // (darker grains since v134: they lit the beach up)
   {const st=[[0,'rgba(34,32,27,0)'],[.26,'rgba(34,32,27,.85)'],[.34,'rgba(27,28,26,1)'],[.7,'rgba(14,18,20,1)'],[1,'rgba(8,13,16,1)']];   // (wet sand at the waterline and on under the shallows: the water draws its own edge and foam since v132, post.js's waterMat)
-   let gr=g.createLinearGradient(0,814,0,870);for(const[t,c]of st)gr.addColorStop(t,c);g.fillStyle=gr;g.fillRect(X,814,w,90);
-   gr=g.createLinearGradient(884,0,940,0);for(const[t,c]of st)gr.addColorStop(t,c);g.fillStyle=gr;g.beginPath();g.moveTo(884,500);g.lineTo(900,500);g.lineTo(900,520);g.lineTo(1000,520);g.lineTo(1000,904);g.lineTo(974,904);g.lineTo(884,814);g.closePath();g.fill();}
+   shoreShift(g,'x',830,X,X+w,c=>{const gr=c.createLinearGradient(0,814,0,870);for(const[t,col]of st)gr.addColorStop(t,col);c.fillStyle=gr;c.fillRect(X,814,w,90);});   // (laid along the waterline's wander since v134's second round: shoreShift, post.js)
+   shoreShift(g,'z',900,500,904,c=>{const gr=c.createLinearGradient(884,0,940,0);for(const[t,col]of st)gr.addColorStop(t,col);c.fillStyle=gr;c.beginPath();c.moveTo(884,500);c.lineTo(900,500);c.lineTo(900,520);c.lineTo(1000,520);c.lineTo(1000,904);c.lineTo(974,904);c.lineTo(884,814);c.closePath();c.fill();});}
   // the station: a concrete pad inside the fence, a lighter gravel yard round the transformers, the buildings' floors
-  GM.slab(g,null,48,28,552,462,{col:'#424750',joint:40,kerb:true});   // (since v129 through post.js's GM: slabs with joints and a kerb, the transformers' gravel bed kerbed and lined, a lane in from the gate, bays, a real road)
+  // (since v134, the AAA pass: wet, and worn: PAVE (post.js) lays drier and damp patches and puddles at the kerbs and in the
+  //  corners, mud comes in from the scrub at the edges, and the paint goes onto a layer of its own, M, chipped and broken)
+  const avoid=l2Avoid(),M=PAVE.lay(g);
+  GM.slab(g,null,48,28,552,462,{col:'#454a53',joint:40,kerb:true,seed:5302});PAVE.pave(g,null,48,28,552,462,L2_PAVE(avoid));PAVE.mud(g,48,28,552,462,'tblr',5303);   // (since v129 through post.js's GM: slabs with joints and a kerb, the transformers' gravel bed kerbed and lined, a lane in from the gate, bays, a real road)
   g.fillStyle='#4b4f4c';g.fillRect(228,188,326,190);for(let i=0;i<2600;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.04)':'rgba(0,0,0,.12)';g.fillRect(228+r()*326,188+r()*190,1.2,1.2);}
-  g.strokeStyle='#6a717a';g.lineWidth=2.4;g.strokeRect(229.2,189.2,323.6,187.6);GM.rect(g,233,193,316,180,GM.yellow,1.3);GM.text(g,'DANGER  HIGH VOLTAGE',391,383.5,6.5,GM.yellow);   // the bed's kerb, its yellow line, its warning
+  g.strokeStyle='#6a717a';g.lineWidth=2.4;g.strokeRect(229.2,189.2,323.6,187.6);GM.rect(M,233,193,316,180,GM.yellow,1.3);GM.text(M,'DANGER  HIGH VOLTAGE',391,383.5,6.5,GM.yellow);   // the bed's kerb, its yellow line, its warning
   g.fillStyle='#383d44';g.fillRect(88,68,154,102);g.fillRect(408,72,164,84);
   // the coast road: asphalt from the bay up to the east gate, edge lines and a broken centre line, a stop line at the checkpoint
-  GM.road(g,null,L2_ROAD,34,{cap:'round'});GM.line(g,[[634,470],[668,476]],2.4,GM.white);
+  GM.road(g,null,L2_ROAD,34,{cap:'round',L:M});GM.line(M,[[634,470],[668,476]],2.4,GM.white);
   // worn tracks of compacted gravel: up from the cove past the shacks to the gate; to the hole in the fence
   GM.track(g,[[110,800],[200,700],[330,640],[335,520],[335,499]],24,'#474a45');GM.track(g,[[130,700],[60,560],[30,372]],18,'#454843');
   // the lane in from the main gate, the service road across the pad south of the transformers, bays by the tanks
-  GM.line(g,[[302,490],[302,440]],1.4,GM.white);GM.line(g,[[368,490],[368,440]],1.4,GM.white);
-  GM.line(g,[[66,412],[300,412]],1.3,GM.yellow,[9,9]);GM.line(g,[[370,412],[588,412]],1.3,GM.yellow,[9,9]);GM.arrow(g,335,420,-Math.PI/2,22);
-  GM.bays(g,186,444,3,34,42,'x',GM.white);GM.hatch(g,54,300,26,76,GM.yellow,9);
-  GM.line(g,[[150,178],[190,178]],2,GM.yellow);GM.line(g,[[420,164],[460,164]],2,GM.yellow);   // the doors' thresholds
+  GM.line(M,[[302,490],[302,440]],1.4,GM.white);GM.line(M,[[368,490],[368,440]],1.4,GM.white);
+  GM.line(M,[[66,412],[300,412]],1.3,GM.yellow,[9,9]);GM.line(M,[[370,412],[588,412]],1.3,GM.yellow,[9,9]);GM.arrow(M,335,420,-Math.PI/2,22);
+  GM.bays(M,186,444,3,34,42,'x',GM.white);GM.hatch(M,54,300,26,76,GM.yellow,9);
+  GM.line(M,[[150,178],[190,178]],2,GM.yellow);GM.line(M,[[420,164],[460,164]],2,GM.yellow);   // the doors' thresholds
   // hazard stripes across the main gate, a warning panel by the transformers
-  g.save();g.beginPath();g.rect(300,492,70,6);g.clip();g.fillStyle='rgba(228,182,40,.8)';for(let x=290;x<380;x+=10){g.beginPath();g.moveTo(x,498);g.lineTo(x+5,498);g.lineTo(x+12,492);g.lineTo(x+7,492);g.fill();}g.restore();
+  M.save();M.beginPath();M.rect(300,492,70,6);M.clip();M.fillStyle='rgba(228,182,40,.8)';for(let x=290;x<380;x+=10){M.beginPath();M.moveTo(x,498);M.lineTo(x+5,498);M.lineTo(x+12,492);M.lineTo(x+7,492);M.fill();}M.restore();
+  PAVE.wear(g,M,5304);   // (the paint, chipped and broken, laid down)
   // scorched ground round the fire
   blot(236,640,26,.5);
+  PAVE.field(g,X,Y,X+w,800,5305,(x,y)=>(x>30&&x<620&&y<510)||y>752||(x>840&&y>480)||l2NearRoad(x,y,34)||PAVE.hit(avoid,x,y,16));   // (the scrub: ruts, bare earth, gravel, a damp hollow every 15-25 m, since v134)
   groundDecals(g,903,X,Y,X+w,Y+h-150);   // (wear: post.js)
-  // puddles catching the light
-  for(let i=0;i<32;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-170),rx=8+r()*26,ry=5+r()*12;puddle(g,'col',x,y,rx,ry,r()*3);}
+  // (the puddles: on the paving since v134, PAVE's, along the kerbs and in the corners; 32 scattered anywhere until then)
 }
+// (since v134) PAVE's weather for the station's pad, the same for the colour and the roughness pictures, and what to keep the
+// puddles out from under: what stands there, the transformers' gravel bed and the buildings' floors (under a roof)
+const L2_PAVE=a=>({seed:5301,avoid:a,pud:.07});
+function l2Avoid(){return(L2&&L2.objs||[]).filter(o=>o.kind!=='void').concat([{x:228,y:188,w:326,h:190},{x:88,y:68,w:154,h:102},{x:408,y:72,w:164,h:84}]);}
+function l2NearRoad(x,y,m){for(let i=1;i<L2_ROAD.length;i++){const[a,b]=L2_ROAD[i-1],[c,d]=L2_ROAD[i],dx=c-a,dy=d-b,t=clamp(((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy),0,1);if(Math.hypot(a+dx*t-x,b+dy*t-y)<m)return true;}return false;}
 function paintL2Rough(q){   // how rough each bit is (the same puddles as the colour picture: same seed and order), mirror-smooth
   const w=L2B.x1-L2B.x0,h=L2B.y1-L2B.y0,X=L2B.x0,Y=L2B.y0;q.setTransform(1,0,0,1,-X,-Y);
-  q.fillStyle='rgb(186,186,186)';q.fillRect(X,Y,w,h);q.fillStyle='rgb(232,232,232)';q.fillRect(X,772,w,58);{let gr=q.createLinearGradient(0,814,0,832);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');q.fillStyle=gr;q.fillRect(X,814,w,90);gr=q.createLinearGradient(884,0,902,0);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');q.fillStyle=gr;q.fillRect(884,500,116,330);}   /* (wet sand at the waterline, smoother) */q.fillStyle='rgb(140,140,140)';q.fillRect(48,28,552,462);
-  const r=rng(5151);for(let i=0;i<14000;i++){r();r();r();r();r();}for(let i=0;i<60;i++){r();r();r();}for(let i=0;i<1200;i++){r();r();r();r();r();}for(let i=0;i<2600;i++){r();r();r();}
-  for(let i=0;i<32;i++){const x=X+20+r()*(w-40),y=Y+40+r()*(h-170),rx=8+r()*26,ry=5+r()*12;puddle(q,'rough',x,y,rx,ry,r()*3);}
+  q.fillStyle='rgb(186,186,186)';q.fillRect(X,Y,w,h);q.fillStyle='rgb(232,232,232)';q.fillRect(X,772,w,58+SHORE_W);   /* (wet sand at the waterline, smoother, along its wander as the colour's) */
+  shoreShift(q,'x',830,X,X+w,c=>{const gr=c.createLinearGradient(0,814,0,832);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');c.fillStyle=gr;c.fillRect(X,814,w,90);});
+  shoreShift(q,'z',900,500,904,c=>{const gr=c.createLinearGradient(884,0,902,0);gr.addColorStop(0,'rgba(104,104,104,0)');gr.addColorStop(1,'rgba(104,104,104,1)');c.fillStyle=gr;c.fillRect(884,500,116+SHORE_W,330);});
+  PAVE.pave(null,q,48,28,552,462,L2_PAVE(l2Avoid()));   // the station's pad, wet, with its drier patches, damp spots and puddles (the same call as paintL2Ground's: PAVE, post.js, since v134)
+  q.fillStyle='rgb(186,186,186)';q.fillRect(228,188,326,190);q.fillStyle='rgb(150,150,150)';q.fillRect(88,68,154,102);q.fillRect(408,72,164,84);   // the transformers' gravel, the buildings' floors (under their roofs)
+  q.save();q.globalCompositeOperation='darken';q.lineCap=q.lineJoin='round';q.strokeStyle=`rgb(${PAVE.Q.wet},${PAVE.Q.wet},${PAVE.Q.wet})`;q.lineWidth=34;q.beginPath();L2_ROAD.forEach((p,i)=>i?q.lineTo(p[0],p[1]):q.moveTo(p[0],p[1]));q.stroke();q.restore();   // the coast road's wet asphalt
 }
 function disposeL2(){
   if(!L2||!L2.scene)return;
@@ -112,7 +123,7 @@ function disposeL2(){
 function buildLevel2(){
   disposeL2();
   const objsL=l2Objects();
-  L2={objs:objsL,lamps:L2_LAMPS.map(l=>Object.assign({},l)),hq:[],scene:null,lights:null,canvas:null,tex:null,camp:[],chk:[],gate:[],yard:[],hall:[],ctrl:[]};
+  L2={objs:objsL,lamps:L2_LAMPS.map(l=>Object.assign({},l)),emerg:typeof LG_EMERG!=='undefined'?LG_EMERG.l2.map(l=>Object.assign({},l)):[],hq:[],scene:null,lights:null,canvas:null,tex:null,camp:[],chk:[],gate:[],yard:[],hall:[],ctrl:[]};
   const sc=new T.Scene();sc.background=new T.Color(FOG);sc.fog=new T.FogExp2(FOG,NIGHT.fogK);L2.scene=sc;
   const fc=document.createElement('canvas');fc.width=Math.round((L2B.x1-L2B.x0)*L2S);fc.height=Math.round((L2B.y1-L2B.y0)*L2S);
   paintL2Ground(fc.getContext('2d'));groundAO(fc.getContext('2d'),objsL,L2S);   // (soft contact shadows: post.js, since v129)
@@ -129,8 +140,8 @@ function buildLevel2(){
     if(typeof edgeWood==='function'){edgeWood(sc,{x0:L2B.x0,y0:L2B.y0,x1:L2B.x1,y1:830},['n','w'],4202,{strips:false});edgeWood(sc,{x0:L2B.x0,y0:L2B.y0,x1:L2B.x1,y1:520},['e'],4203);}   // (and a pine wood on it: terrain.js)
     for(const[x0,z0,x1,z1]of[[-E,L2B.y0-E,L2B.x1+E,L2B.y0],[-E,L2B.y0,L2B.x0,830]]){const m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);sc.add(m);}
     const wm=waterMat({land:[[-1e5,-1e5,900,830],[900,-1e5,1e5,520]]});   // the sea: south, and the bay running off the east edge (the shore it lies against: post.js)
-    const sea=new T.Mesh(new T.PlaneGeometry(gw+2*E,E),wm);sea.rotation.x=-Math.PI/2;sea.position.set((L2B.x0+L2B.x1)/2,.15,830+E/2);sea.receiveShadow=true;sea.renderOrder=-1;sc.add(sea);
-    const bay=new T.Mesh(new T.PlaneGeometry(E,830-500+.1),wm);bay.rotation.x=-Math.PI/2;bay.position.set(900+E/2,.15,(500+830)/2);bay.renderOrder=-1;sc.add(bay);
+    const sea=new T.Mesh(new T.PlaneGeometry(gw+2*E,E+SHORE_W),wm);sea.rotation.x=-Math.PI/2;sea.position.set((L2B.x0+L2B.x1)/2,.15,830-SHORE_W+(E+SHORE_W)/2);sea.receiveShadow=true;sea.renderOrder=-1;sc.add(sea);
+    const bay=new T.Mesh(new T.PlaneGeometry(E+SHORE_W,830-SHORE_W-500),wm);bay.rotation.x=-Math.PI/2;bay.position.set(900-SHORE_W+(E+SHORE_W)/2,.15,(500+830-SHORE_W)/2);bay.renderOrder=-1;sc.add(bay);   // (each reaches SHORE_W in over the land, where the waterline wanders in: post.js. The bay stops where the sea's starts, or the two drew over each other)
     const bayN=new T.Mesh(new T.PlaneGeometry(E,600),om);bayN.rotation.x=-Math.PI/2;bayN.position.set(1000+E/2,-.3,200);sc.add(bayN);
     meshObjs(objsL.filter(o=>o.kind!=='void'&&o.kind!=='water'));
     // a wooden pier out into the bay (to look at), and the boat out pulled up on the shore beside it
@@ -147,10 +158,12 @@ function buildLevel2(){
     const moon2=new T.DirectionalLight(NIGHT.moon,NIGHT.moonK);moon2.position.set(500+NIGHT.mx,NIGHT.my,400+NIGHT.mz);moon2.target.position.set(500,0,400);
     const phone=matchMedia('(pointer:coarse)').matches;moon2.castShadow=true;moon2.shadow.mapSize.set(phone?1024:2048,phone?1024:2048);
     Object.assign(moon2.shadow.camera,{left:-720,right:720,top:720,bottom:-720,near:50,far:2000});moon2.shadow.bias=-0.0008;moon2.shadow.radius=NIGHT.soft;sc.add(moon2,moon2.target);
-    const pool=[];for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}
+    const pool=[];for(let k=0;k<(typeof lgPoolN==='function'?lgPoolN():LAMP_POOL);k++){const p=new T.PointLight(0xffffff,0,100,1.4);sc.add(p);pool.push(p);}   // (two with the lamps baked, light.js: the fire's)
     const mz=[];for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);sc.add(m);mz.push(m);}
     const bl=new T.PointLight(0xffa050,0,280,1.6);sc.add(bl);
     L2.lights={hemi:hemi2,moon:moon2,lampPool:pool,muzzle:mz,boomL:bl};
+    if(typeof lgGrid==='function'){for(const L of L2.emerg)lgEmergHead(L,sc);if(typeof lgEmergGlow==='function')lgEmergGlow(L2.emerg,sc);   // (the lamps' light baked, light.js, since v134: both states made now, the power on and the power cut with the battery lights over the doors, so the cut doesn't wait on a bake; k: the sky light and the moon not turned down here as on the other maps, since half of most views here is the dark sea: the land's own pools and the shade at the walls' feet are the contrast)
+      const G=lgGrid(sc,'l2',L2B,objsL,L2.lamps.concat(L2.emerg),3.5,{moon:moon2,hemi:hemi2,k:{hemi:1.1,moon:1.05}});if(G){lgPrep(G,L2.lamps.filter(L=>L.fire).concat(L2.emerg));lgPrewarm(sc);}}
   }finally{scene=keep;}
 }
 
@@ -225,11 +238,12 @@ function l2LandTick(dt){
 /* ---------- the panel: lights out ---------- */
 function l2Acts(){
   for(let i=ACTS.length-1;i>=0;i--)if(ACTS[i].map==='l2')ACTS.splice(i,1);
-  ACTS.push({id:'genpanel',map:'l2',x:512,y:96,r:14,standY:14,secs:3,label:'SHUT DOWN',avail:()=>!l2.powerDown,act:u=>powerDown(u)});
+  ACTS.push({id:'genpanel',map:'l2',x:512,y:96,r:14,standY:14,secs:3,label:'SHUT DOWN',head:()=>'PANEL',headCol:'#ffcf4a',avail:()=>!l2.powerDown,act:u=>powerDown(u)});   // (head: since v134 PANEL and SHUT DOWN are one pill, interior.js's drawActs)
 }
 function powerDown(u){
   if(l2.powerDown)return;l2.powerDown=true;l2.darkT=simT;
   for(const L of L2.lamps){if(L.fire)continue;L.off=true;if(L.head)L.head.material.color.setHex(0x1c1f22);}
+  if(typeof lgEmerg==='function'){lgEmerg(L2.emerg,true);lgFlickOut(L2.scene,L2.lamps.filter(L=>!L.fire));}   // (since v134: the battery lights over the doors come on, and the lamps stutter before they die: light.js)
   if(L2.lights&&L2.lights.hemi){L2.lights.hemi.userData.base=NIGHT.dark;}
   shake(.4);if(typeof sfxSiren==='function')sfxSiren();
   callout(u,'Power’s out',C.good);bigText('Lights out','inbound');
@@ -310,7 +324,7 @@ function l2Hint(){
 function drawL2(now){
   if(MAPID!=='l2'||!L2)return;
   // (the way out, the boat on the bay's shore, is a marker with the other ways through since v116: interior.js's boatExit and drawGather)
-  if(!l2.powerDown){toSBack=false;const[lx,ly]=below(512,76,8);if(!toSBack)label('PANEL',lx,ly-30,'#ffcf4a',9,700);}
+  if(!l2.powerDown&&!actsHere().some(a=>a.id==='genpanel')){toSBack=false;const[lx,ly]=below(512,76,8);if(!toSBack)pillAt('PANEL',lx,ly-30,'#ffcf4a');}
 }
 // the data center (Level 3) once the power's been cut: its front's floodlights, lamps and the heavy gun's searchlight dark
 function darkFront(on){

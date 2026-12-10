@@ -16,8 +16,11 @@ const PROP_MAT={},PROP_AO=[0,6,.42];
 function propMat(cls){
   if(PROP_MAT[cls])return PROP_MAT[cls];
   const m=PROP_MAT[cls]=cls==='e'?new T.MeshBasicMaterial({vertexColors:true,toneMapped:false})
-    :new T.MeshStandardMaterial(Object.assign({vertexColors:true},cls==='s'?{roughness:.5,metalness:.5}:cls==='g'?{roughness:.22,metalness:.4}:{roughness:.88,metalness:.03}));
-  if((cls==='m'||cls==='s')&&typeof weather==='function')weather(m,cls==='s'?{dirt:.7}:null);   // (wear on every matte and steel prop: post.js, since v133)
+    :new T.MeshStandardMaterial(Object.assign({vertexColors:true},cls==='s'?{roughness:.38,metalness:.5}:cls==='g'?{roughness:.22,metalness:.4}:cls==='c'?{roughness:.72,metalness:0}:{roughness:.9,metalness:.03}));
+  // (since v134, the AAA pass: values and surfaces: one matte answer to the light for everything read as plastic. Painted steel
+  //  is wet paint now, .38 (.5 before), so a lamp near it makes a highlight; 'c' is concrete, .72, a little smoother than the
+  //  wood, canvas and burlap of 'm', .9: walls, sills and road barriers)
+  if((cls==='m'||cls==='s'||cls==='c')&&typeof weather==='function')weather(m,cls==='s'?{dirt:.7}:null);   // (wear on every matte, concrete and steel prop: post.js, since v133)
   return m;
 }
 // a box with its twelve edges and eight corners cut off (flat faces: the cuts catch the light as a thin bright line, which is
@@ -39,21 +42,22 @@ function bevelBoxGeo(w,h,d,t){
 }
 function propBatch(){
   const L={},m4=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler(),one=new T.Vector3(1,1,1),pv=new T.Vector3(),v=new T.Vector3(),n3=new T.Matrix3(),c=new T.Color();
-  function push(cls,hex,P,N,x,y,z,o){
+  function push(cls,hex,P,N,x,y,z,o,bev){
     o=o||{};if(o.q)q.copy(o.q);else{e.set(o.rx||0,o.ry||0,o.rz||0);q.setFromEuler(e);}pv.set(x,y,z);m4.compose(pv,q,one);n3.setFromMatrix4(m4);
     const n=P.length/3,l=L[cls]||(L[cls]={p:[],n:[],c:[],count:0}),op=new Float32Array(n*3),on=new Float32Array(n*3),oc=new Float32Array(n*3);
-    c.set(hex);if(!o.lin)c.convertSRGBToLinear();const k=o.k??1,ao=o.ao===false||cls==='e'?null:(o.ao||PROP_AO),top=o.top??1.08,r0=c.r*k,g0=c.g*k,b0=c.b*k;
+    c.set(hex);if(!o.lin)c.convertSRGBToLinear();const k=o.k??1,ao=o.ao===false||cls==='e'?null:(o.ao||PROP_AO),top=o.top??1.08,r0=c.r*k,g0=c.g*k,b0=c.b*k,edge=bev&&cls!=='e'?(o.edge??(cls==='s'?1.18:1.32)):1;
     for(let i=0;i<n;i++){v.set(P[i*3],P[i*3+1],P[i*3+2]).applyMatrix4(m4);op[i*3]=v.x;op[i*3+1]=v.y;op[i*3+2]=v.z;const wy=v.y;
       v.set(N[i*3],N[i*3+1],N[i*3+2]).applyMatrix3(n3);on[i*3]=v.x;on[i*3+1]=v.y;on[i*3+2]=v.z;
       let s=1;if(ao){const t=clamp((wy-ao[0])/(ao[1]-ao[0]),0,1);s*=1-ao[2]*(1-t*t*(3-2*t));}   // darker toward the ground
-      if(cls!=='e'){if(v.y>.7)s*=top;else if(v.y<-.7)s*=.6;}                                     // tops catch the sky, undersides don't
+      if(cls!=='e'){if(edge>1&&v.y>.3&&Math.max(Math.abs(v.x),v.y,Math.abs(v.z))<.95)s*=edge;   // (since v134: a bevel facing up is worn paler, the thin bright line that keeps a toned-down crate or barrier reading as a made thing)
+        else if(v.y>.7)s*=top;else if(v.y<-.7)s*=.6;}                                           // tops catch the sky, undersides don't
       oc[i*3]=r0*s;oc[i*3+1]=g0*s;oc[i*3+2]=b0*s;}
     l.p.push(op);l.n.push(on);l.c.push(oc);l.count+=n;
   }
   const from=g=>{const ng=g.index?g.toNonIndexed():g,r={p:ng.attributes.position.array,n:ng.attributes.normal.array};if(ng!==g)g.dispose();return r;};
   const _a=new T.Vector3(),_b=new T.Vector3(),_up=new T.Vector3(0,1,0),_q=new T.Quaternion();
   return{
-    box(cls,hex,w,h,d,x,y,z,o){const G=bevelBoxGeo(w,h,d,o&&o.b||0);push(cls,hex,G.p,G.n,x,y,z,o);},
+    box(cls,hex,w,h,d,x,y,z,o){const G=bevelBoxGeo(w,h,d,o&&o.b||0);push(cls,hex,G.p,G.n,x,y,z,o,!!(o&&o.b));},
     cyl(cls,hex,r0,r1,h,x,y,z,seg,o){const G=from(new T.CylinderGeometry(r0,r1,h,seg||12,1,!!(o&&o.open)));push(cls,hex,G.p,G.n,x,y,z,o);},
     geo(cls,hex,g,x,y,z,o){const G=from(g);push(cls,hex,G.p,G.n,x,y,z,o);g.dispose();},
     bar(cls,hex,a,b,t,o){_a.set(a[0],a[1],a[2]);_b.set(b[0],b[1],b[2]);const L=_a.distanceTo(_b);if(L<.01)return;_q.setFromUnitVectors(_up,_b.clone().sub(_a).normalize());   // a square bar from a to b ([x, y, z])
@@ -76,7 +80,7 @@ const propSeed=o=>(Math.round(o.x*7+o.y*13)%9973+9973)%9973+1;
 function propCrate(B,o,cx,cz){
   const w=o.w,d=o.h,H=o.w*o.h>=400?14:11,r=rng(propSeed(o)),tone=.9+r()*.2;
   if(propSeed(o)%4===0){   // an equipment case: olive, a lid seam, straps moulded round it, steel latches, a stencil plate
-    const lo='#3c4732',hi='#465239';
+    const lo='#384230',hi='#414b37';
     B.box('m',lo,w-.6,H*.6,d-.6,cx,H*.3,cz,{b:.9,k:tone});B.box('s','#14171a',w-1.4,.7,d-1.4,cx,H*.6+.2,cz,{ao:false});
     B.box('m',hi,w-.3,H*.36,d-.3,cx,H*.6+.5+H*.18,cz,{b:1,k:tone,ao:false});
     for(const k of[-1,1])B.box('m','#333d2b',1.6,H+.5,d+.5,cx+k*w*.28,H/2+.05,cz,{b:.35,k:tone});
@@ -84,7 +88,7 @@ function propCrate(B,o,cx,cz){
     B.box('m','#c2a030',Math.min(7,w*.3),.14,2.4,cx,H+.52,cz+d*.18,{ao:false});
     return;
   }
-  const body='#8a6437',frame='#a37a47',gap='#4d3820';
+  const body='#6b5a45',frame='#76634b',gap='#3a3026';   // (since v134, the AAA pass: weathered, rained-on boards, sRGB about 90 to 100 and a muted brown. #8a6437 and #a37a47 before: under the same light a crate came out four to six times its ground and glowed like a lamp)
   B.box('m',gap,w-1.6,H-1.2,d-1.6,cx,H/2-.2,cz,{k:tone});                                          // what shows between the boards
   const sn=Math.max(2,Math.round((H-2)/3.4)),sh=(H-2)/sn;                                          // side boards, a gap between each
   for(let k=0;k<sn;k++){const y=1+sh*(k+.5),kk=tone*(.9+r()*.2);B.box('m',body,w-1.1,sh-.35,d-1.1,cx,y,cz,{k:kk});}
@@ -98,7 +102,7 @@ function propCrate(B,o,cx,cz){
 }
 /* ---------- a stack of pallets (half cover, 7 high): four of them, none quite square on the one below ---------- */
 function propPallet(B,o,cx,cz){
-  const w=o.w,d=o.h,r=rng(propSeed(o)+3),pine='#ad8c5b',n=4;
+  const w=o.w,d=o.h,r=rng(propSeed(o)+3),pine='#857559',n=4;   // (grey, wet pine since v134: #ad8c5b was as bright as the crates were)
   for(let k=0;k<n;k++){const y0=k*1.75,ry=(r()-.5)*.09,ox=(r()-.5)*1.1,oz=(r()-.5)*1.1,cs=Math.cos(ry),sn=Math.sin(ry),tone=.84+r()*.3,
       at=(lx,lz)=>[cx+ox+lx*cs+lz*sn,cz+oz-lx*sn+lz*cs];
     for(const lx of[-(w/2-1.3),0,w/2-1.3]){const[x,z]=at(lx,0);B.box('m',pine,1.9,1.05,d-.8,x,y0+.52,z,{ry,k:tone*.8});}
@@ -120,10 +124,13 @@ function propBarrel(B,o,cx,cz){
 function propBarrier(B,o,cx,cz,len,th,hz){
   const s=new T.Shape(),a=th/2;s.moveTo(-a,0);s.lineTo(a,0);s.lineTo(a,1.7);s.lineTo(a*.5,4.6);s.lineTo(a*.42,8);s.lineTo(-a*.42,8);s.lineTo(-a*.5,4.6);s.lineTo(-a,1.7);s.closePath();
   const g=new T.ExtrudeGeometry(s,{depth:len,bevelEnabled:false,steps:1,curveSegments:1});g.translate(0,0,-len/2);
-  B.geo('m','#7d8286',g,cx,0,cz,{ry:hz?Math.PI/2:0});
+  B.geo('c','#5c6165',g,cx,0,cz,{ry:hz?Math.PI/2:0});   // (since v134 a weathered concrete grey, #7d8286 before; and concrete, not the crates' matte)
+  // (the striped cap and the forklift's slots in the body's own class since v134's second round: as 'm' they were another mesh, a
+  //  third of a unit proud of the body's top, and the picture's 16-bit depth (POST's target) can't tell that apart from a phone's
+  //  distance, so the body, drawn after, won and the stripes went grey. In one mesh the parts pushed later win: the cap's after the body)
   const n=Math.max(2,Math.round(len/7)),sl=len/n;
-  for(let k=0;k<n;k++){const t=-len/2+sl*(k+.5),col=k%2?'#17191b':'#d19c1d';hz?B.box('m',col,sl-.2,.3,a*.84+.25,cx+t,8.12,cz,{ao:false,top:1}):B.box('m',col,a*.84+.25,.3,sl-.2,cx,8.12,cz+t,{ao:false,top:1});}
-  for(const t of[-len/4,len/4])hz?B.box('m','#1c1e20',3,1,th+.3,cx+t,.55,cz,{ao:false}):B.box('m','#1c1e20',th+.3,1,3,cx,.55,cz+t,{ao:false});   // the slots a forklift takes it by
+  for(let k=0;k<n;k++){const t=-len/2+sl*(k+.5),col=k%2?'#17191b':'#d19c1d';hz?B.box('c',col,sl-.2,.3,a*.84+.25,cx+t,8.12,cz,{ao:false,top:1}):B.box('c',col,a*.84+.25,.3,sl-.2,cx,8.12,cz+t,{ao:false,top:1});}
+  for(const t of[-len/4,len/4])hz?B.box('c','#1c1e20',3,1,th+.3,cx+t,.55,cz,{ao:false}):B.box('c','#1c1e20',th+.3,1,3,cx,.55,cz+t,{ao:false});   // the slots a forklift takes it by
 }
 /* ---------- warehouse shelving (full: it blocks sight): blue uprights, orange beams, wooden decks, loads on three levels ---------- */
 const RACK_LOAD=['#9a784b','#86673d','#a5875a','#8f7043','#2f5c8a','#3f5f3c','#565c62','#8e938f','#8a2e24','#a5875a','#9a784b'];
@@ -143,20 +150,65 @@ function propRack(B,o,cx,cz,len,th,hz){
       a+=bw+.35;}}
 }
 /* ---------- a building's wall (24 high, cut level so you see in): cladding with ribs, a concrete footing, a coping ---------- */
-const WALL_COL={body:'#38414d',rib:'#424c59',foot:'#54585d',cap:'#66727f'};
+// (since v134, the AAA pass: painted cladding as light as painted cladding is. A wall's face looks south at the camera and the
+//  moon is in the north-east, so it has only half the sky's light while the floor in front has all of it, the moon's and the
+//  sheen of the overcast as well: about a sixth of the floor's light. In the floor's own value, as #38414d was, and as #4d5560
+//  (the first round) still nearly was, that's a black slab under a coping: sRGB 33 and 40 against a floor at 79 and 86 in
+//  Depot 9's yard, where the critique asks for a face at least half its floor. Real profiled sheet is pale: grey, off-white,
+//  a washed green or blue-grey, about sRGB 140 to 165 once it's weathered and wet, three times a wet concrete floor, and that's
+//  what brings a face in the sky's light alone to about two thirds of its floor. The footing stays concrete and the coping the
+//  dull grey it was: they face up, and anything paler there would be the brightest thing in the yard again.
+//  A building has its own cladding, o.clad, given where a map lists its walls (WALL_CLAD); a wall with none has WALL_COL's.
+//  Concrete's answer to the light ('c'), not the crates' matte.)
+const WALL_COL={body:'#6b7074',rib:'#757a7e',foot:'#5a5f64',cap:'#5d6873'};
+// (round 1's end: the cladding back down by a third. It had been painted near white (#a8b1a9 and the like) to bring a face the
+//  moon doesn't reach up to half its floor, and so the faces the moon does reach stood at two to three times their floor, sRGB 150
+//  to 166 on a floor at 50 to 65: every building glowed, Depot 9's worst. The far side's light is the lighting's to give, and now
+//  it does (light.js's fil): a wall a little paler than its floor reads about as bright as it on the far side and half as bright
+//  again on the moon's.)
+const WALL_CLAD={   // (each building its own cladding, so they differ a little; Depot 9's two a touch the palest: that night is always played with the power cut, nothing on them but the sky and the moon)
+  wh:{body:'#69726c',rib:'#737c76'},     // Depot 9's warehouse: sheet in a washed grey-green
+  dep:{body:'#65707d',rib:'#6f7a87'},    // the weapons lab and production building: blue-grey
+  yard:{body:'#5a5852',rib:'#64625c'},   // Kilo Relay's wall across the yard: rendered block, a warm grey
+  hut:{body:'#666660',rib:'#70706a'},    // its relay hut: off-white gone grey
+  hall:{body:'#5a6857',rib:'#647261'},   // Hollis Station's generator hall: green
+  ctrl:{body:'#6b685e',rib:'#757268'}    // its control building: cream gone drab
+};
+function wallCol(o){const c=o&&WALL_CLAD[o.clad];return c?Object.assign({},WALL_COL,c):WALL_COL;}
+// what runs down a wall from under its coping: rust from a fixing, dirt where the water comes off. A thin triangle a face, its
+// point down (a run fades as it goes), in the wall's own mesh and pushed after its body, so it draws over it (a hair proud of the
+// face: in one mesh the later piece wins where the picture's depth can't tell them apart). Kept clear of the ribs.
+const WALL_RUN=['#6b4a36','#4a4640','#5e5347'];
+function wallRuns(B,o,cx,cz,len,th,hz,C,y0,y1){
+  if(len<26)return;const r=rng(propSeed(o)+97),n=Math.max(1,Math.round(len/24)),body=new T.Color(C.body),c=new T.Color();
+  for(const side of[-1,1])for(let k=0;k<n;k++){if(r()<.35)continue;
+    const w=1.3+r()*2.2,h=(y1-y0)*(.3+r()*.6),a=-len/2+(k+.3+r()*.4)*len/n,g=new T.BufferGeometry();
+    g.setAttribute('position',new T.BufferAttribute(new Float32Array([-w/2,0,0, w*(r()-.5)*.5,-h,0, w/2,0,0]),3));g.setAttribute('normal',new T.BufferAttribute(new Float32Array([0,0,1,0,0,1,0,0,1]),3));
+    c.set(WALL_RUN[r()*WALL_RUN.length|0]).lerp(body,.35+r()*.3);const out=side*(th/2+.07);
+    hz?B.geo('c','#'+c.getHexString(),g,cx+a,y1,cz+out,{ry:side>0?0:Math.PI,ao:false}):B.geo('c','#'+c.getHexString(),g,cx+out,y1,cz+a,{ry:side*Math.PI/2,ao:false});}
+}
+// (built in this way since v134: no piece inside another, and what stands further out pushed later. At a phone's tier the picture
+//  has 16 bits of depth, about a quarter of a metre from the widest view, and where two faces are closer than that the one drawn
+//  later wins. They're one mesh, drawn in the order pushed. The ribs and seams were boxes through the wall and the footing a box
+//  under it, so their tops lay inside the cladding, a hand's width behind its face, and from a wide view came through it as
+//  dark lines: nobody saw them on a near-black wall. Now the cladding stands on its footing, the ribs and seams are strips on
+//  each face, and the order is footing, cladding, runs, seams, ribs, coping.)
 function propWall(B,o,cx,cz,len,th,hz){
-  const H=24,C=WALL_COL,P=(cls,col,a,y,c,w,h,d,opt)=>hz?B.box(cls,col,w,h,d,cx+a,y,cz+c,opt):B.box(cls,col,d,h,w,cx+c,y,cz+a,opt);
-  P('m',C.body,0,H/2,0,len,H,th,{ao:[0,10,.4],top:1});
-  if(len>=20){const n=Math.max(1,Math.round(len/24));for(let k=0;k<=n;k++)P('m',C.rib,-len/2+k*len/n,H/2-.4,0,2,H-.8,th+1.1,{ao:[0,10,.4],b:.25});}   // ribs, proud of both faces
-  for(const y of[8.6,16.2])P('m',C.rib,0,y,0,len,.5,th+.5,{ao:false,k:.92});                          // two seams along it
-  P('m',C.foot,0,1.6,0,len+1.3,3.2,th+1.6,{b:.5});P('m',C.cap,0,H+.6,0,len+1.1,1.4,th+1.3,{b:.4,ao:false});
+  const H=24,F=3.2,C=wallCol(o),P=(cls,col,a,y,c,w,h,d,opt)=>hz?B.box(cls,col,w,h,d,cx+a,y,cz+c,opt):B.box(cls,col,d,h,w,cx+c,y,cz+a,opt);
+  P('c',C.foot,0,F/2,0,len+1.3,F,th+1.6,{b:.5});
+  P('c',C.body,0,(F+H)/2,0,len,H-F,th,{ao:[0,10,.4],top:1});
+  wallRuns(B,o,cx,cz,len,th,hz,C,F+.3,23.8);
+  for(const s of[-1,1])for(const y of[8.6,16.2])P('c',C.rib,0,y,s*(th/2+.125),len,.5,.25,{ao:false,k:.92});   // two seams along each face
+  if(len>=20){const n=Math.max(1,Math.round(len/24));   // ribs, proud of both faces (the end ones a rib's width in from the end)
+    for(let k=0;k<=n;k++)for(const s of[-1,1])P('c',C.rib,clamp(-len/2+k*len/n,-len/2+1,len/2-1),(F+H-.8)/2,s*(th/2+.275),2,H-.8-F,.55,{ao:[0,10,.4],b:.2});}
+  P('c',C.cap,0,H+.6,0,len+1.1,1.4,th+1.3,{b:.4,ao:false,edge:1.12});
 }
 // a window's wall: the wall below the sill and the lintel over the opening (the broken glass is scene.js's)
 function propSill(B,o,cx,cz,len,th,hz){
-  const C=WALL_COL,P=(cls,col,a,y,c,w,h,d,opt)=>hz?B.box(cls,col,w,h,d,cx+a,y,cz+c,opt):B.box(cls,col,d,h,w,cx+c,y,cz+a,opt);
-  P('m',C.body,0,4.5,0,len,9,th,{ao:[0,10,.4],top:1});P('m',C.foot,0,1.6,0,len+.2,3.2,th+1.6,{b:.5});P('m',C.foot,0,9.3,0,len,.8,th+1.4,{b:.2,ao:false});
-  P('m',C.body,0,21.4,0,len,5.2,th,{ao:false,top:1});P('m',C.cap,0,24.6,0,len+.2,1.4,th+1.3,{b:.4,ao:false});
-  for(const s of[-1,1])P('s','#23282d',s*(len/2-.5),14.4,0,1,10,th-1,{ao:false});                       // the frame's sides
+  const F=3.2,C=wallCol(o),P=(cls,col,a,y,c,w,h,d,opt)=>hz?B.box(cls,col,w,h,d,cx+a,y,cz+c,opt):B.box(cls,col,d,h,w,cx+c,y,cz+a,opt);
+  P('c',C.foot,0,F/2,0,len+.2,F,th+1.6,{b:.5});P('c',C.body,0,(F+9)/2,0,len,9-F,th,{ao:[0,10,.4],top:1});P('c',C.foot,0,9.3,0,len,.8,th+1.4,{b:.2,ao:false});
+  P('c',C.body,0,21.4,0,len,5.2,th,{ao:false,top:1});P('c',C.cap,0,24.6,0,len+.2,1.4,th+1.3,{b:.4,ao:false,edge:1.12});
+  for(const s of[-1,1])P('s','#23282d',s*(len/2-.5),14.25,0,1,9.1,th-1,{ao:false});                     // the frame's sides, from the sill to the lintel and no further
 }
 /* ---------- a chain-link fence's posts and rails (the mesh itself is scene.js's plane) ---------- */
 function propFence(B,o,cx,cz,len,th,hz){
@@ -166,12 +218,12 @@ function propFence(B,o,cx,cz,len,th,hz){
 }
 /* ---------- Level 2's transformer: a plinth, a ribbed tank with cooling fins, its conservator, three bushings ---------- */
 function propXfmr(B,o,cx,cz){
-  const hz=o.w>=o.h,L=hz?o.w:o.h,Wd=hz?o.h:o.w,tank='#55655b',fin='#4a594f',
+  const hz=o.w>=o.h,L=hz?o.w:o.h,Wd=hz?o.h:o.w,tank='#77897d',fin='#67796d',
     P=(cls,col,a,y,c,w,h,d,opt)=>hz?B.box(cls,col,w,h,d,cx+a,y,cz+c,opt):B.box(cls,col,d,h,w,cx+c,y,cz+a,opt);
   P('m','#54585d',0,1,0,L,2,Wd,{b:.5});P('s',tank,0,9.6,0,L-7,15,Wd-9,{b:.9});
   for(let k=0;k<8;k++)for(const s of[-1,1])P('s',fin,-(L-12)/2+k*(L-12)/7,8.8,s*(Wd/2-2.7),1.1,12,3,{b:.2});
-  P('s','#465349',0,17.5,0,L-9,1,Wd-10.5,{b:.3,ao:false});
-  {const g=new T.CylinderGeometry(2.3,2.3,L*.46,12);g.rotateZ(Math.PI/2);B.geo('s','#62756a',g,hz?cx:cx-Wd*.12,20.4,hz?cz-Wd*.12:cz,{ry:hz?0:Math.PI/2,ao:false});}   // the conservator along its top
+  P('s','#5f7064',0,17.5,0,L-9,1,Wd-10.5,{b:.3,ao:false});   // (round 1's end: the tank, its fins and its lid half as light again, the pale grey-green a transformer is painted: in the floods' own yard their sides stood at sRGB 22 to 50 on a pad at 70 to 190)
+  {const g=new T.CylinderGeometry(2.3,2.3,L*.46,12);g.rotateZ(Math.PI/2);B.geo('s','#84968b',g,hz?cx:cx-Wd*.12,20.4,hz?cz-Wd*.12:cz,{ry:hz?0:Math.PI/2,ao:false});}   // the conservator along its top
   for(const k of[-1,0,1]){const a=k*L*.24,x=hz?cx+a:cx+Wd*.14,z=hz?cz+Wd*.14:cz+a;B.cyl('m','#8b6f52',.9,1.4,5.4,x,20.6,z,8,{ao:false});for(const y of[19.2,20.6,22])B.cyl('m','#9c7f60',1.7,1.7,.4,x,y,z,8,{ao:false});}
   for(const s of[-1,1]){P('m','#c9a227',s*((L-7)/2+.1),9.6,0,.2,4.6,6.4,{ao:false});P('m','#17191b',s*((L-7)/2+.16),9.6,0,.25,2.8,4.4,{ao:false});}   // a warning plate on each end
 }
@@ -208,7 +260,7 @@ function sandbagGeo(){
   for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);p.setXYZ(i,pw(x,.5),pw(y,.72),pw(z,.58));}   // a pillow: squared off along its length and across it, rounded over the top
   g.computeVertexNormals();return SANDBAG_GEO=g;
 }
-function sandbagCol(c,r){const k=.82+r()*.34,w=r();return c.setRGB(.215*k+.02*w,.165*k+.012*w,.088*k);}   // burlap, as light: khaki to olive-brown
+function sandbagCol(c,r){const k=.84+r()*.3,w=r();return c.setRGB(.152*k+.016*w,.126*k+.01*w,.078*k);}   // burlap, as light: khaki to olive-brown (since v134 wet and a little greyer, sRGB about 95 to 115; .215, .165, .088 before, nearly as bright as the crates were)
 
 /* ---------- a bridge's guardrail (half cover): a W-beam and a lower rail on posts ---------- */
 function propRail(B,o,cx,cz,len,th,hz){

@@ -88,8 +88,8 @@ function foliageMat(){
   if(FOL_MAT)return FOL_MAT;
   const m=FOL_MAT=new T.MeshStandardMaterial({map:foliageTex(),alphaTest:.42,vertexColors:true,side:T.DoubleSide,roughness:.93,metalness:0});
   // (a card seen from behind keeps the normal it was given: three turns it round, and half of every upright tuft came out black)
-  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  normal=normal*(float(gl_FrontFacing)*2.-1.);\n#endif');};
-  m.customProgramCacheKey=()=>'fol1';return m;
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n  normal=normal*(float(gl_FrontFacing)*2.-1.);\n#endif');if(typeof lgPatch==='function')lgPatch(s,{sky:.8});};   // (lgPatch: the lamps' baked light, light.js, since v134)
+  m.customProgramCacheKey=()=>'fol1'+(typeof lgKey==='function'?lgKey():'');return m;
 }
 // one pine, a unit tall: whorls of boughs round the trunk's line, longest low down, drooping; a little cross of them for its top
 const PINE_G={};

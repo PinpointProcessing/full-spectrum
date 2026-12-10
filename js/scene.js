@@ -169,52 +169,55 @@ function drawGround(){
   gcan.width=Math.round(W*GS);gcan.height=Math.round(MH*GS);rcan.width=W;rcan.height=MH;
   const g=gcan.getContext('2d'),q=rcan.getContext('2d');g.setTransform(GS,0,0,GS,0,-TOP*GS);q.setTransform(1,0,0,1,0,-TOP);
   const r=rng(1337);
-  g.fillStyle='#3f444a';g.fillRect(0,TOP,W,MH);q.fillStyle='rgb(190,190,190)';q.fillRect(0,TOP,W,MH);   // (since v129 a cooler, calmer slab: the speckle, the patchwork and the blots turned well down)
+  g.fillStyle='#42474d';g.fillRect(0,TOP,W,MH);q.fillStyle='rgb(190,190,190)';q.fillRect(0,TOP,W,MH);   // (since v129 a cooler, calmer slab: the speckle, the patchwork and the blots turned well down; a little lighter since v134, as wetGround darkens the wet)
   for(let y=TOP;y<H;y+=75)for(let x=0;x<W;x+=75){g.fillStyle=(r()<.5?'rgba(255,255,255,':'rgba(0,0,0,')+(0.008+r()*0.028).toFixed(3)+')';g.fillRect(x,y,75,75);}
-  for(const[col,off]of[['rgba(0,0,0,.4)',.5],['rgba(255,255,255,.035)',1.5]]){g.strokeStyle=col;g.lineWidth=1;   // the slabs' joints: a dark line and a faint lit edge beside it
-    for(let x=0;x<=W;x+=75){g.beginPath();g.moveTo(x+off,TOP);g.lineTo(x+off,H);g.stroke();}
-    for(let y=TOP;y<=H;y+=75){g.beginPath();g.moveTo(0,y+off);g.lineTo(W,y+off);g.stroke();}}
+  // (since v134, the AAA pass: the slabs' joints broken in places and one slab in ten another tone, cracked or stained, PAVE.slabs;
+  //  then the yard's weather, PAVE.pave: wet all over with drier patches and damp low spots, cracks, and puddles in the low
+  //  spots (none under what stands there, none in the warehouse); mud in from the verge at the map's sides; and the paint
+  //  onto a layer of its own, M, chipped and broken before it's laid down)
+  const avoid=objs.filter(o=>o.kind!=='void').concat([{x:180,y:270,w:260,h:280}]),M=PAVE.lay(g);
+  PAVE.slabs(g,0,TOP,W,MH,75,1402,{jc:'rgba(0,0,0,.4)'});
+  PAVE.pave(g,q,0,TOP,W,MH,{seed:1401,pud:.05,max:420,kerb:'',corner:false,avoid});PAVE.mud(g,0,TOP,W,MH,'lr',1404);
   for(let i=0;i<15000;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.028)':'rgba(0,0,0,.09)';g.fillRect(r()*W,TOP+r()*MH,r()*1.6+.4,r()*1.6+.4);}
   for(let i=0;i<60;i++){const x=r()*W,y=TOP+r()*MH,rad=30+r()*90,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,i%3?'rgba(0,0,0,.13)':'rgba(190,205,225,.05)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();}   // (big soft tone, not blots)
   groundDecals(g,901,0,TOP,W,H);   // (wear: post.js)
-  for(let i=0;i<34;i++){   // puddles: dark mirrors, smooth enough to catch the lamps (56 until v129)
-    const x=20+r()*(W-40),y=TOP+20+r()*(MH-40),rx=10+r()*32,ry=6+r()*16,a=r()*Math.PI;
-    puddle(g,'col',x,y,rx,ry,a);puddle(q,'rough',x,y,rx,ry,a);
-  }
-  g.setLineDash([16,14]);g.strokeStyle='rgba(222,186,70,.55)';g.lineWidth=3;g.beginPath();g.moveTo(310,890);g.lineTo(310,585);g.stroke();g.setLineDash([]);
+  for(let i=0;i<34;i++){r();r();r();r();r();}   // (34 puddles scattered anywhere until v134, PAVE's in their place: their random numbers still drawn, so what follows lies where it did)
+  M.setLineDash([16,14]);M.strokeStyle='rgba(222,186,70,.55)';M.lineWidth=3;M.beginPath();M.moveTo(310,890);M.lineTo(310,585);M.stroke();M.setLineDash([]);
   g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=4;
   for(const o of [-9,9]){g.beginPath();g.moveTo(420+o,892);g.bezierCurveTo(424+o,820,420+o,760,419+o,732);g.stroke();}
-  g.save();g.beginPath();g.rect(260,560,100,9);g.clip();g.fillStyle='rgba(228,182,40,.85)';
-  for(let x=250;x<370;x+=10){g.beginPath();g.moveTo(x,569);g.lineTo(x+5,569);g.lineTo(x+14,560);g.lineTo(x+9,560);g.fill();}
-  g.restore();
+  M.save();M.beginPath();M.rect(260,560,100,9);M.clip();M.fillStyle='rgba(228,182,40,.85)';
+  for(let x=250;x<370;x+=10){M.beginPath();M.moveTo(x,569);M.lineTo(x+5,569);M.lineTo(x+14,560);M.lineTo(x+9,560);M.fill();}
+  M.restore();
   g.fillStyle='#565b62';g.fillRect(180,270,260,280);q.fillStyle='rgb(168,168,168)';q.fillRect(180,270,260,280);
   g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=1;
   for(let x=180;x<=440;x+=26){g.beginPath();g.moveTo(x+.5,270);g.lineTo(x+.5,550);g.stroke();}
   for(let y=270;y<=550;y+=28){g.beginPath();g.moveTo(180,y+.5);g.lineTo(440,y+.5);g.stroke();}
   for(let i=0;i<8;i++){const x=190+r()*240,y=280+r()*260,rad=8+r()*18,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,'rgba(0,0,0,.14)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,rad,0,7);g.fill();}
-  g.strokeStyle='rgba(225,185,60,.6)';g.lineWidth=2;g.strokeRect(194,284,232,252);
+  M.strokeStyle='rgba(225,185,60,.6)';M.lineWidth=2;M.strokeRect(194,284,232,252);
   // north of the warehouse: worn tracks from the bridge to the depot, the data center and the fortress
   // (since v129 the way over the main bridge is a road with its lines, from the yard up to the runway; the other three are worn
   //  lanes, soft at the edges: post.js's GM. They were all one dark polished band that shone like foil under a lamp.)
-  GM.road(g,q,[[476,246],[476,138]],40);GM.line(g,[[458,240],[494,240]],2.2,GM.white);
-  GM.road(g,q,[[PATHS[0][0].x,66],[PATHS[0][1].x,PATHS[0][1].y],[PATHS[0][2].x,PATHS[0][2].y-2]],40);
+  GM.road(g,q,[[476,246],[476,138]],40,{L:M});GM.line(M,[[458,240],[494,240]],2.2,GM.white);
+  GM.road(g,q,[[PATHS[0][0].x,66],[PATHS[0][1].x,PATHS[0][1].y],[PATHS[0][2].x,PATHS[0][2].y-2]],40,{L:M});
   for(const pa of PATHS.slice(1))GM.track(g,pa.map(p=>[p.x,p.y]),30,'#343a41');
-  for(const o of objs)if(o.kind==='container')GM.rect(g,o.x-5,o.y-5,o.w+10,o.h+10,'rgba(214,170,42,.6)',1.2);   // every container stands in a painted bay
-  GM.rect(g,386,630,66,110,GM.yellow,1.4);GM.hatch(g,386,742,66,14,GM.yellow,8);GM.text(g,'LOADING',419,622,7,GM.yellow);   // the truck's
+  for(const o of objs)if(o.kind==='container')GM.rect(M,o.x-5,o.y-5,o.w+10,o.h+10,'rgba(214,170,42,.6)',1.2);   // every container stands in a painted bay
+  GM.rect(M,386,630,66,110,GM.yellow,1.4);GM.hatch(M,386,742,66,14,GM.yellow,8);GM.text(M,'LOADING',419,622,7,GM.yellow);   // the truck's
   // the canal: dark water between concrete banks (a glossy plane over it, see buildWorld)
   for(const c of[g,q]){c.fillStyle=c===g?'#0b1216':'rgb(20,20,20)';c.fillRect(0,CANAL.y0,W,CANAL.y1-CANAL.y0);}
-  g.fillStyle='#6d7278';g.fillRect(0,CANAL.y0-5,W,5);g.fillRect(0,CANAL.y1,W,5);g.fillStyle='rgba(228,182,40,.7)';g.fillRect(0,CANAL.y1+5,W,1.2);g.fillRect(0,CANAL.y0-6,W,1.2);
+  g.fillStyle='#6d7278';g.fillRect(0,CANAL.y0-5,W,5);g.fillRect(0,CANAL.y1,W,5);M.fillStyle='rgba(228,182,40,.7)';M.fillRect(0,CANAL.y1+5,W,1.2);M.fillRect(0,CANAL.y0-6,W,1.2);
+  PAVE.edge(g,q,[[0,CANAL.y0,W,CANAL.y0,-1],[0,CANAL.y1,W,CANAL.y1,1]]);   // (the banks wet and dark at the water, since v134)
   // the runway road in front of the data center (Bryan: "like a runway road, not small"): dark asphalt, smoother (wetter) than
   // the ground round it, white edge lines, a dashed centre line, threshold stripes at both ends, tyre marks. The container
   // yard's floor darker and oil-stained.
   {const R_=ROAD,rh=R_.y1-R_.y0,cy=(R_.y0+R_.y1)/2;
-   for(const c of[g,q]){c.fillStyle=c===g?'#1d2025':'rgb(158,158,158)';c.fillRect(R_.x0,R_.y0,R_.x1-R_.x0,rh);}   // (darker and less polished since v129)
+   for(const c of[g,q]){c.fillStyle=c===g?'#1f2227':'rgb(158,158,158)';c.fillRect(R_.x0,R_.y0,R_.x1-R_.x0,rh);}   // (darker and less polished since v129)
+   PAVE.pave(g,q,R_.x0,R_.y0,R_.x1-R_.x0,rh,{seed:1403,asph:true,kerb:'tb',pud:.07,max:200,avoid});   // (since v134: wet, with its drier patches, strips laid again, tar in its cracks, puddles along its kerbs)
    g.fillStyle='#565c63';g.fillRect(R_.x0,R_.y0-3,R_.x1-R_.x0,3);g.fillRect(R_.x0,R_.y1,R_.x1-R_.x0,3);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(R_.x0,R_.y0,R_.x1-R_.x0,1);g.fillRect(R_.x0,R_.y1-1,R_.x1-R_.x0,1);   // a kerb either side
    for(let i=0;i<2600;i++){g.fillStyle=r()<.5?'rgba(255,255,255,.022)':'rgba(0,0,0,.1)';g.fillRect(r()*W,R_.y0+r()*rh,r()*1.4+.3,r()*1.4+.3);}
    g.strokeStyle='rgba(0,0,0,.16)';g.lineWidth=3;for(const yy of[cy-30,cy-17,cy+17,cy+30]){g.beginPath();g.moveTo(0,yy);for(let x=0;x<=W;x+=50)g.lineTo(x,yy+Math.sin(x*.013+yy)*2);g.stroke();}
-   g.fillStyle='rgba(214,220,226,.82)';g.fillRect(R_.x0,R_.y0+5,W,2);g.fillRect(R_.x0,R_.y1-7,W,2);
-   for(let x=40;x<W-40;x+=40)g.fillRect(x,cy-1.2,22,2.4);
-   for(const x0 of[10,W-36])for(let k=0;k<6;k++)g.fillRect(x0,R_.y0+14+k*18,26,9);}
+   M.fillStyle='rgba(214,220,226,.82)';M.fillRect(R_.x0,R_.y0+5,W,2);M.fillRect(R_.x0,R_.y1-7,W,2);
+   for(let x=40;x<W-40;x+=40)M.fillRect(x,cy-1.2,22,2.4);
+   for(const x0 of[10,W-36])for(let k=0;k<6;k++)M.fillRect(x0,R_.y0+14+k*18,26,9);}
   g.fillStyle='rgba(0,0,0,.14)';g.fillRect(CONT_ZONE.x0,CONT_ZONE.y0,CONT_ZONE.x1-CONT_ZONE.x0,CONT_ZONE.y1-CONT_ZONE.y0);
   // the data center: tiled floor inside, a painted apron and hazard stripes in front of the doors
   if(!DEPOT){  g.fillStyle='#5e6266';g.fillRect(DC.x+10,DC.y+10,DC.w-20,DC.h-20);q.fillStyle='rgb(150,150,150)';q.fillRect(DC.x+10,DC.y+10,DC.w-20,DC.h-20);
@@ -225,7 +228,8 @@ function drawGround(){
   // the dock: dark water (a lit plane over it, see buildWorld), a concrete quay edge and bollards
   for(const c of[g,q]){c.fillStyle=c===g?'#0b1216':'rgb(20,20,20)';c.fillRect(0,DOCK.quay,175,H-DOCK.quay);}
   g.fillStyle='#6d7278';g.fillRect(0,DOCK.quay-6,178,6);g.fillRect(175,DOCK.quay-6,4,H-DOCK.quay+6);
-  g.fillStyle='rgba(228,182,40,.8)';g.fillRect(0,DOCK.quay-7,178,1.4);
+  M.fillStyle='rgba(228,182,40,.8)';M.fillRect(0,DOCK.quay-7,178,1.4);
+  PAVE.edge(g,q,[[0,DOCK.quay,175,DOCK.quay,-1],[175,DOCK.quay,175,H,1]]);   // (the quay's edge wet and dark at the water, since v134: the critique's dock read as a hole cut in the ground)
   // the fortress approach: a concrete apron before the moat
   if(!DEPOT){  for(const c of[g,q]){c.fillStyle=c===g?'#57595a':'rgb(150,150,150)';c.beginPath();c.arc(FORT.cx,FORT.cy,FORT.r1+70,0,TAU);c.arc(FORT.cx,FORT.cy,FORT.r1,0,TAU,true);c.fill('evenodd');}
   // the fort's island: riveted steel deck plates
@@ -234,7 +238,8 @@ function drawGround(){
   // the moat's edge: a concrete lip with a yellow-black warning band
   g.lineWidth=5;g.strokeStyle='#8a8b86';g.beginPath();g.arc(FORT.cx,FORT.cy,FORT.r1+2.5,0,TAU);g.stroke();
   g.lineWidth=2;g.setLineDash([8,8]);g.strokeStyle='rgba(228,182,40,.85)';g.beginPath();g.arc(FORT.cx,FORT.cy,FORT.r1+6,0,TAU);g.stroke();g.setLineDash([]);}
-  if(typeof depotPaint==='function')depotPaint(g,q);   // (Depot 9's floors, the platform and the rails: depot.js)
+  if(typeof depotPaint==='function')depotPaint(g,q,M);   // (Depot 9's floors, the platform and the rails: depot.js)
+  PAVE.wear(g,M,1405);   // (the paint, chipped and broken, laid down: since v134)
   groundAO(g,objs,GS);   // (soft contact shadows round everything: post.js; a hard dark rectangle 3 units out until v129)
   // alpha: the moat is cut out of the ground so you look down into it
   acan.width=Math.round(W/2);acan.height=Math.round(MH/2);const a=acan.getContext('2d');a.setTransform(.5,0,0,.5,0,-TOP*.5);
@@ -347,15 +352,15 @@ function seeThrough(rdt){
 const lamps=[   // (front: the data center's front, dark once Level 2's power is cut: darkFront in level2.js)
   {x:310,y:566,h:22,c:0xffa860,i:3.4,d:260,flick:1},
   {x:30,y:560,h:40,c:0xffa860,i:2.8,d:300,pole:1},
-  {x:570,y:240,h:40,c:0xc4d6ff,i:2.4,d:300,pole:1},   // the yard's north end, by the canal
+  {x:570,y:240,h:40,c:0xffb878,i:2.4,d:300,pole:1},   // the yard's north end, by the canal (the floodlights and the door lamps warmer since v134, the AAA pass: a cold blue or a pale white pool on cold moonlit ground read as nothing)
   {x:560,y:870,h:40,c:0xffa860,i:2.4,d:280,pole:1},
-  {x:310,y:410,h:30,c:0xffd9a8,i:2.4,d:260},
+  {x:310,y:410,h:30,c:0xffb878,i:2.4,d:260,lgK:.8},   // (lgK: the door lamps' baked light a fifth less, light.js: low over pale concrete, their pools burnt white)
   {x:150,y:846,h:14,c:0xffc27a,i:1.6,d:150,pole:1},   // the dock, at the pier
   {x:525,y:56,h:30,c:0xffa860,i:2.6,d:280,pole:1},    // the bridge's north end
-  {x:640,y:-190,h:40,c:0xc4d6ff,i:2.2,d:280,pole:1},  // the container yard's east block
+  {x:640,y:-190,h:40,c:0xffb878,i:2.2,d:280,pole:1},  // the container yard's east block
   {x:495,y:-338,h:30,c:0xffa860,i:2.4,d:240,pole:1,front:1},  // over the front's machine-gun nest
-  {x:245,y:-424,h:24,c:0xffd9a8,i:2.6,d:260,front:1},          // the data center's doors
-  {x:916,y:-560,h:44,c:0xc4d6ff,i:2.2,d:280,pole:1},   // the drawbridge
+  {x:245,y:-424,h:24,c:0xffb878,i:2.6,d:260,front:1,lgK:.8},          // the data center's doors
+  {x:916,y:-560,h:44,c:0xffb878,i:2.2,d:280,pole:1},   // the drawbridge
 ];
 let hemi,muzzle=[],boomL,jeepLight=null,moon,dinghy,tunnelRoof=null,meshObjs=null,SKY=null;const BEYOND_E=[];const FLOOD_HEADS=[];   // (the floodlights' lamp material: darkFront)   // (meshObjs: set by buildWorld)
 // Every light costs every pixel on screen (a phone feels it), so the street lamps share LAMP_POOL lights: each frame the lamps
@@ -366,6 +371,19 @@ function buildWorld(){
     for(let x=0;x<w;x+=8){const gr=g.createLinearGradient(x,0,x+8,0);gr.addColorStop(0,'#8e8e8e');gr.addColorStop(.5,'#eeeeee');gr.addColorStop(1,'#8e8e8e');g.fillStyle=gr;g.fillRect(x,0,8,h);}
     {const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.8,'rgba(0,0,0,.08)');gr.addColorStop(1,'rgba(0,0,0,.3)');g.fillStyle=gr;g.fillRect(0,0,w,h);}   // (since v129: no rust speckle, it read as noise; a little shade toward the ground instead)
   });
+  // (since v134, the AAA pass: a container's own paint picture. Two ribs a tile and a tile every 6 units, a rib about 30 cm as on
+  //  a real box (corrTex's eight a tile were under a pixel at a phone's zoom, so the bands never showed), the lower third a sixth
+  //  darker with the dirt splashed up from the yard (a quarter in the first round: with the weather's own dirt on its lowest metre a box in a lamp's shadow went black at its foot); and the ribs again as slopes, contN, so a lamp beside one lights
+  //  one face of each rib and leaves the other: light and dark bands that move with the light, not painted ones)
+  const contTex=canvasTex(64,64,(g,w,h)=>{
+    for(let x=0;x<w;x+=32){const gr=g.createLinearGradient(x,0,x+32,0);for(const[t,c]of[[0,'#a8a8a8'],[.18,'#c6c6c6'],[.32,'#d6d6d6'],[.5,'#cccccc'],[.68,'#b2b2b2'],[.84,'#a8a8a8'],[1,'#a8a8a8']])gr.addColorStop(t,c);g.fillStyle=gr;g.fillRect(x,0,32,h);}
+    {const gr=g.createLinearGradient(0,0,0,h);for(const[t,a]of[[0,0],[.58,0],[.7,.1],[.86,.15],[1,.22]])gr.addColorStop(t,`rgba(28,22,15,${a})`);g.fillStyle=gr;g.fillRect(0,0,w,h);}
+    const r=rng(633);for(let i=0;i<14;i++){const x=r()*w,y0=r()*h*.3,L=h*(.2+r()*.5);g.fillStyle=`rgba(0,0,0,${(.03+r()*.05).toFixed(3)})`;g.fillRect(x,y0,1+r()*2.5,L);}   // a few runs of grime
+  });
+  const contN=(()=>{const c=document.createElement('canvas');c.width=64;c.height=4;const g=c.getContext('2d'),im=g.createImageData(64,4);
+    for(let x=0;x<64;x++){const p=(x%32)/32,dh=p<.16?1:p<.34?0:p<.5?-1:p<.66?0:p<.84?0:0,nx=-dh*.55,l=Math.hypot(nx,1);   // a trapezoid rib: up its west flank, along its top, down its east flank, the flat between
+      for(let y=0;y<4;y++){const k=(y*64+x)*4;im.data[k]=(nx/l*.5+.5)*255;im.data[k+1]=128;im.data[k+2]=(1/l*.5+.5)*255;im.data[k+3]=255;}}
+    g.putImageData(im,0,0);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t;})();
   const woodTex=canvasTex(64,64,(g,w,h)=>{
     g.fillStyle='#c9a578';g.fillRect(0,0,w,h);const r=rng(9);
     for(let y=0;y<h;y+=16){g.fillStyle=`rgba(0,0,0,${.05+r()*.14})`;g.fillRect(0,y,w,16);g.fillStyle='rgba(40,25,10,.6)';g.fillRect(0,y,w,1.5);
@@ -426,9 +444,9 @@ function buildWorld(){
    for(let k=0;k<6;k++){if(k===2)continue;const z=CANAL.y0-4+k*(cw2+8)/6;const m=addMesh(new T.BoxGeometry(rw,2,(cw2+8)/6-2),steel,(RAILBR.x0+RAILBR.x1)/2,1+(k===3?-1.2:0),z+(cw2+8)/12);m.rotation.z=k===3?.12:0;}
    for(const x of[RAILBR.x0+8,RAILBR.x1-8])addMesh(new T.BoxGeometry(1.4,1.4,cw2+8),rail,x,2.6,(CANAL.y0+CANAL.y1)/2);}
 
-  const wallMat=new T.MeshStandardMaterial({color:new T.Color(WALL_COL.body).convertSRGBToLinear(),roughness:.88,metalness:.03});   // (the walls themselves are props.js's since v129; this is the roll door's housing)
-  const concrete=new T.MeshStandardMaterial({color:0x2e3135,roughness:.95});
-  const darkMetal=new T.MeshStandardMaterial({color:0x14171a,roughness:.6,metalness:.5});
+  const wallMat=new T.MeshStandardMaterial({color:new T.Color(WALL_COL.cap).convertSRGBToLinear(),roughness:.74,metalness:.03});   // (the walls themselves are props.js's since v129; this is the roll door's housing, the coping's grey since v134: it faces up into the moon, and in the cladding's pale paint it was a white bar over the door)
+  const concrete=new T.MeshStandardMaterial({color:0x2e3135,roughness:.75});
+  const darkMetal=new T.MeshStandardMaterial({color:0x14171a,roughness:.42,metalness:.5});   // (since v134, the AAA pass: concrete .75 and wet painted steel .42, .95 and .6 before: one matte answer to the light for everything)
   for(const m of[wallMat,concrete,darkMetal])weather(m);   // (wear: post.js, since v133)
   // every map object by its kind, into the current scene (a function so Level 1's own map can use it: level1.js)
   meshObjs=list=>{
@@ -438,24 +456,32 @@ function buildWorld(){
     const cx=o.x+o.w/2,cz=o.y+o.h/2,hz=o.w>=o.h,len=hz?o.w:o.h,th=hz?o.h:o.w,ry=hz?0:Math.PI/2;
     const own=(fn,mats)=>{const B=propBatch();fn(B);for(const m of B.flush(scene,mats))(o.meshes=o.meshes||[]).push(m);};   // a prop with meshes of its own (it fades, or burns)
     if(o.kind==='container'){
-      const paint=h=>new T.Color(h).convertSRGBToLinear().multiplyScalar(2.3),c0=paint(o.col),c1=paint(new T.Color(o.col).offsetHSL(.09,-.05,.06));   // (its colour as paint, since v129: taken as light it came out pastel, and near white under a torch)
-      const m=weather(texMat(corrTex,len/7,1,{color:c0,roughness:.62,metalness:.3}),{sat:1.6});   // (rain streaks, grime on the roof, dirt at the foot, the paint faded: post.js's weather, since v133)
-      addMesh(new T.BoxGeometry(len,26,th),m,cx,13,cz,ry);
-      if(o.stack>1){   // a second container stacked on top, a different colour
-        const m2=weather(texMat(corrTex,len/7,1,{color:c1,roughness:.62,metalness:.3}),{sat:1.6});
-        addMesh(new T.BoxGeometry(len-2,26,th),m2,cx,39,cz,ry);
-      }
+      // (its colour as paint, since v129: taken as light it came out pastel, and near white under a torch. Since v134 the paint
+      //  a quarter greyer as well, sun and salt: royal blue, teal and green boxes read as toys)
+      const paint=h=>{const c=new T.Color(h).convertSRGBToLinear(),l=c.r*.2126+c.g*.7152+c.b*.0722;return c.lerp(new T.Color(l,l,l),.28).multiplyScalar(3);},c0=paint(o.col),c1=paint(new T.Color(o.col).offsetHSL(.09,-.05,.06));
+      const box=L=>{const g=new T.BoxGeometry(L,26,th),uv=g.attributes.uv;for(let i=8;i<12;i++)uv.setY(i,.88+uv.getY(i)*.1);return g;};   // (the roof takes the picture's top tenth: the dirt is the lower third of the sides', not half the roof's; a band, not one row, or the rib slopes' frame, worked out from how the picture runs across a face, has nothing to go on and the roof came out a noisy grid)
+      const cm=c=>weather(texMat(contTex,len/6,1,{color:c,roughness:.58,metalness:.12,normalMap:contN,normalScale:new T.Vector2(.35,.35)}),{sat:1.6});   // (round 1's end: the paint a third lighter (3 from 2.3) and all but no metal in it (.12 from .3: paint over steel answers the light as paint, and the metal's share took a third of its colour away): a box's side the moon doesn't reach stood at sRGB 10 to 28 on a floor at 45 to 110, a black slab in every aisle. wet paint since v134, .62 before: a lamp beside it shows (smoother than .58, or its ribs steeper than .35, and they caught the moon in white stripes with the view turned toward it); rain streaks, grime on the roof, dirt at the foot, the paint faded: post.js's weather, since v133)
+      addMesh(box(len),cm(c0),cx,13,cz,ry);
+      if(o.stack>1)addMesh(box(len-2),cm(c1),cx,39,cz,ry);   // a second container stacked on top, a different colour
       // (since v127, the look pass: a container reads as one: corner posts and rails in a darker shade of its paint, two doors
-      //  with lock rods at one end, a blank end panel at the other; all of it one merged mesh a material, road.js's meshBatch)
-      {const B=meshBatch(),fr=weather(new T.MeshStandardMaterial({color:c0.clone().multiplyScalar(.5),roughness:.65,metalness:.4}),{sat:1.6}),rod=darkMetal;
-       const along=(a,y,c,w,h,d,m)=>hz?B.box(m,w,h,d,cx+a,y,cz+c):B.box(m,d,h,w,cx+c,y,cz+a);   // a box at `a` along its length, `c` across it
-       for(let lv=0;lv<(o.stack||1);lv++){const y0=lv*26,L=len-(lv?2:0),fm=lv?weather(new T.MeshStandardMaterial({color:c1.clone().multiplyScalar(.5),roughness:.65,metalness:.4}),{sat:1.6}):fr;
-         for(const sa of[-1,1])for(const sc of[-1,1])along(sa*(L/2-.6),y0+13,sc*(th/2-.6),1.8,26.4,1.8,fm);          // corner posts
+      //  with lock rods at one end, a blank end panel at the other. Since v134 all of it one mesh in props.js's steel, its
+      //  colours in the vertices (two meshes before, the frame's paint and the rods'), and rust where a box rusts first: the
+      //  feet of its corner posts, the bottom rail, the doors' edges)
+      {const B=propBatch(),rr=rng(propSeed(o)+41),rod=new T.Color(0x14171a),rust=new T.Color(.075,.034,.016),
+         gray=(c,k)=>{const l=c.r*.2126+c.g*.7152+c.b*.0722;return c.clone().lerp(new T.Color(l,l,l),.2).multiplyScalar(k);};
+       const along=(a,y,c,w,h,d,col,op)=>{op=Object.assign({lin:true},op);hz?B.box('s',col,w,h,d,cx+a,y,cz+c,op):B.box('s',col,d,h,w,cx+c,y,cz+a,op);};   // a box at `a` along its length, `c` across it
+       for(let lv=0;lv<(o.stack||1);lv++){const y0=lv*26,L=len-(lv?2:0),fm=gray(lv?c1:c0,.5);
+         for(const sa of[-1,1])for(const sc of[-1,1]){along(sa*(L/2-.6),y0+13,sc*(th/2-.6),1.8,26.4,1.8,fm,{b:.3});          // corner posts
+           const rh=lv?1.5+rr()*3:2.5+rr()*5;along(sa*(L/2-.6),y0+rh/2,sc*(th/2-.6),1.95,rh,1.95,rust,{k:.8+rr()*.5});}       // rust up from each post's foot
          for(const sc of[-1,1]){along(0,y0+25.6,sc*(th/2-.5),L,1.2,1.6,fm);along(0,y0+.8,sc*(th/2-.5),L,1.6,1.6,fm);}   // top and bottom rails
+         for(const sc of[-1,1])for(let k=0,n=1+(rr()*3|0);k<n;k++){const w=3+rr()*9;along((rr()-.5)*(L-w-4),y0+.8,sc*(th/2-.42),w,1.65,1.66,rust,{k:.7+rr()*.5});}   // rust along the bottom rail
          along(L/2+.3,y0+13,0,.8,24,th-3,fm);                                                                        // the doors' end: the two leaves
+         for(const sc of[-1,1])along(L/2+.42,y0+12,sc*(th/2-2.1),.8,20+rr()*4,.9,rust,{k:.75+rr()*.4});along(L/2+.42,y0+1.6,0,.8,1.6,th-4,rust);   // rust along the doors' outer edges and their foot
          along(L/2+.75,y0+13,0,.5,24.4,.5,rod);for(const sc of[-1,1])for(const k of[.2,.36])along(L/2+.85,y0+13,sc*th*k,.45,22,.45,rod);   // their lock rods
          along(-L/2-.3,y0+13,0,.8,24,th-3,fm);}                                                                      // the blank end
-       for(const m of B.flush(scene)){(o.meshes=o.meshes||[]).push(m);}}
+       // (renderOrder 1, since v134: the frame is two or three tenths proud of its box, and at a phone's tier the picture's depth
+       //  has 16 bits, which from a wide view can't tell them apart: whichever is drawn later wins. Drawn after its box, the frame)
+       for(const m of B.flush(scene)){m.renderOrder=1;(o.meshes=o.meshes||[]).push(m);}}
     }else if(o.kind==='wall'){
       own(B=>propWall(B,o,cx,cz,len,th,hz));   // (since v129: cladding with ribs and seams, a footing and a coping, one mesh: props.js)
     }else if(o.kind==='window'){
@@ -678,9 +704,12 @@ function buildWorld(){
     if(L.pole)propLampPole(L,scene);   // (a base, a tapered pole, a hood over the head: props.js)
   }
   if(typeof mistField==='function')mistField(scene,{x0:0,y0:TOP,x1:W,y1:H},lamps,4313);   // (thin ground mist, lit by the lamps it lies under: post.js, since v133)
-  for(let k=0;k<LAMP_POOL;k++){const p=new T.PointLight(0xffffff,0,100,1.4);scene.add(p);lampPool.push(p);}
+  const nPool=typeof lgPoolN==='function'?lgPoolN():LAMP_POOL;   // (two with the baked lamp light, light.js since v134: only the flickering lamp needs a real one)
+  for(let k=0;k<nPool;k++){const p=new T.PointLight(0xffffff,0,100,1.4);scene.add(p);lampPool.push(p);}
   for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);scene.add(m);muzzle.push(m);}
   boomL=new T.PointLight(0xffa050,0,280,1.6);scene.add(boomL);
+  if(typeof lgGrid==='function'){for(const L of LG_EMERG.out)lgEmergHead(L,scene);if(typeof lgEmergGlow==='function')lgEmergGlow(LG_EMERG.out,scene);   // the lamps' light baked, with the battery lights over the depot's and the warehouse's doors that come on when the power's cut (depDark)
+    const G=lgGrid(scene,'out',{x0:0,y0:TOP,x1:W,y1:H},objs,lamps.concat(LG_EMERG.out),4,{moon,hemi});if(G){lgPrep(G,LG_EMERG.out);lgPrewarm(scene);}}   // (both states made now: Depot 9 is always played with its power cut, depot.js's depDark, and until the second round that state was baked as the mission started)
   // (no jeep headlights while the jeep is out: every light, even switched off, costs every pixel)
 }
 
@@ -864,8 +893,9 @@ function lampGlow(L,sc){
   const h=L.h+1,m=new T.Mesh(new T.ConeGeometry(h*.85,h,20,1,true),LAMP_GLOW_MAT.get(L.c));m.position.set(L.x,h/2,L.y);m.renderOrder=2;(sc||scene).add(m);L.glow=m;
 }
 function lampLights(now){   // hand the pooled lights to the lamps nearest the view's centre
-  for(const L of lamps){if(L.glow)L.glow.visible=!L.off&&!L.fire;if(L.flame&&!reduced){const t=now||0;L.flame.scale.set(1+Math.sin(t*9+L.x)*.1,1+Math.sin(t*13.3)*.2+Math.sin(t*5.1)*.09,1+Math.cos(t*7.7)*.1);L.flame.rotation.y=t*1.3;}}   // (a fire's flames flicker: props.js's propFlame)
-  const by=lamps.filter(L=>!L.floor||L.floor===curFloor).map(L=>({L,d:hyp(L.x-camT.x,L.y-camT.z)})).sort((a,b)=>a.d-b.d),edge=by[LAMP_POOL]?by[LAMP_POOL].d:1e9;
+  for(const L of lamps){if(L.glow)L.glow.visible=(!L.off||L.lgBlink)&&!L.fire;if(L.flame&&!reduced){const t=now||0;L.flame.scale.set(1+Math.sin(t*9+L.x)*.1,1+Math.sin(t*13.3)*.2+Math.sin(t*5.1)*.09,1+Math.cos(t*7.7)*.1);L.flame.rotation.y=t*1.3;}}   // (a fire's flames flicker: props.js's propFlame)
+  const lg=scene&&scene.userData.lg&&typeof LG!=='undefined'&&LG.on,n=lampPool.length;   // (a map with its lamps baked, light.js: the pool is only for the lamps that aren't, the fires and a flickering one, and any lamp put on the map after its grid was made: L.lgG marks the baked ones)
+  const by=lamps.filter(L=>(!L.floor||L.floor===curFloor)&&!(lg&&L.lgG&&!L.flick&&!L.fire)).map(L=>({L,d:hyp(L.x-camT.x,L.y-camT.z)})).sort((a,b)=>a.d-b.d),edge=by[n]?by[n].d:1e9;
   lampPool.forEach((p,k)=>{const q=by[k];if(!q){p.intensity=0;return;}const L=q.L;let i=L.off?0:L.i*clamp((edge-q.d)/80,0,1);   /* (off: Level 2's lamps once the power's cut, the data center's front after it) */
     if(L.flick&&!reduced){const f=Math.sin(now*13.1)+Math.sin(now*7.3);if(f>1.85)i*=.3;}
     p.color.setHex(L.c);p.intensity=i*(MAPID==='out'||MAPID==='l1'||MAPID==='l2'?LAMP_K:1);p.distance=L.d;p.position.set(L.x,L.h,L.y);});

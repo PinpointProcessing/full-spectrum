@@ -234,6 +234,7 @@ const STOCKY={head:[1.5,1.5,1.5],neck:[1.3,1,1.3],arm:[1.45,1,1.45],fore:[1.45,1
 //  the size. FIG_LOOK: the realistic body's rim light and the share of its own colour it gives off, so a man still reads against
 //  dark ground at night without glowing)
 const FIG_S=1.15,FIG_INK_ON=false,FIG_INK_W={value:.3},FIG_LOOK={rim:.26,fill:.2};
+const FIG_LG={sky:.45,lamp:1.1,fill:.05};   // (since v134, the lamps' baked light, light.js: a man stands up out of a wall's shade, so the hidden sky takes less off him; a touch more of a pool's light and of his own, where there's a grid, so he's found between the pools)
 let FIG_INK=null;
 function figInk(){   // an ink line round him: the same mesh drawn again, its back faces only, pushed out along its normals
   if(FIG_INK)return FIG_INK;const m=new T.MeshBasicMaterial({color:0x070a0e,side:T.BackSide,skinning:true});
@@ -291,8 +292,9 @@ function figMaterial(L,side,real){
       .replace('#include <color_fragment>','#include <color_fragment>\n  if(abs(vMid-1.)<.5)diffuseColor.rgb=uSkin*vColor;else if(abs(vMid-2.)<.5)diffuseColor.rgb=uTeam*.6;else if(abs(vMid-3.)<.5)diffuseColor.rgb=uHair*vColor;else if(abs(vMid-8.)<.5)diffuseColor.rgb=uCloth*vColor;\n#ifdef USE_MAP\n  diffuseColor.rgb=mix(diffuseColor.rgb,uTeam*(.25+.6*dot(texelColor.rgb,vec3(.33))),fStripe);\n#endif')
       .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n  if(abs(vMid-4.)<.5){roughnessFactor=.36;metalnessFactor=.65;}else if(abs(vMid-5.)<.5){roughnessFactor=.6;}else if(abs(vMid-1.)<.5){roughnessFactor=.58;}else if(vMid>8.5){roughnessFactor=.62;metalnessFactor=.08;}')
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n  {float f=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);totalEmissiveRadiance+=uRim*(f*f*(3.-2.*f))+diffuseColor.rgb*uFill;}\n  if(abs(vMid-2.)<.5)totalEmissiveRadiance+=uTeam*uGlow;if(abs(vMid-7.)<.5)totalEmissiveRadiance+=uLamp;totalEmissiveRadiance+=vec3(uHit);\n#ifdef USE_MAP\n  totalEmissiveRadiance+=uTeam*uGlow*fStripe*.45;\n#endif');
+    if(typeof lgPatch==='function')lgPatch(s,FIG_LG);   // (the lamps' baked light, light.js: since v134)
   };
-  m.customProgramCacheKey=()=>real?'fig2':'fig1';
+  m.customProgramCacheKey=()=>(real?'fig2':'fig1')+(typeof lgKey==='function'?lgKey():'');
   return m;
 }
 

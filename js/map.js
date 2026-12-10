@@ -23,6 +23,7 @@ O('wall',170,260,115,10);O('wall',325,260,125,10);           // north, back door
 O('wall',170,550,90,10);O('wall',360,550,90,10);             // south, roll door 260-360
 O('wall',170,270,10,125);O('window',170,395,10,60);O('wall',170,455,10,95);   // west + window
 O('wall',440,270,10,110);O('window',440,380,10,40);O('wall',440,420,10,30);O('wall',440,500,10,50); // east + window, door 450-500
+for(const o of objs)if(o.kind==='wall'||o.kind==='window')o.clad='wh';   // (since v134: each building its own cladding, props.js's WALL_CLAD)
 O('crate',258,470,30,14);O('crate',332,470,30,14);O('crate',210,505,24,14);O('crate',386,505,24,14);
 O('crate',300,382,20,20);O('rack',205,300,80,14);O('rack',335,300,80,14);
 O('container',40,700,104,34,{col:'#2e5759',tag:'TCNU 4410'});
@@ -160,6 +161,7 @@ if(DEPOT){
   O('wall',60,-670,10,190);                                                              // west
   O('wall',710,-670,10,90);O('wall',710,-540,10,60);                                     // east, its door -580 to -540
   O('wall',440,-670,10,70);O('wall',440,-555,10,75);                                     // the partition, its gap -600 to -555
+  for(const o of objs)if(o.kind==='wall'&&!o.clad&&o.y<=-470&&o.y>=-680&&o.x>=60&&o.x<=720)o.clad='dep';
   for(const[i,n]of['casing','motors','guidance','warheads'].entries())O('machine',95+i*82,-652,52,36,{name:n});   // the line's stations
   O('conveyor',88,-612,342,10);                                                          // the belt in front of them (half cover)
   O('mrack',110,-532,120,14);O('mrack',270,-532,120,14);                                 // finished missiles on their cradles

@@ -345,6 +345,7 @@ function openEast(st){
   const g=O.find(o=>o.eastGate);if(g){O.splice(O.indexOf(g),1);EAST.gate=g;eastShow(g,false);}   // (the east fence's piece across the road)
   for(const o of EAST.objs)if(!O.includes(o))O.push(o);
   for(const l of EAST.lamps)if(!L.includes(l))L.push(l);
+  if(typeof lgRegrid==='function')lgRegrid(sc,{x0:0,y0:TOP,x1:EXT.x1,y1:H},O,L.concat(LG_EMERG.out));   // (since v134: the big map's light grid made again over the wider map, light.js, so the road's lamps are baked like the rest and not left to the two pooled lights)
   if(live){EAST_X=EXT.x1;rebuildNav();VB.x1=EXT.x1;}else{st.x1=EXT.x1;st.vb.x1=EXT.x1;}
   canalEnd(true);beyondCut(true);   // (the old map's canal stops at the shore now: it spills into the bay; the ground beyond the old map cut away over the water)
   if(!road)road={open:true,talked:false,intro:null,guide:null};road.open=true;
@@ -368,6 +369,7 @@ function closeEast(){   // (a new game, a Retry, another level: reset, once the 
   if(EAST.gate){if(!objs.includes(EAST.gate))objs.push(EAST.gate);eastShow(EAST.gate,true);}
   centiHide();canalEnd(false);beyondCut(false);camShift=0;
   EAST_X=W;if(was)rebuildNav();
+  if(was&&typeof lgRegrid==='function'){const G=lgRegrid(scene,{x0:0,y0:TOP,x1:W,y1:H},objs,lamps.concat(LG_EMERG.out));if(G)lgPrep(G,LG_EMERG.out);}   // (the light grid back to the old map, with Depot 9's dark state made ahead again: scene.js's buildWorld)
   if(EAST.dirty){paintEast(EAST.tex.image.getContext('2d'),EAST.rc.getContext('2d'),1.5);EAST.tex.needsUpdate=true;EAST.dirty=false;}   // (clean ground for the next game)
 }
 function resetRoad(){closeEast();road=null;hqStaff=[];hqCrew=[];aarCrew=[];}   // (state.js's reset; the HQ's people: base.js)

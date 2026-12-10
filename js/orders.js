@@ -208,10 +208,10 @@ function drawOrders(now){
     ox.setLineDash([5,7]);ox.lineDashOffset=-now*8;ox.strokeStyle=`rgba(${hot?'255,207,74':'94,224,142'},.32)`;ox.lineWidth=1.1;ox.stroke();ox.setLineDash([]);
   }
   const m=!breach&&breachSpot();   // the BREACH marker at the doorway near the selected soldiers
-  if(m){const p=(Math.sin(now*4)+1)/2;toSBack=false;gPath(m.mx,m.my,12+p*3);if(!toSBack){ox.strokeStyle='rgba(255,207,74,.9)';ox.lineWidth=2;ox.setLineDash([5,4]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);const[lx,ly]=toS(m.mx-m.door.n[0]*26,m.my-m.door.n[1]*26,2);label(shutDoorAt(m.door)?'BREACH · KICK IT IN':'BREACH '+(m.room.name==='the warehouse'?'WAREHOUSE':'ROOM'),lx,ly,'#ffcf4a',10,700);}}
+  if(m){const p=(Math.sin(now*4)+1)/2;toSBack=false;gPath(m.mx,m.my,12+p*3);if(!toSBack){ox.strokeStyle='rgba(255,207,74,.9)';ox.lineWidth=2;ox.setLineDash([5,4]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);const[lx,ly]=toS(m.mx-m.door.n[0]*26,m.my-m.door.n[1]*26,2);pillAt(shutDoorAt(m.door)?'BREACH · KICK IT IN':'BREACH '+(m.room.name==='the warehouse'?'WAREHOUSE':'ROOM'),lx,ly,'#ffcf4a');}}
   const b=breach;if(!b)return;
   toSBack=false;const r=b.room,c=[[r.x0,r.y0],[r.x1,r.y0],[r.x1,r.y1],[r.x0,r.y1]].map(([x,y])=>toS(x,y,.4));if(toSBack)return;
   ox.beginPath();ox.moveTo(...c[0]);for(const p of c)ox.lineTo(...p);ox.closePath();ox.setLineDash([8,6]);ox.lineDashOffset=-now*12;ox.strokeStyle='rgba(255,207,74,.85)';ox.lineWidth=2;ox.stroke();ox.setLineDash([]);
-  const[lx,ly]=toS((r.x0+r.x1)/2,(r.y0+r.y1)/2,.4);label(b.phase==='stack'?(b.kick?'BREACH · KICKING IT IN':'BREACH · STACKING UP'):'BREACH!',lx,ly,'#ffcf4a',11,700);
+  const[lx,ly]=toS((r.x0+r.x1)/2,(r.y0+r.y1)/2,.4);pillAt(b.phase==='stack'?(b.kick?'BREACH · KICKING IT IN':'BREACH · STACKING UP'):'BREACH!',lx,ly,'#ffcf4a');
   if(b.phase==='stack')for(const s of b.stack){gPath(s.x,s.y,6);ox.strokeStyle='rgba(255,207,74,.8)';ox.lineWidth=1.5;ox.stroke();}
 }

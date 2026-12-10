@@ -47,7 +47,7 @@ function manTick(){
 function drawGunMark(now){
   if(MAPID!=='out'||gunMan()||!players.some(p=>alive(p)&&hyp(p.x-PBOX.gun.x,p.y-PBOX.gun.y)<300))return;
   const g=PBOX.gun,p=(Math.sin(now*3)+1)/2;gPath(g.x,g.y,12);ox.strokeStyle=`rgba(127,224,138,${(.5+p*.4).toFixed(2)})`;ox.lineWidth=2;ox.setLineDash([5,4]);ox.stroke();ox.setLineDash([]);
-  toSBack=false;const[lx,ly]=toS(g.x,g.y,20);if(!toSBack)label('MAN THE GUN',lx,ly-6,C.good,9,700);
+  toSBack=false;const[lx,ly]=toS(g.x,g.y,20);if(!toSBack)pillAt('MAN THE GUN',lx,ly-6,C.good);
 }
 function mgGunner(id,x,y){
   const u=hostile(id,x,y,{name:'Gunner',gunner:true,post:true});
@@ -284,13 +284,16 @@ const towerMan=()=>units.find(u=>u.onTower&&!u.dead&&!u.downed)||null;
 // players knows the sniper tower is there"): big and red from the start, alerted or not, as far as he sees and cut off where
 // the buildings and containers block his view (the sight grid, sightBlk); it turns with him and goes when he's down. In 3D on
 // the ground, so it's there zoomed in too (on the overlay, a cone this size often has corners behind the camera)
-const NEST_N=48;
+const NEST_N=48;let NEST_FADE=null;   // (since v134: the fill fades out from him, a little picture along the cone's length, alphaMap; .35 at its far end)
+function nestFade(){if(NEST_FADE)return NEST_FADE;const n=64,d=new Uint8Array(n*4);for(let i=0;i<n;i++){const t=i/(n-1),v=Math.round(255*(1-.65*t*t*(3-2*t)));d.set([v,v,v,255],i*4);}
+  NEST_FADE=new T.DataTexture(d,n,1,T.RGBAFormat);NEST_FADE.magFilter=NEST_FADE.minFilter=T.LinearFilter;NEST_FADE.needsUpdate=true;return NEST_FADE;}
 function addSniperCone(u){
   const g=new T.Group(),fg=new T.BufferGeometry(),lg=new T.BufferGeometry(),idx=[];
   for(let i=1;i<=NEST_N;i++)idx.push(0,i,i+1);
   fg.setAttribute('position',new T.BufferAttribute(new Float32Array((NEST_N+2)*3),3));fg.setIndex(idx);
+  {const uv=new Float32Array((NEST_N+2)*2);for(let i=0;i<NEST_N+2;i++)uv.set([i?1:0,.5],i*2);fg.setAttribute('uv',new T.BufferAttribute(uv,2));}   // (0 at him, 1 along the edge: the fade; re-set as it's cut, sniperConePose)
   lg.setAttribute('position',new T.BufferAttribute(new Float32Array((NEST_N+2)*3),3));
-  const fill=new T.Mesh(fg,new T.MeshBasicMaterial({color:0xff2414,transparent:true,opacity:.2,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
+  const fill=new T.Mesh(fg,new T.MeshBasicMaterial({color:0xff2414,transparent:true,opacity:.2,alphaMap:nestFade(),depthWrite:false,side:T.DoubleSide,toneMapped:false}));
   const edge=new T.LineLoop(lg,new T.LineBasicMaterial({color:0xff5040,transparent:true,opacity:.85,depthWrite:false,toneMapped:false}));
   fill.renderOrder=2;edge.renderOrder=3;fill.frustumCulled=edge.frustumCulled=false;g.add(fill,edge);scene.add(g);
   u.cone=g;u.coneAng=null;u.coneT=-1;sniperConePose(u);
@@ -298,15 +301,15 @@ function addSniperCone(u){
 function sniperConePose(u){
   const g=u.cone;if(!g)return;
   if(u.dead||beaten(u)){g.visible=false;return;}
-  g.visible=true;const[fill,edge]=g.children;fill.material.opacity=.085+.04*(Math.sin(simT*2.4)+1)/2+(u.alerted?.05:0);   // (fainter since v127: with the guards' cones it turned the screen red; its edge and SNIPER NEST still mark it)
+  g.visible=true;const[fill,edge]=g.children;fill.material.opacity=.09+.025*(Math.sin(simT*2.4)+1)/2+(u.alerted?.03:0);   // (since v134 fading out along its length, nestFade: .1 at him, a third of that at its end, its edge as before; fainter since v127: with the guards' cones it turned the screen red; its edge and SNIPER NEST still mark it)
   if(u.coneAng!==null&&Math.abs(u.ang-u.coneAng)<.01&&simT-u.coneT<.5)return;   // (re-cut when he turns, and twice a second: a Defender's wall)
   u.coneAng=u.ang;u.coneT=simT;
-  const{r:R,cone:A}=eyeOf(u),fp=fill.geometry.attributes.position,lp=edge.geometry.attributes.position,set=(i,x,y)=>{fp.setXYZ(i,x,1.2,y);lp.setXYZ(i,x,1.6,y);};
+  const{r:R,cone:A}=eyeOf(u),fp=fill.geometry.attributes.position,fu=fill.geometry.attributes.uv,lp=edge.geometry.attributes.position,set=(i,x,y)=>{fp.setXYZ(i,x,1.2,y);lp.setXYZ(i,x,1.6,y);if(fu)fu.setX(i,i?Math.min(1,hyp(x-u.x,y-u.y)/R):0);};
   set(0,u.x,u.y);
   for(let i=0;i<=NEST_N;i++){const a=u.ang-A+2*A*i/NEST_N,dx=Math.cos(a),dy=Math.sin(a);let r=14;
     for(;r<R;r+=8){const x=u.x+dx*r,y=u.y+dy*r,gx=Math.floor(x/CS),gy=Math.floor((y-TOP)/CS);if(gx<0||gy<0||gx>=GW||gy>=GH||sightBlk[gy*GW+gx])break;}
     r=Math.min(r,R);set(i+1,u.x+dx*r,u.y+dy*r);}
-  fp.needsUpdate=lp.needsUpdate=true;fill.geometry.computeBoundingSphere();
+  fp.needsUpdate=lp.needsUpdate=true;if(fu)fu.needsUpdate=true;fill.geometry.computeBoundingSphere();
 }
 function enemyDown(e){   // from damage() and silentKill(): the sniper's rifle stays up the tower
   if(e.weapon!=='sniper'||!e.onTower)return;
@@ -350,12 +353,12 @@ function towerTick(dt){
 }
 // CLIMB at the ladder once the tower's free and a soldier's near; the sniper's rifle floating over the platform
 function drawTower(now){
-  {const s=enemies.find(e=>e.onTower&&!beaten(e));if(s){toSBack=false;const[lx,ly]=toS(TOWER.x,TOWER.y,TOWER.elev+28);if(!toSBack)label('SNIPER NEST',lx,ly,'#ff6a55',10,800);}}   // (Bryan, after v101: make sure they know it's there)
+  {const s=enemies.find(e=>e.onTower&&!beaten(e));if(s){toSBack=false;const[lx,ly]=toS(TOWER.x,TOWER.y,TOWER.elev+28);if(!toSBack)pillAt('SNIPER NEST',lx,ly,'#ff6a55');}}   // (Bryan, after v101: make sure they know it's there)
   for(const p of pickups)if(p.mesh){p.mesh.rotation.y=now*1.6;p.mesh.position.y=TOWER.elev+10+Math.sin(now*2.2)*1.4;
-    toSBack=false;const[lx,ly]=toS(p.x,p.y,TOWER.elev+20);if(!toSBack&&players.some(q=>alive(q)&&hyp(q.x-p.x,q.y-p.y)<420))label('SNIPER RIFLE',lx,ly,'#9fe8a0',9,700);}
+    toSBack=false;const[lx,ly]=toS(p.x,p.y,TOWER.elev+20);if(!toSBack&&players.some(q=>alive(q)&&hyp(q.x-p.x,q.y-p.y)<420))pillAt('SNIPER RIFLE',lx,ly,'#9fe8a0');}
   if(towerMan()||enemies.some(e=>e.onTower&&!beaten(e))||!players.some(p=>alive(p)&&hyp(p.x-TOWER.x,p.y-TOWER.y)<300))return;
   const L=TOWER.ladder,k=(Math.sin(now*3)+1)/2;gPath(L.x,L.y,9);ox.strokeStyle=`rgba(127,224,138,${(.5+k*.4).toFixed(2)})`;ox.lineWidth=2;ox.setLineDash([4,3]);ox.stroke();ox.setLineDash([]);
-  toSBack=false;const[lx,ly]=toS(L.x,L.y,8);if(!toSBack)label('CLIMB',lx,ly+14,C.good,9,700);
+  toSBack=false;const[lx,ly]=toS(L.x,L.y,8);if(!toSBack)pillAt('CLIMB',lx,ly+14,C.good);
 }
 
 /* ---------- demolition charges ---------- */
@@ -527,7 +530,7 @@ function drawLastFoes(now){
     toSBack=false;const[sx,sy]=toS(e.x,e.y,6);
     if(!toSBack&&sx>18&&sy>18&&sx<cw-18&&sy<ch-18){   // on screen: a pulsing ring (the label already says where a seen one is)
       gPath(e.x,e.y,12+pulse*3);ox.strokeStyle=`rgba(255,80,60,${(.6+pulse*.4).toFixed(2)})`;ox.lineWidth=2;ox.setLineDash(e.vis?[]:[4,3]);ox.stroke();ox.setLineDash([]);
-      if(!e.vis){const[lx,ly]=toS(e.x,e.y,22);label('HOSTILE',lx,ly,'#ff6a50',9,700);}
+      if(!e.vis){const[lx,ly]=toS(e.x,e.y,22);pillAt('HOSTILE',lx,ly,'#ff6a50');}
       continue;
     }
     // off screen: which way he is, from the middle of the view (a step towards him stays in front of the camera)
@@ -536,7 +539,7 @@ function drawLastFoes(now){
     const m=30,k=Math.min((vx>0?cw-m-mx:mx-m)/Math.abs(vx||1e-6),(vy>0?ch-m-my:my-m)/Math.abs(vy||1e-6)),px=mx+vx*k,py=my+vy*k,a=Math.atan2(vy,vx);
     ox.save();ox.translate(px,py);ox.rotate(a);ox.beginPath();ox.moveTo(11,0);ox.lineTo(-7,-8);ox.lineTo(-3,0);ox.lineTo(-7,8);ox.closePath();
     ox.fillStyle=`rgba(255,80,60,${(.7+pulse*.3).toFixed(2)})`;ox.fill();ox.lineWidth=1.5;ox.strokeStyle='rgba(0,0,0,.6)';ox.stroke();ox.restore();
-    label(`${Math.round(hyp(e.x-camT.x,e.y-camT.z)/10)} m`,px-vx*20,py-vy*20,'#ff8a70',9,700);
+    pillAt(`${Math.round(hyp(e.x-camT.x,e.y-camT.z)/10)} m`,px-vx*20,py-vy*20,'#ff8a70');
   }
 }
 /* the way to the objective (Bryan, after v124: "Can there be a green arrow on the side of the map, subtle, point to the
@@ -565,7 +568,7 @@ function drawObjArrow(now){
   const al=.42+ping*.5+(ping?Math.sin(now*6)*.08:0),s=1+ping*.35;
   ox.save();ox.translate(px,py);ox.rotate(a);ox.scale(s,s);ox.beginPath();ox.moveTo(10,0);ox.lineTo(-6,-7);ox.lineTo(-2.5,0);ox.lineTo(-6,7);ox.closePath();
   ox.fillStyle=`rgba(110,230,140,${al.toFixed(2)})`;ox.fill();ox.lineWidth=1.2;ox.strokeStyle=`rgba(0,0,0,${(al*.8).toFixed(2)})`;ox.stroke();ox.restore();
-  if(ping)label(`${t.n} · ${Math.round(d/10)} m`,px-vx*24,py-vy*24,`rgba(140,240,165,${Math.min(1,ping*1.5).toFixed(2)})`,9,700);
+  if(ping){ox.globalAlpha=Math.min(1,ping*1.5);pillAt(`${t.n} · ${Math.round(d/10)} m`,px-vx*24,py-vy*24,'#8cf0a5');ox.globalAlpha=1;}   // (a pill since v134, fading with the ping)
 }
 function drawMission(rdt,now){
   if(MAPID==='dd'){drawDDay(now);return;}   // (dday.js)
@@ -573,18 +576,18 @@ function drawMission(rdt,now){
   if(MAPID==='out'){drawLastFoes(now);drawTower(now);}drawL1(now);drawL2(now);c4Draw(now);depDraw(now);if(typeof drawL4==='function')drawL4(now);if(typeof drawGrates==='function')drawGrates(now);drawMonsters(now);drawHQ(now);drawGather(now);drawActs(now);drawOffice(now);   // (the last three: interior.js, office.js)
   const pulse=(Math.sin(now*9)+1)/2,slow=(Math.sin(now*3)+1)/2;
   // objective markers: the tanks while they're the target, the panel once it works
-  const mark=(x,y,r,text,col)=>{gPath(x,y,r+slow*4);ox.strokeStyle=col;ox.lineWidth=2;ox.setLineDash([5,5]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(x,y+r,6);label(text,lx,ly,col,9,700);};
+  const mark=(x,y,r,text,col)=>{gPath(x,y,r+slow*4);ox.strokeStyle=col;ox.lineWidth=2;ox.setLineDash([5,5]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(x,y+r,6);pillAt(text,lx,ly,col);};
   if(obj===2)for(const o of objs)if(o.kind==='tank'&&!o.burst)mark(o.x+o.w/2,o.y+o.h/2,o.w/2+6,'DESTROY','#ffcf4a');
   if(obj===4)mark(PANEL.x,PANEL.y,14,'BIO SCANNER','#5fe08e');
   // charges: planting progress, then a countdown on the charge itself
   for(const u of players)if(u.plant&&!u.path.length&&alive(u)){gPath(u.x,u.y,14,-Math.PI/2,-Math.PI/2+u.plant.prog/CHARGE.plant*TAU);ox.strokeStyle='#ffcf4a';ox.lineWidth=2.4;ox.stroke();}
-  for(const c of charges){const left=Math.max(0,c.at-simT),[sx,sy]=toS(c.x,c.y,4);ox.fillStyle=pulse>.5?'#ff3b2a':'#7a1510';ox.beginPath();ox.arc(sx,sy,4,0,TAU);ox.fill();label(left.toFixed(1),sx,sy-12,'#ff6a50',10,700);gPath(c.x,c.y,100);ox.strokeStyle='rgba(255,70,50,.35)';ox.setLineDash([4,6]);ox.lineWidth=1.2;ox.stroke();ox.setLineDash([]);}
+  for(const c of charges){const left=Math.max(0,c.at-simT),[sx,sy]=toS(c.x,c.y,4);ox.fillStyle=pulse>.5?'#ff3b2a':'#7a1510';ox.beginPath();ox.arc(sx,sy,4,0,TAU);ox.fill();pillAt(left.toFixed(1),sx,sy-12,'#ff6a50');gPath(c.x,c.y,100);ox.strokeStyle='rgba(255,70,50,.35)';ox.setLineDash([4,6]);ox.lineWidth=1.2;ox.stroke();ox.setLineDash([]);}
   // RPG gunners taking aim: a red reticle where they're aiming (always shown, so you can react)
   for(const e of enemies){
     if(e.dead||!e.aimAt||!e.rpg)continue;
     const a=e.aimAt;gPath(a.x,a.y,RPG.blast);ox.fillStyle=`rgba(255,40,30,${(.08+pulse*.12).toFixed(3)})`;ox.fill();
     ox.strokeStyle=`rgba(255,70,50,${(.6+pulse*.4).toFixed(2)})`;ox.lineWidth=2;ox.setLineDash([6,5]);ox.stroke();ox.setLineDash([]);
-    const[rx,ry]=toS(a.x,a.y);label('RPG',rx,ry,'#ff5040',11,700);
+    const[rx,ry]=toS(a.x,a.y);pillAt('RPG',rx,ry,'#ff5040');
     if(e.vis){ox.strokeStyle='rgba(255,60,40,.55)';ox.lineWidth=1.2;ox.setLineDash([3,4]);ox.beginPath();ox.moveTo(...toS(e.x,e.y,14));ox.lineTo(...toS(a.x,a.y,2));ox.stroke();ox.setLineDash([]);}
   }
   for(const r of rockets){

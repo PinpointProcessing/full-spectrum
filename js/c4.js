@@ -7,7 +7,7 @@
 const C4={plant:3,fuse:8,away:110,R:70,D:130};
 let c4s=[];
 function c4Site(o){
-  ACTS.push({id:o.id,map:o.map,x:o.x,y:o.y,r:o.r||18,standY:o.standY||0,solo:true,secs:C4.plant,col:'#ff7a5a',c4:o,
+  ACTS.push({id:o.id,map:o.map,x:o.x,y:o.y,r:o.r||18,standY:o.standY||0,solo:true,secs:C4.plant,col:'#ff7a5a',c4:o,head:o.head,headCol:o.headCol,short:o.short,   // (head, short: one pill for two names, interior.js's drawActs)
     get label(){return o.label||'PLANT C4';},
     avail:()=>!o.done&&!c4s.some(c=>c.site===o)&&(!o.avail||o.avail()),
     act:u=>c4Set(u,o)});
@@ -49,7 +49,7 @@ function c4Draw(now){   // the charge's light and its count, and its blast's rea
   for(const c of c4s){
     if(c.site.map!==MAPID)continue;const[sx,sy]=toS(c.x,c.y,4);if(toSBack)continue;
     ox.fillStyle=pulse>.5?'#ff3b2a':'#7a1510';ox.beginPath();ox.arc(sx,sy,4,0,TAU);ox.fill();
-    label(c.at===Infinity?'C4 · ARMED':`C4 · ${Math.max(0,c.at-simT).toFixed(1)}`,sx,sy-12,'#ff6a50',10,700);
+    pillAt(c.at===Infinity?'C4 · ARMED':`C4 · ${Math.max(0,c.at-simT).toFixed(1)}`,sx,sy-12,'#ff6a50');
     if(c.at!==Infinity){gPath(c.x,c.y,C4.R);ox.strokeStyle='rgba(255,70,50,.4)';ox.setLineDash([4,6]);ox.lineWidth=1.3;ox.stroke();ox.setLineDash([]);}
   }
 }
