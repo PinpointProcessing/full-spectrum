@@ -17,6 +17,23 @@ function unitAtScreen(sx,sy,activeOnly){
     if(d<lim&&d<bd){bd=d;best=u;}}
   return best;
 }
+// v136 (Bryan, after Version 174, asked whether a tap on one of his men standing against a box should still pick that man or
+// move them: "yes let me do the group"): with two or more selected, a tap on one of them who stands against a thing (within
+// TAP_NEAR of it, as combat.js's tapAssign stands men against one) is a tap on that thing where he stands. It gives the tap
+// tapAssign is handed: that thing, the side of it he's on, and the place along it where he stands (the finger is on him: the
+// ray past him meets the thing far along it when the side is seen edge-on). The thing: the one the ray meets behind him if he
+// stands against it, else the nearest he stands against (a low one the ray passes over, or one gone see-through in front of
+// him). Not a fuel tank or an explosive barrel (a tap on one is an order to shoot it), and not a man at a post (on a gun or the
+// tower, or on his way up). Null when he stands in the open: the tap still picks just him (v116's rule)
+function tapManAt(pu,sx,sy){
+  if(!pu||pu.downed||pu.onGun||pu.onTower||pu.climb||pu.manGo||pu.climbGo||!sel.includes(pu)||sel.filter(u=>alive(u)&&!u.inVeh).length<2||MAPID==='dd')return null;
+  const at=o=>tapThing(o)&&!o.explosive&&o.kind!=='tank'&&rectDist(pu.x,pu.y,o)<=TAP_NEAR;
+  const tg=tapTarget(sx,sy);let T=tg.obj&&at(tg.obj)?tg.obj:null;
+  if(!T){let bd=1e9;for(const o of objs){if(!at(o))continue;const d=rectDist(pu.x,pu.y,o);if(d<bd){bd=d;T=o;}}}
+  if(!T)return null;
+  const S=tapSideOf(T,pu.x,pu.y)[0],a=clamp(tapAlong(T,S,pu.x,pu.y),0,tapLen(T,S)),h=tapPt(T,S,a,0),p=tapPt(T,S,a,ROW_OUT);
+  return{x:p.x,y:p.y,obj:T,face:S,hx:h.x,hy:h.y,man:pu};
+}
 const noOrders=()=>!!landing||(MAPID==='dd'&&typeof ddBusy==='function'&&ddBusy())||(typeof l4Busy==='function'&&l4Busy())||(typeof heliBusy==='function'&&heliBusy())||(typeof endingBusy==='function'&&endingBusy())||(MAPID==='l1'&&l1&&l1.away!=null)||(MAPID==='l2'&&(!!l2.land||l2.away!=null));   // in the dinghy coming in, the helicopter, or the boat going out
 function enemyAtScreen(sx,sy){
   let best=null,bd=26;
@@ -352,8 +369,13 @@ function tap(sx,sy){
       return;
     }
     // Bryan: with several selected, tapping one of them picks just him, like tapping his card (the cards on show stay);
-    // tapping him again goes back to the group. Anyone else: his fire team, as before
+    // tapping him again goes back to the group. Anyone else: his fire team, as before. Since v136 not one standing against
+    // a thing: that tap moves the group there (tapManAt); his card, or holding him, still picks him
     if(MAPID==='dd'){if(pu.team!==dd.active||sel.length<2||!sel.includes(pu))selectTeam(pu.team);preview=null;return;}   // (D-Day: a tap on a man is always his whole squad, never just him: ddplay.js)
+    {const mt=tapManAt(pu,sx,sy);if(mt){   // he stands against a thing: the group goes against it where he is (since v136, above), before anything else under the finger (a hostile beside him, a thing to use)
+      if(performance.now()-fireOrderAt<1200)return;   // (as for any move: not a second tap right after a suppress or a throw)
+      const as=tapAssign(sel.filter(u=>!u.inVeh),mt);if(!as.length){banner('Can’t get there.');preview=null;return;}
+      preview={x:as.at.x,y:as.at.y,as,sx,sy,wx,wy};return;}}   // (the ghosts first, as for any group move: a second tap on him, or on the marker, sends them)
     if(sel.length>1&&sel.includes(pu)){select([pu]);preview=null;mode=null;return;}
     if(sel.length===1&&sel[0]===pu&&cardGroup.filter(alive).length>1){select(cardGroup.filter(alive));preview=null;mode=null;return;}
     selectTeam(pu.team);return;

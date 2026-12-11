@@ -508,7 +508,8 @@ function routeFromTrail(u,trail){
   return{u,path:pts,x:end.x,y:end.y,cov:isCovered(end,th)};
 }
 function commit(as){if(as&&as[0]&&!chatMove(as)&&Math.random()<.3)say(as[0].u,'ack_move');   // (a group move: often the lead calls his partner instead: chatter.js)
-  for(const a of as){a.u.path=a.path;a.u.lastOrder=simT;a.u.supT=null;a.u.exposeT=0;a.u.watch=null;a.u.ret=null;}   // (a move ends a Watch: orders.js; and any way back to the group, below)
+  for(const a of as){a.u.path=a.path;a.u.lastOrder=simT;a.u.supT=null;a.u.exposeT=0;a.u.watch=null;a.u.ret=null;   // (a move ends a Watch: orders.js; and any way back to the group, below)
+    a.u.spotGo=a.path.length?a.path[a.path.length-1]:null;if(!a.path.length)a.u.spotT=simT;}   // (the spot he's sent to: he holds it DASH.order s once he's there, playerThink)
 }
 
 /* ---------- back to the group after a job (Bryan, after v91: "any time a unit does an action, they run back to the group if
@@ -1257,12 +1258,14 @@ function enemyThink(e){
    heavy cover and cover from every hostile in sight breaking ties, out to DASH.r by the way there, not one that puts him
    within 10 m of a man shooting at him or 6 m of any hostile. Pinned or not (pinned, he goes at the pinned crawl), at a run
    whatever the gait button says (carrying a man or a part, at a walk), "Moving to cover" over him and now and then "Moving!"
-   (chatter.js's movingcov). Not within DASH.order s of an order of yours, and not while he's doing something you gave him:
+   (chatter.js's movingcov). Not within DASH.order s of an order of yours, nor of getting to the spot a move of yours sent him
+   to (v136, Bryan, after Version 174: "hold for 3 seconds". It was 1.5 s from the order: under fire, 199 of 237 men sent to a
+   red ghost ran from it, and one who walked further than that ran the moment he got there), and not while he's doing something you gave him:
    suppressing, a job (a zip tie, a thing to use, a throw or a rocket, a takedown, a silent shot, a door, a skill, the gun or
    the tower on his way), and a revive or a medic kit unless he's pinned (then he can't do it anyway); not while hidden, on
    the gun or the tower, in a breach or just after a throw (as before). Monsters don't shoot: nobody runs from them. Not shot
    at, only seen by a hostile who's alerted, he still shifts to full cover close by after ~2 s (below, as before). */
-const DASH={r:250,order:1.5,recent:2,near:100,crowd:60};
+const DASH={r:250,order:3,recent:2,near:100,crowd:60};
 const shootersOf=p=>enemies.filter(e=>!beaten(e)&&!e.mon&&e.target===p&&simT-(e.shotAtT??-99)<DASH.recent);
 const helperOf=d=>{const hs=players.filter(o=>alive(o)&&!o.path.length&&!o.inVeh&&!o.carry&&hyp(o.x-d.x,o.y-d.y)<24&&o.sup<=PINNED);return hs.find(o=>isCls(o,'medic'))||hs[0]||null;};   // who's getting a downed man up (update, below)
 const gettingUp=p=>players.some(d=>d!==p&&d.downed&&!d.dead&&!d.critical&&!d.carriedBy&&!d.offMap&&helperOf(d)===p);   // (he's the one getting a downed man up; figure.js has its own reviving() for the pose)
@@ -1296,14 +1299,14 @@ function dashToCover(p,sh){
 }
 function playerThink(p){
   if(!alive(p)||p.path.length||p.inVeh||p.onTower||p.climb||p.onGun||!caught(p)||p.supT||(breach&&breach.team.includes(p))||simT-(p.nadeT??-99)<6||onJob(p)){p.exposeT=0;return;}   // a soldier suppressing holds his spot, and one who's just thrown a grenade stays put (Bryan: those orders mustn't move them)
-  const sh=simT-p.lastOrder>=DASH.order?shootersOf(p):[];   // shot at, with nothing between him and the man shooting: he runs for it
+  const sh=simT-Math.max(p.lastOrder,p.spotT??-99)>=DASH.order?shootersOf(p):[];   // shot at, with nothing between him and the man shooting: he runs for it (spotT: when he got to the spot a move of yours sent him to, commit)
   if(sh.length&&sh.some(e=>{const L=fireLine(e,p);return!!L&&shotCover(L)===0;})&&dashToCover(p,sh))return;   // (shotCover: leaned out to fire he's at half cover, as the shot itself has it; v135: judged at his feet, a man who leaned out round a corner was "in the open" and ran)
   if(p.sup>0.65){p.exposeT=0;return;}   // (pinned, and not shot at in the open: he keeps his head down where he is)
   if(simT-p.lastOrder<4)return;
   const vis=enemies.filter(e=>!e.dead&&!e.dormant&&e.alerted&&hyp(e.x-p.x,e.y-p.y)<=380&&los(p.x,p.y,e.x,e.y));
   const exposed=vis.some(e=>coverAt(p.x,p.y,e.x,e.y)===0);
   p.exposeT=exposed?p.exposeT+.4:0;
-  if(p.exposeT<2)return;
+  if(p.exposeT<2||simT-(p.spotT??-99)<DASH.order)return;   // (v136: and not until he's held the spot you sent him to DASH.order s)
   const th=vis.map(e=>({x:e.x,y:e.y}));
   const others=players.filter(o=>o!==p&&!o.dead).map(destOf);
   let best=null,bs=-1e9;
@@ -1339,7 +1342,7 @@ function updateUnit(u,dt){
     const p=u.path[0],dx=p.x-u.x,dy=p.y-u.y,d=hyp(dx,dy);
     const sz=slowAt(u.x,u.y),held=doorWait(u,p,dt),sp=held?0:(u.veh?GJEEP.speed:u.crawl?CRAWL_SPEED:vd<VAULT_HALF?VAULT_SPEED:u.side==='P'?(u.gait==='sneak'?SNEAK_SPEED:RUN_SPEED):u.mon?(u.monSpd||(u.mon==='boss'?BOSS.walk:HOUND.run)):u.dog?(u.alerted?DOG.run:DOG.walk):u.alerted?46:26)*   // an unaware patrol strolls
       (u.sup>0.65?0.7:1)*(sz?sz.k:1)*(u.spdK||1)*dt;   // the broken rail bridge is slow going; the sewer pipe is a crawl
-    if(held){}else if(d<=sp){u.x=p.x;u.y=p.y;u.path.shift();}else{u.x+=dx/d*sp;u.y+=dy/d*sp;}   // (held: opening a door in his way, orders.js)
+    if(held){}else if(d<=sp){u.x=p.x;u.y=p.y;u.path.shift();if(!u.path.length&&u.spotGo){if(hyp(u.x-u.spotGo.x,u.y-u.spotGo.y)<1)u.spotT=simT;u.spotGo=null;}}else{u.x+=dx/d*sp;u.y+=dy/d*sp;}   // (held: opening a door in his way, orders.js; spotT: he's at the spot a move of yours sent him to, playerThink)
     if(u.veh)u.ang=turn(u.ang,Math.atan2(dy,dx),dt*3);   // the jeep swings round
     else if(simT-u.aimT>0.8&&d>0.5)u.ang=turn(u.ang,Math.atan2(dy,dx),dt*8);
   }else if(simT-u.aimT>2){

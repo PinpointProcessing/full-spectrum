@@ -25,7 +25,7 @@ function ADV(){
     let sx=0,sy=0,el=null;const r=ov.getBoundingClientRect();
     for(let k=0;k<40;k++){sx=12+Math.round(rnd()*(cw-24));sy=12+Math.round(rnd()*(ch-24));el=document.elementFromPoint(r.left+sx,r.top+sy);if(el===ov)break;}
     if(el!==ov)return{why:'hud'};
-    const k=PL.cast(sx,sy);if(!isFinite(k.x)||!isFinite(k.y))return{why:'sky'};c.sx=sx;c.sy=sy;
+    const k=PL.cast(sx,sy);if(!isFinite(k.x)||!isFinite(k.y))return{why:'sky'};c.sx=sx;c.sy=sy;c.man=PL.manAt(sx,sy);   // (v136: on one of the picked men: v135-place.js's PL.manAt)
     const T=k.o,ti=T?objs.indexOf(T):-1;let it=null,cat='ground';
     if(T){if(T.door||T.disk||SKIP.has(T.kind))return{why:'kind:'+T.kind};
       if(k.face!=='T'){const S=k.face,a=alongOf(T,S,k),P=PL.sidePt(T,S,a,11);if(!isFree(P.x,P.y,8)){it={k:'near',ti,x:+P.x.toFixed(3),y:+P.y.toFixed(3)};cat='blocked';}else{it={k:'side',ti,S:[S],a:+a.toFixed(3)};cat='face';}}
@@ -54,10 +54,11 @@ function ADV(){
   PL.advJudge=()=>{const c=PL.advC,s0=PL.s0,as=PL.last||(preview&&preview.as)||null,picked=sel.length!==s0.length||sel.some((u,i)=>u!==s0[i]);
     const g=as?as.map(a=>[+a.x.toFixed(1),+a.y.toFixed(1),a.cov?1:0,a.cp?1:0,a.u.id]):null,rec=Object.assign({},c,{g,res:picked?'picked':PL.icpt?'icpt:'+PL.icpt:g&&g.length?'move':players.some(u=>u.focusTank)?'icpt:barrel':'none'});   // (icpt:barrel: a tap by Hollis Station's fire barrel is an order to shoot it, as PL.tap has it)
     if(picked)sel=s0;preview=null;for(const u of players){u.path=[];u.focusTank=null;u.focus=null;u.lastOrder=-99;}PL.icpt=null;PL.last=null;mode=null;
+    if(c.man){rec.man=c.man.open?'open':'at';if(c.man.open){rec.v=rec.res==='picked'?'picked':'manopen';return rec;}if(rec.res!=='move'){rec.v=rec.res==='none'?'none!':rec.res==='picked'?'manpick':rec.res;return rec;}}   // (v136: standing in the open a tap on him picks him; against a thing it moves them, judged below at his side of it, where he stands)
     if(rec.res==='none'){   // nothing shown: only right where nobody can stand or get to (the ground tapped, or anywhere along the side it means)
       const I=c.it,live=I.k==='ground'?PL.canGo({x:I.x,y:I.y}):I.k==='near'?false:I.S.some(S=>PL.reach(objs[I.ti],S,Array.isArray(I.a)?{x:I.a[0],y:I.a[1]}:PL.sidePt(objs[I.ti],S,I.a,0)));rec.v=live?'none!':'none';return rec;}
     if(rec.res!=='move'){rec.v=rec.res;return rec;}
-    const I=c.it,J=PL.judge;let j;
+    const I=c.man&&c.man.ti!=null?{k:'side',ti:c.man.ti,S:c.man.S,a:c.man.a}:c.it,J=PL.judge;let j;
     // the ground tapped, or where nobody can stand or get to there, the smallest step off it they can (on its side of every wall)
     // (the step: s, the least distance to ground they can get to on its side of every wall, in half units; it may go any way, so of
     //  the places no further than s+1.5 from the finger the one nearest the men is the place they're judged from. The first version
@@ -109,7 +110,7 @@ try{
     errs.push(...errors);await page.context().close();}
 }finally{await b.close();srv.close();}
 // the numbers
-const cnt=(a,f)=>a.filter(f).length,BAD=['other','side','away','off','clash','none!','unstandable','noway','acrosswall','notonfinger'];
+const cnt=(a,f)=>a.filter(f).length,BAD=['other','side','away','off','clash','none!','unstandable','noway','acrosswall','notonfinger','manpick','manopen'];
 const by=(key)=>{const m=new Map();for(const r of all){const k=key(r);if(!m.has(k))m.set(k,[]);m.get(k).push(r);}return[...m].sort((x,y)=>String(x[0]).localeCompare(String(y[0])));};
 const line=(k,a)=>'  '+String(k).padEnd(22)+String(a.length).padStart(6)+String(cnt(a,r=>r.res==='picked')).padStart(8)+String(cnt(a,r=>/^icpt/.test(r.res))).padStart(6)+String(cnt(a,r=>r.v==='none')).padStart(6)+String(cnt(a,r=>r.res==='move')).padStart(7)+' | '+BAD.map(v=>String(cnt(a,r=>r.v===v)).padStart(Math.max(4,v.length))).join(' ')+' |'+String(cnt(a,r=>r.v==='ok'||r.v==='row2'||r.v==='row3')).padStart(6);
 const head='  '+'group'.padEnd(22)+'  taps  picked  icpt  none  moved | '+BAD.map(v=>v.padStart(Math.max(4,v.length))).join(' ')+' |    ok';

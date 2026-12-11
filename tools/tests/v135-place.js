@@ -48,6 +48,17 @@ function LIB(){
   const sidePt=PL.sidePt=(o,S,a,out)=>S==='N'?{x:o.x+a,y:o.y-out}:S==='S'?{x:o.x+a,y:o.y+o.h+out}:S==='W'?{x:o.x-out,y:o.y+a}:{x:o.x+o.w+out,y:o.y+a};   // (a: units along the side from its west or north end)
   const sideLen=(o,S)=>S==='N'||S==='S'?o.w:o.h,alongOf=(o,S,p)=>S==='N'||S==='S'?p.x-o.x:p.y-o.y;
   const inHalf=(o,S,p,tol=1)=>S==='N'?p.y<=o.y+tol:S==='S'?p.y>=o.y+o.h-tol:S==='W'?p.x<=o.x+tol:p.x>=o.x+o.w-tol;
+  // v136 (Bryan, after Version 174, on a tap that lands on one of his men standing against a box: "yes let me do the group"): the
+  // finger on one of the picked men (two or more picked) who stands against a thing means that thing, on his side of it, where he
+  // stands. Which man the finger is on is the game's own reading of a tap (input.js's unitAtScreen, v116's: not what's judged
+  // here). The thing is the judge's: anything a man can stand against within 16 of him (not a barrel that goes up: a tap on one
+  // is an order to shoot it), the one this pixel's ray meets if it's one of them, else the nearest; his side: each side whose half
+  // he stands in (two off a corner). {open:1} when he stands against nothing: the tap picks him (v116). Null: not on such a man
+  const STANDK=new Set(['tower','wtower','tank','fence','water','void','drop','pit']);
+  PL.manAt=(sx,sy)=>{const u=unitAtScreen(sx,sy,false),pk=sel.filter(p=>!p.dead&&!p.downed&&!p.inVeh);if(!u||u.downed||!pk.includes(u)||pk.length<2)return null;
+    const at=objs.filter(o=>objHeight(o)>0&&!o.door&&!o.disk&&!o.explosive&&!STANDK.has(o.kind)&&rectDist(u.x,u.y,o)<=16);if(!at.length)return{open:1,id:u.id};
+    const k=PL.cast(sx,sy),T=at.includes(k.o)?k.o:at.reduce((b,o)=>rectDist(u.x,u.y,o)<rectDist(u.x,u.y,b)?o:b),SS=SIDES.filter(S=>inHalf(T,S,u,0));
+    return{id:u.id,ti:objs.indexOf(T),S:SS.length?SS:SIDES,a:[+u.x.toFixed(3),+u.y.toFixed(3)]};};
   const freeAt=(o,S)=>{const L=sideLen(o,S),r=[];for(let i=0;i<=12;i++){const a=L*i/12,p=sidePt(o,S,a,11);if(isFree(p.x,p.y,8))r.push(a);}return r;};   // (where along it a man can stand)
   const tall=o=>objHeight(o)>=15;
   // ground a man can stand on AND get to: free by 8, and its nav cell (or one within 48 with a clear straight step to it) joined
@@ -161,8 +172,12 @@ function LIB(){
     const th=threats();let ne=th[0];const cx=T.x+T.w/2,cy=T.y+T.h/2;for(const t of th)if(hyp(t.x-cx,t.y-cy)<hyp(ne.x-cx,ne.y-cy))ne=t;
     const dl=hyp(ne.x-cx,ne.y-cy)||1,dot=S=>(NRM[S][0]*(ne.x-cx)+NRM[S][1]*(ne.y-cy))/dl,m=Math.min(...ok.map(dot));return{why:'shelter',S:ok.filter(S=>dot(S)<=m+.25)};};
   /* one case, tapped and judged */
-  PL.run=c=>{PL.setup(c);const tg=tapTarget(c.sx,c.sy),ti=tg.obj?objs.indexOf(tg.obj):-1,r=PL.tap(c.sx,c.sy);
+  PL.run=c=>{PL.setup(c);const tg=tapTarget(c.sx,c.sy),ti=tg.obj?objs.indexOf(tg.obj):-1,mt=PL.manAt(c.sx,c.sy),r=PL.tap(c.sx,c.sy);
     const rec=Object.assign({},c,{res:r.res,g:r.g,pv:r.pv,tg:[+tg.x.toFixed(1),+tg.y.toFixed(1),ti,tg.obj&&thru(tg.obj)?1:0]});
+    if(mt){rec.man=mt.open?'open':'at';   // (v136: the finger on one of the picked men, above)
+      if(mt.open){rec.v=r.res==='picked'?'picked':'manopen';return rec;}   // (standing in the open: the tap picks just him)
+      if(r.res!=='move'){rec.v=r.res==='picked'?'manpick':r.res;return rec;}   // (against a thing: it moves them. icpt: something drawn over him took the tap first, as in tap()'s order: the BREACH marker at a doorway)
+      Object.assign(rec,judgeSide(objs[mt.ti],mt.S,mt.a,r.g,c.n,false));return rec;}
     if(r.res!=='move'){rec.v=r.res;return rec;}
     const I=c.it;let j;
     if(I.k==='side')j=judgeSide(objs[I.ti],I.S,I.a,r.g,c.n,c.cat==='ground6'||c.cat==='corner'||c.cat==='fade');
@@ -248,15 +263,18 @@ function LIB(){
   // A jump: the group's middle moved more than 1.2 m further than the finger's point did. Not counted as one (flip): a tap on a
   // top or on the ground that 3 px carried over the line where it starts to mean the next side (the middle of a wall's top,
   // the diagonal off a corner, half way between two things): there has to be such a line, and the group goes to the other side.
-  // Nor a blocked face where both are the nearest ground to their own finger (past the middle of the crate in the way, its other end)
+  // Nor a blocked face where both are the nearest ground to their own finger (past the middle of the crate in the way, its other end),
+  // nor one man's tap on ground nobody can stand on where both are (v136: Hollis Station's strip half a metre wide between the control
+  // building's east wall and the fence, a man stands in it only where the nav grid reaches it, north or south of the finger)
   const whereAt=(g,c)=>{if(!c.it||c.it.k==='ground'||c.it.k==='near')return'g';let best='-',bn=0;
     for(const ti of[c.it.ti,c.it.tj].filter(x=>x!=null)){const T=objs[ti];for(const S of SIDES){const at=g.filter(q=>inHalf(T,S,{x:q[0],y:q[1]})&&rectDist(q[0],q[1],T)<=27),k=at.length*1000-at.reduce((s,q)=>s+rectDist(q[0],q[1],T),0)/(at.length||1);if(at.length&&k>bn){bn=k;best=ti+S;}}}return best;};   // (which thing and side the ghosts stand at: the most of them, and between two that near, the nearer)
   PL.stab=c=>{const a=PL.run(c),b=PL.run(c);if(a.res!=='move')return null;const mid=g=>[g.reduce((s,q)=>s+q[0],0)/g.length,g.reduce((s,q)=>s+q[1],0)/g.length];
     const same=JSON.stringify(a.g)===JSON.stringify(b.g),k0=PL.cast(c.sx,c.sy),m0=mid(a.g),how=[],w0=whereAt(a.g,c);let jump=0,mv=0,tried=0,flip=0;
+    const manOf=(x,y)=>{const m=PL.manAt(x,y);return m&&!m.open?m.id:null;};PL.setup(c);const man0=manOf(c.sx,c.sy);   // (v136: a tap on one of the men at the thing means where he stands)
     const T0=c.it&&c.it.k==='side'?objs[c.it.ti]:null,near=p=>rectDist(p.x,p.y,T0)<=(typeof TAP_NEAR==='number'?TAP_NEAR:16)+.01;   // (the ground beside a thing, where a group's tap goes against it: out of that, open ground. In a low draft view 3 px is 14-17 of ground, across the edge of it from a container's corner. Version 173 has no TAP_NEAR: the same 16 there)
-    for(const[dx,dy]of[[3,0],[-3,0],[0,3],[0,-3]]){PL.setup(c);const k=PL.cast(c.sx+dx,c.sy+dy);if(k.o!==k0.o||k.face!==k0.face)continue;   // (the finger crossed onto something else: another matter)
+    for(const[dx,dy]of[[3,0],[-3,0],[0,3],[0,-3]]){PL.setup(c);const k=PL.cast(c.sx+dx,c.sy+dy);if(k.o!==k0.o||k.face!==k0.face||manOf(c.sx+dx,c.sy+dy)!==man0)continue;   // (the finger crossed onto something else, or onto or off one of the men at it, or onto another of them: another matter)
       const it=c.it&&c.it.k==='near'&&k.o&&c.it.ti===objs.indexOf(k.o)&&c.S?(P=>Object.assign({},c.it,{x:+P.x.toFixed(3),y:+P.y.toFixed(3)}))(sidePt(k.o,c.S,alongOf(k.o,c.S,k),11)):c.it;   // (a blocked side: judged from the moved finger's own place on it, as shoot does the first. From the first one's, a man who slid along the control room's wall past a desk from the moved finger was read as at another thing)
-      const w=hyp(k.x-k0.x,k.y-k0.y),r=PL.run(Object.assign({},c,{sx:c.sx+dx,sy:c.sy+dy,it}));if(r.res!=='move')continue;tried++;const m=mid(r.g),d=hyp(m[0]-m0[0],m[1]-m0[1]);if(d>w+12&&((c.cat!=='face'&&c.cat!=='blocked'&&c.cat!=='others'&&whereAt(r.g,c)!==w0)||(c.cat==='blocked'&&a.v==='ok'&&r.v==='ok')||(T0&&!k0.o&&c.n>1&&near(k0)!==near(k)))){flip++;continue;}mv=Math.max(mv,d-w);if(d>w+12){jump++;how.push({d:[dx,dy],w:+w.toFixed(1),moved:+d.toFixed(1),g0:a.g.map(q=>[q[0],q[1]]),g1:r.g.map(q=>[q[0],q[1]]),k0:[+k0.x.toFixed(1),+k0.y.toFixed(1),k0.face],k1:[+k.x.toFixed(1),+k.y.toFixed(1),k.face]});}}
+      const w=hyp(k.x-k0.x,k.y-k0.y),r=PL.run(Object.assign({},c,{sx:c.sx+dx,sy:c.sy+dy,it}));if(r.res!=='move')continue;tried++;const m=mid(r.g),d=hyp(m[0]-m0[0],m[1]-m0[1]);if(d>w+12&&((c.cat!=='face'&&c.cat!=='blocked'&&c.cat!=='others'&&whereAt(r.g,c)!==w0)||(c.cat==='blocked'&&a.v==='ok'&&r.v==='ok')||(c.n===1&&a.v==='ok'&&r.v==='ok'&&!isFree(k0.x,k0.y,8)&&!isFree(k.x,k.y,8))||(T0&&!k0.o&&c.n>1&&near(k0)!==near(k)))){flip++;continue;}mv=Math.max(mv,d-w);if(d>w+12){jump++;how.push({d:[dx,dy],w:+w.toFixed(1),moved:+d.toFixed(1),g0:a.g.map(q=>[q[0],q[1]]),g1:r.g.map(q=>[q[0],q[1]]),k0:[+k0.x.toFixed(1),+k0.y.toFixed(1),k0.face],k1:[+k.x.toFixed(1),+k.y.toFixed(1),k.face]});}}
     return{same,jump,flip,tried,mv:+mv.toFixed(1),how};};
   // the others of the squad, not picked, stand where the finger points: the row shifts along the side, it doesn't land on them or leave the thing
   PL.others=(ti,rep,mapKey,pageKey)=>{const T=objs[ti],out=[],H=objHeight(T);
@@ -412,6 +430,7 @@ if(STRICT){
   ok(cnt('side')===0,'none on the wrong side of it',{n:cnt('side'),first:all.filter(r=>r.v==='side').slice(0,4).map(r=>[r.map,r.page,r.cat,r.kind,r.ti,r.n,r.cam,r.sx,r.sy])});
   ok(cnt('away')===0&&cnt('off')===0,'none away from it in the open, none off the finger on open ground',{away:cnt('away'),off:cnt('off')});
   ok(cnt('none')===0,'every tap on a place they can get to places them',{n:cnt('none')});
+  ok(cnt('manpick')===0&&cnt('manopen')===0,'a tap on one of the picked men standing against a thing moves them; one standing in the open picks him (v136)',{manpick:cnt('manpick'),manopen:cnt('manopen'),moved:all.filter(r=>r.man==='at'&&r.res==='move').length,picked:all.filter(r=>r.man==='open'&&r.v==='picked').length});
 }
 ok(ptr.length>=8&&ptr.every(x=>x.same),'a real finger down and up on the canvas gives what tap() gives ('+ptr.length+' cases)',ptr.filter(x=>!x.same).slice(0,3));
 ok(stab.length>50&&stab.every(x=>x.same),'the same tap gives the same ghosts ('+stab.length+' cases)',stab.filter(x=>!x.same).length);

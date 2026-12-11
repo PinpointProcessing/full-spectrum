@@ -496,8 +496,8 @@ const l1NearSpot=(team,x,y,r)=>players.filter(p=>p.team===team&&alive(p)).every(
 // what a tap at screen point (sx,sy) lands on, in tap()'s order: one of ours, else a hostile, else the ground (the world point
 // and the spot tapTarget picks for a tap on a container's side)
 function tutHit(sx,sy){
-  const[wx,wy]=toW(sx,sy),[bx,by]=toS(wx,wy),t=tapTarget(sx,sy),u=unitAtScreen(sx,sy,false);
-  return{u,e:u?null:enemyAtScreen(sx,sy),x:wx,y:wy,tx:t.x,ty:t.y,inMap:hyp(bx-sx,by-sy)<4&&wx>=VB.x0&&wy>=VB.z0&&wx<=VB.x1&&wy<=VB.z1};
+  const[wx,wy]=toW(sx,sy),[bx,by]=toS(wx,wy),u=unitAtScreen(sx,sy,false),m=u&&typeof tapManAt==='function'?tapManAt(u,sx,sy):null,t=m||tapTarget(sx,sy);   // (since v136 a tap on one of a selected group who stands against a thing is a move there, input.js's tapManAt: the place it means, not the man)
+  return{u:m?null:u,e:u?null:enemyAtScreen(sx,sy),x:wx,y:wy,tx:t.x,ty:t.y,inMap:hyp(bx-sx,by-sy)<4&&wx>=VB.x0&&wy>=VB.z0&&wx<=VB.x1&&wy<=VB.z1};
 }
 const tutNear=(h,x,y,r)=>!h.u&&!h.e&&(hyp(h.x-x,h.y-y)<r||hyp(h.tx-x,h.ty-y)<r);   // the ground near (x,y)
 const ourMan=(h,t)=>!!h.u&&!h.u.downed&&(!t||h.u.team===t);

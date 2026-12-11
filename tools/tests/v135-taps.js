@@ -37,7 +37,7 @@ function TPL(){
     PL.setup(c);PL.last=null;tap(c.sx,c.sy);if(!preview||PL.last)return{res:PL.last?'went':'nopv'};
     const pv=preview,want=gk(pv.as),[mx,my]=toS(pv.x,pv.y);r.markOn=onCv(mx,my);r.mk=[Math.round(mx),Math.round(my)];
     tap(c.sx,c.sy);r.same=!!PL.last&&gk(PL.last)===want;r.sameAny=!!PL.last;
-    if(r.markOn){PL.setup(c);PL.last=null;tap(c.sx,c.sy);tap(Math.round(mx),Math.round(my));r.mark=!!PL.last;}
+    if(r.markOn){PL.setup(c);PL.last=null;tap(c.sx,c.sy);PL.icpt=null;tap(Math.round(mx),Math.round(my));r.mark=!!PL.last;r.markIcpt=PL.icpt||null;}   // (markIcpt: something drawn over the marker took the tap first, a BREACH marker at a doorway: since v136 a tap on one of the men at a thing shows ghosts where he stands, so the marker can be by a doorway he stands at)
     r.off=[];
     for(let k=0;k<8;k++){const a=k/8*Math.PI*2,x=Math.round(c.sx+Math.cos(a)*30),y=Math.round(c.sy+Math.sin(a)*30);if(!onCv(x,y))continue;
       PL.setup(c);PL.last=null;tap(c.sx,c.sy);if(!preview)continue;const s0=sel.slice();PL.icpt=null;tap(x,y);
@@ -45,9 +45,9 @@ function TPL(){
       r.off.push({dm:Math.round(hyp(x-mx,y-my)),com:!!PL.last,pv:!!(preview&&preview.sx===x&&preview.sy===y),picked,icpt:PL.icpt||null});if(picked)select(s0);}
     preview=null;r.res='ok';return r;};
   // the same, a real finger: the setup and the first tap here, the clicks from outside
-  TP.arm=c=>{PL.live=false;PL.setup(c);PL.last=null;const q=ov.getBoundingClientRect(),e=document.elementFromPoint(q.left+c.sx,q.top+c.sy);return{l:q.left,t:q.top,on:e===ov};};
+  TP.arm=c=>{PL.live=false;PL.setup(c);PL.last=null;PL.icpt=null;const q=ov.getBoundingClientRect(),e=document.elementFromPoint(q.left+c.sx,q.top+c.sy);return{l:q.left,t:q.top,on:e===ov};};
   TP.onOv=(x,y)=>{const q=ov.getBoundingClientRect();return document.elementFromPoint(q.left+x,q.top+y)===ov;};   // (not under a card or a button)
-  TP.state=()=>{const r={pv:!!preview,com:!!PL.last,mk:preview?toS(preview.x,preview.y).map(Math.round):null,psx:preview?preview.sx:null,psy:preview?preview.sy:null};return r;};
+  TP.state=()=>{const r={pv:!!preview,com:!!PL.last,icpt:PL.icpt||null,mk:preview?toS(preview.x,preview.y).map(Math.round):null,psx:preview?preview.sx:null,psy:preview?preview.sy:null};return r;};
   TP.clear=()=>{preview=null;PL.last=null;for(const u of players){u.path=[];u.lastOrder=-99;}};
   // B: the rings
   TP.addRings=k=>{const L=k==='l1'?L1_REST:k==='l2'?L2_REST:[...REST_ZONES.wh,...REST_ZONES.br];addZones(L);return HQ_ZONES.map(z=>({k:z.k,x:z.x,y:z.y,r:z.r}));};
@@ -186,7 +186,7 @@ for(const lv of MAPS){
       if(how==='off'){let best=null;for(let k=0;k<8;k++){const a=k/8*Math.PI*2,x=Math.round(c.sx+Math.cos(a)*30),y=Math.round(c.sy+Math.sin(a)*30),dm=Math.hypot(x-s1.mk[0],y-s1.mk[1]);if(x>12&&y>12&&x<SIZE.phone.w-12&&y<SIZE.phone.h-90&&dm>44&&(!best||dm>best.dm))best={x,y,dm};}if(!best){await ev(()=>TP.clear());continue;}px=best.x;py=best.y;}
       if(px<4||py<4||!(await ev(([x,y])=>TP.onOv(x,y),[px,py]))){await ev(()=>TP.clear());continue;}
       await page.mouse.click(at.l+px,at.t+py);await page.waitForTimeout(40);const s2=await ev(()=>TP.state());
-      R.Af.push({map:lv,how,res:'ok',com:s2.com,pvNew:s2.pv&&s2.psx===px&&s2.psy===py});await ev(()=>TP.clear());}}
+      R.Af.push({map:lv,how,res:'ok',com:s2.com,pvNew:s2.pv&&s2.psx===px&&s2.psy===py,icpt:s2.icpt});await ev(()=>TP.clear());}}
   // B
   if(on('B')){const zs=await ev(lv=>TP.addRings(lv),lv);for(const[i,z]of zs.entries())for(const n of[1,2,4,6]){const x=await ev(([z,n])=>TP.ring(z,n,6),[z,n]);R.B.push(Object.assign({map:lv,zone:z.k+i,n},x));}await ev(()=>TP.dropRings());}
   // C
@@ -238,10 +238,10 @@ if(OUT){fs.writeFileSync(path.join(OUT,'taps.json'),JSON.stringify(R));fs.writeF
 if(on('A')){const a=R.A.filter(x=>x.res==='ok'),offs=a.flatMap(x=>x.off),far=offs.filter(o=>o.dm>42);
   ok(a.length>=PER*MAPS.length,'A. group cases tapped twice: '+a.length);
   ok(a.every(x=>x.same),'A. the same pixel again sends them, the ghosts the first tap showed',a.filter(x=>!x.same).slice(0,3));
-  ok(a.filter(x=>x.markOn).every(x=>x.mark),'A. a tap on the marker sends them',a.filter(x=>x.markOn&&!x.mark).length);
+  ok(a.filter(x=>x.markOn&&!x.markIcpt).every(x=>x.mark),'A. a tap on the marker sends them (not one that something drawn over it took first: '+a.filter(x=>x.markOn&&x.markIcpt).map(x=>x.markIcpt).join(', ')+')',a.filter(x=>x.markOn&&!x.markIcpt&&!x.mark).length);
   ok(far.length>50&&far.every(o=>!o.com),'A. 30 px off and away from the marker sends nobody ('+far.length+' taps)',far.filter(o=>o.com).length);
   ok(far.filter(o=>!o.picked&&!o.icpt).every(o=>o.pv),'A. ... and shows the ghosts for the new place',far.filter(o=>!o.picked&&!o.icpt&&!o.pv).length);
-  const f=R.Af.filter(x=>x.res==='ok');ok(f.length>=9&&f.every(x=>x.how==='off'?!x.com&&x.pvNew:x.com),'A. the same by a real finger ('+f.length+')',f.filter(x=>x.how==='off'?x.com||!x.pvNew:!x.com));}
+  const f=R.Af.filter(x=>x.res==='ok'&&!x.icpt);ok(f.length>=9&&f.every(x=>x.how==='off'?!x.com&&x.pvNew:x.com),'A. the same by a real finger ('+f.length+'; not counted, a tap something else took first, as the 30 px taps above: '+R.Af.filter(x=>x.icpt).map(x=>x.icpt).join(', ')+')',f.filter(x=>x.how==='off'?x.com||!x.pvNew:!x.com));}
 if(on('B')){const mv=R.B.flatMap(x=>x.out||[]).filter(q=>q.res==='move');ok(mv.length>=20*MAPS.length&&mv.every(q=>q.inRing&&q.offStation&&q.free),'B. a tap in a station\'s ring: everyone in it, round the station ('+mv.length+')',mv.filter(q=>!(q.inRing&&q.offStation&&q.free)).slice(0,3));
   const w=R.B.filter(x=>x.walk);ok(w.length>=4&&w.every(x=>x.walk.inRing&&x.walk.onGhost),'B. ... and they walk there',w.filter(x=>!(x.walk.inRing&&x.walk.onGhost)).map(x=>[x.map,x.zone,x.n]));}
 if(on('C')){const mv=R.C.filter(q=>q.res==='move');ok(mv.length>=10*MAPS.length&&mv.every(q=>q.ok),'C. a tap on water: the bank on their side, dry, reachable ('+mv.length+')',mv.filter(q=>!q.ok).slice(0,3));}
