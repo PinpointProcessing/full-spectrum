@@ -25,7 +25,7 @@ function opsBrief(){
   if(!ops.comms)return['Three targets on this coast. One job: that depot never ships another missile.','The relay on the point is their voice. Cut it and nobody calls for help.'];
   if(!ops.power)return["Good work. Depot 9 can't call anyone now.",'The power station runs everything. Cut it and they fight blind.'];
   if(!ops.wh)return["They're blind and they're alone, but they know something's coming. Every man's on alert.",'The production line comes first. The lab below is yours to take if you want it. Then the train out.'];
-  return['Depot 9 is gone. Whatever was in that last car came with you.','Every site can be played again.'];
+  return['Depot 9 is gone. Whatever was in that last car came with you.','Every site can be played again, and classes are open on the loadout screen.'];
 }
 let opsSel=null;
 function opsNext(){return OPS_SITES.find(s=>opsState(s.k)==='next')||OPS_SITES[2];}

@@ -16,8 +16,9 @@ const DEFAULT_LOADOUT={A1:{weapon:'m4s',spec:'smoke'},A2:{weapon:'m4s',spec:'med
 let loadout=readLoadout(),EQ=null,eqNext=null;
 function readLoadout(){
   const d=JSON.parse(JSON.stringify(DEFAULT_LOADOUT));
-  try{const s=JSON.parse(localStorage.getItem(LOADOUT_KEY)||'null');if(s)for(const id in d){const l=s[id];if(l&&EQ_OPTS.weapon.includes(l.weapon)&&EQ_OPTS.spec.includes(l.spec))d[id]={weapon:l.weapon,spec:l.spec};}}catch(e){}
-  for(const k of['weapon','spec'])for(const id in d){const v=d[id][k];if(Object.values(d).filter(l=>l[k]===v).length>ARMORY[k][v])d[id][k]=DEFAULT_LOADOUT[id][k];}   // (over the armory's count: back to his default)
+  try{const s=JSON.parse(localStorage.getItem(LOADOUT_KEY)||'null');if(s)for(const id in d){const l=s[id];if(!l)continue;   // (since v134 the gun and the item each on its own, and the lab's guns count once they're in the armory: a lab gun picked for a man threw his whole entry away on the next visit, his special item with it)
+      if(EQ_OPTS.weapon.includes(l.weapon)||(typeof labArmory==='function'&&labArmory().includes(l.weapon)))d[id].weapon=l.weapon;if(EQ_OPTS.spec.includes(l.spec))d[id].spec=l.spec;}}catch(e){}
+  for(const k of['weapon','spec'])for(const id in d){const v=d[id][k];if(Object.values(d).filter(l=>l[k]===v).length>(ARMORY[k][v]??1))d[id][k]=DEFAULT_LOADOUT[id][k];}   // (over the armory's count: back to his default)
   return d;
 }
 function saveLoadout(){try{localStorage.setItem(LOADOUT_KEY,JSON.stringify(loadout));}catch(e){}}
@@ -91,7 +92,7 @@ function buildEquipUI(box=$('#eqRows'),ids=['A1','A2','B1','B2'],o={boat:true}){
     if(!eqWeapons(id).includes(loadout[id].weapon))loadout[id].weapon=eqWeapons(id)[0];if(!eqSpecs(id).includes(loadout[id].spec))loadout[id].spec='smoke';   // (a class picked: the M4 SD only for a Spec Ops)
     const row=document.createElement('div');row.className='eq-row';row.style.setProperty('--tc',teamCol(p));row.dataset.id=id;
     const ck=classes[id];
-    row.innerHTML=`<canvas class="eq-face" width="64" height="64"></canvas><div class="eq-who"><b>${id} · ${ck?CLASSES[ck].ab:rankOf(p.level||1).ab}</b><span>${p.name}</span>${o.boat?(ck?'':`<small class="eq-lock">${classesOpen()?'Class · at the HQ':'Class · Unlock HQ first'}</small>`):canPromote(p)?`<button type="button" class="eq-promote" aria-label="Promotion: choose a class for ${p.name}">Promote</button>`:ck?'':`<small class="eq-lock">Lv ${p.level||1} · class at Lv ${CLASS_LEVEL}</small>`}</div>`+
+    row.innerHTML=`<canvas class="eq-face" width="64" height="64"></canvas><div class="eq-who"><b>${id} · ${ck?CLASSES[ck].ab:rankOf(p.level||1).ab}</b><span>${p.name}</span>${canPromote(p)?`<button type="button" class="eq-promote" aria-label="Promotion: choose a class for ${p.name}">Promote</button>`:ck?'':`<small class="eq-lock">${o.boat?classNote(p):`Lv ${p.level||1} · class at Lv ${CLASS_LEVEL}`}</small>`}</div>`+
       ['weapon','spec'].map(k=>`<div class="eq-grp" data-k="${k}" role="radiogroup" aria-label="${k==='weapon'?'Weapon':'Special item'}">`+
         (k==='weapon'?eqWeapons(id):eqSpecs(id)).map(v=>`<button type="button" role="radio" data-v="${v}" style="--ic:${k==='spec'?SPECIALS[v].col:rarOf(v)?rarOf(v).c:'#c9d2d8'}">${eqIcon(k,v)}<span>${EQ_LABEL[v]}</span><i></i>${ARMORY[k][v]<8?'<em class="eq-n"></em>':''}</button>`).join('')+'</div>').join('');
     drawFace(row.querySelector('.eq-face'),p);

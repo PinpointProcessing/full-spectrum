@@ -20,11 +20,22 @@ function readSave(){
 }
 function clearSave(){try{localStorage.removeItem(SAVE_KEY);localStorage.removeItem('warehouseYard.save.v2');}catch(e){}}
 let savedTimer=0;
+// what a man has done so far this mission, kept with a checkpoint (since v134: a Continue or a Retry started everyone at nothing
+// and the clock at zero, so the report after Depot 9's ending paid 60 XP each for a whole approach's fighting). A streak isn't
+// carried across, its best is; a save without these reads as nothing done
+const STAT_KEYS=['kills','best','revives','items','downs','ties','labs'];
+function silSave(p){const o={};for(const w of[p.weapon,p.weapon2])if(w&&w!=='m4s'&&isSD(w))o[w]=Math.round(silLeft(p,w));return Object.keys(o).length?o:null;}   // (the wear of a silenced gun that isn't the M4 SD: the lab's, combat.js)
+function statSave(p){const o={};for(const k of STAT_KEYS)if(p.stats&&p.stats[k])o[k]=p.stats[k];return o;}
+function statLoad(p,st){if(!p.stats)return;for(const k of STAT_KEYS)if(st&&st[k]>0)p.stats[k]=st[k];p.stats.streak=0;p.stats.lastKill=-99;}
 function saveGame(stage,quiet){   // (quiet: no Saved chip, the drawbridge coming down: mission.js)
+  // (since v134: one save slot, and Depot 9's alarm sends everyone left on the map to the hall, so an area's last men often fall
+  // AFTER the blast: that area's checkpoint then overwrote the line's, and a Retry started with the line whole and the charges to
+  // set again. Once the lab's or the line's checkpoint is reached, a later area's save keeps its name; depSave has the rest)
+  if(DEPOT&&LEVEL===3&&typeof dep!=='undefined'){if(dep.blown&&(stage==='lab'||AREA_STAGE.includes(stage)))stage='line';else if(dep.cp&&AREA_STAGE.includes(stage))stage=dep.cp;if(stage==='lab'||stage==='line')dep.cp=stage;}
   const data={v:3,stage,when:Date.now(),sci:sciOut,cleared:[0,1,2,3].filter(n=>finished[n]),   // (sci: scientists brought out of the data center: office.js; cleared: the areas that are checkpoints)
-    alert:{t:alertT,max:alertMax},crew:hqCrew,dep:typeof depSave==='function'?depSave():null,   // (dep: inside Depot 9, depot.js)
+    alert:{t:alertT,max:alertMax},clock:Math.round(simT-mission.t0),crew:hqCrew,dep:typeof depSave==='function'?depSave():null,   // (dep: inside Depot 9, depot.js)
     outage:outage&&!outage.lights?simT-outage.t0:null,l4:typeof l4Save==='function'&&MAPID==='l4'?l4Save():null,   // (Level 4: the parts taken, the crates, the radio log, the generator, the Crawler: level4.js)   // the base's alert level only goes up within the mission (layers.js)
-    squad:Object.fromEntries(players.map(p=>[p.id,{dead:p.dead,hp:p.dead?0:Math.max(5,Math.round(p.hp)),grenade:p.grenade,spec:p.spec,specN:p.specN,charges:p.charges,weapon:p.weapon,weapon2:p.weapon2||null,gl:!!p.gl,sil:p.weapon==='m4s'?Math.round(p.sil??silMax(p)):null,   // (gl: an M203 in his grenade's place, Level 4's find)
+    squad:Object.fromEntries(players.map(p=>[p.id,{dead:p.dead,hp:p.dead?0:Math.max(5,Math.round(p.hp)),grenade:p.grenade,spec:p.spec,specN:p.specN,charges:p.charges,weapon:p.weapon,weapon2:p.weapon2||null,gl:!!p.gl,sil:[p.weapon,p.weapon2].includes('m4s')?Math.round(silLeft(p,'m4s')):null,silX:silSave(p),st:statSave(p),   // (gl: an M203 in his grenade's place, Level 4's find)
       ...(p.joined?{joined:true,name:p.name,weapon:p.weapon,kitted:!!p.kitted}:{})}]))};   // (joined: a freed prisoner, office.js; kitted: kitted out at the Headquarters, a soldier like the four, base.js)
   try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));}catch(e){return;}
   if(quiet)return;const c=$('#savedChip');c.textContent=`Saved · ${STAGES[stage]}`;c.hidden=false;clearTimeout(savedTimer);savedTimer=setTimeout(()=>{c.hidden=true;},2600);
@@ -35,6 +46,7 @@ function continueGame(){
   const s=readSave();if(!s)return false;
   reset();LEVEL=3;state='play';contact=false;clearTeams();landing=null;darkFront(false);   // (the data center: Level 3; its front dark once Level 2's power was cut, level2.js)
   if(s.alert){alertT=s.alert.t||0;alertMax=s.alert.max||0;}
+  mission.t0=simT-(s.clock>0?s.clock:0);   // (the mission's clock carries on from the checkpoint: the report's time, progress.js)
   if(DEPOT&&s.stage&&LEVEL===3)depNight();else if(s.outage!=null)startOutage(s.outage);   // (Level 3's comms and lights still out: waves.js)
   const cleared=new Set(s.cleared||[]);
   if(typeof depRestore==='function')depRestore(s.dep,0);   // (inside Depot 9: which of the building's men are down, before they're placed)
@@ -55,17 +67,17 @@ function continueGame(){
   // the squad: the dead stay gone, the living keep their wounds
   const at=at0,taken=[];
   for(const p of players){
-    const d=s.squad[p.id];
+    const d=s.squad[p.id];if(d)statLoad(p,d.st);   // (the fallen keep theirs too: the report counts their kills)
     if(d&&d.spec==='silencer'){d.spec='smoke';d.specN=null;if(!d.weapon||d.weapon==='rifle')d.weapon='m4s';}   // (a save from before v122: the silencer was a special item; it's on his M4 now, combat.js)
     if(!d||d.dead){Object.assign(p,{dead:true,hp:0,gone:true});continue;}
     const spot=openSpot(at.x,at.y,taken)||at;taken.push(spot);
     if(d.joined&&!d.kitted){Object.assign(p,{x:spot.x,y:spot.y,hp:d.hp,weapon:d.weapon||null,weapon2:d.weapon2||null,gl:!!d.gl,path:[]});if(d.gl)p.grenade=d.grenade;continue;}   // a freed prisoner: no gear (but what he found in Level 4)
     Object.assign(p,{x:spot.x,y:spot.y,hp:d.hp,grenade:d.grenade,spec:d.spec||DEFAULT_SPEC[p.id]||'smoke',specN:d.specN??specFull({spec:d.spec||DEFAULT_SPEC[p.id]||'smoke'}),charges:d.charges??1,weapon:d.weapon||p.weapon,weapon2:d.weapon2||null,gl:!!d.gl,path:[]});
     if(d.joined)kitFreed(p);   // (kitted out at the Headquarters: the squad's look and gear, base.js)
-    if(p.weapon==='m4s')p.sil=d.sil??silMax(p);if(p.m)figRefresh(p);   // (the silencer's wear: combat.js)
+    silFit(p);if(d.sil!=null&&[p.weapon,p.weapon2].includes('m4s'))p.sil=d.sil;for(const[w,n]of Object.entries(d.silX||{}))if(isSD(w)&&[p.weapon,p.weapon2].includes(w))silPut(p,w,n);if(p.m)figRefresh(p);   // (each silencer's wear: combat.js; a save without it reads as a new one)
   }
   zoom=2.2;yaw=0;tilt=0;camT={x:at.x,z:at.y};clampCam();updateCamera();
-  if((s.stage==='lab'||s.stage==='line')&&typeof depRestore==='function')depRestore(s.dep,1);   // (the charges, the line, the lab's finds, everyone where he stood)
+  if(typeof depRestore==='function'&&s.dep&&(s.stage==='lab'||s.stage==='line'||depSaved(s.dep)))depRestore(s.dep,1,s.stage);   // (the charges, the line, the lab's finds, everyone where he stood; since v134 whatever the save is called, if anything was done in the building)
   $('#intro').hidden=true;$('#end').hidden=true;
   setStatus();buildCards();hud();if(s.stage!=='dc'&&s.stage!=='won')banner(cpNote||`Continuing: ${STAGES[s.stage]}.`,cpNote?4200:2400);cpNote=null;   // (from 'dc' they pour out again at once: nothing on screen, Bryan; from 'won', "Headquarters taken" says it; a start's own line: startCheckpoint)
   if(s.stage==='dci')setTimeout(()=>{if(state==='play'&&MAPID==='out')enterBuilding(true);},60);

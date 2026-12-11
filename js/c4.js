@@ -3,7 +3,7 @@
    runs clear by himself and it goes off C4.fuse s later, or, for a remote charge (`remote`), when c4Detonate is called.
    The blast is combat.js's explode, bigger than a grenade's (C4.R, C4.D), so whatever a grenade or rocket does to a
    place (level1.js's l1Blast through tankBlast) a charge does too; `o.blast(c)` runs after it for anything more.
-   c4Site(o): o = {id, map, x, y, r, standY, label, avail(), blast(c), remote, done}. ---------- */
+   c4Site(o): o = {id, map, x, y, r, standY, label, avail(), blast(c), remote, done, own}. ---------- */
 const C4={plant:3,fuse:8,away:110,R:70,D:130};
 let c4s=[];
 function c4Site(o){
@@ -38,7 +38,7 @@ function c4Tick(){
   for(let i=c4s.length-1;i>=0;i--){
     const c=c4s[i];if(simT<c.at)continue;c4s.splice(i,1);
     if(c.site.map!==MAPID)continue;
-    c.site.done=true;explode(c.x,c.y,c.by,false,C4.R,C4.D);
+    c.site.done=true;explode(c.x,c.y,c.by,false,C4.R,C4.D,!!c.site.own);   // (own: the mission's own charge, depot.js)
     for(let k=0;k<3;k++)booms.push({x:c.x+(Math.random()-.5)*24,y:c.y+(Math.random()-.5)*24,t:-k*.08,size:1.25});
     for(const v of c.ran||[])if(v.gaitForce==='run')v.gaitForce=null;
     if(c.site.blast)c.site.blast(c);

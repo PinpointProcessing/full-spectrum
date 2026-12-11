@@ -77,7 +77,7 @@ function alertOut(x,y,msg,ambush,x2,y2,lk,open=OUT_HEAR_OPEN,wall=OUT_HEAR_WALL,
     if(!pts.some(([px,py])=>{const d=hyp(e.x-px,e.y-py);return d<=wall||(d<=open&&gridSight(px,py,e.x,e.y));}))continue;
     alertOne(e,lk||{x,y},ambush);any=true;
   }
-  if(any&&!(lk&&lk.mon))startContact(msg,ambush,who||lk);   // (their men shooting at a monster: no one of ours is given away, level4.js)
+  if(any&&!(lk&&(lk.mon||lk.own)))startContact(msg,ambush,who||lk);   // (their men shooting at a monster: no one of ours is given away, level4.js; nor by a remote charge that is the objective, since v134: they know where it went up, not where the squad is)
   return any;
 }
 // a man who spots the squad shouts: those near him know too
@@ -101,9 +101,9 @@ function huntThink(e){
     const pushing=enemies.filter(o=>o!==e&&!o.dead&&o.hunt==='push'&&o.lkp&&hyp(o.lkp.x-L.x,o.lkp.y-L.y)<120).length;
     e.hunt=pushing<PUSHERS?'push':'search';bark(e,(e.sawT??-99)>0?'lost':'search');
   }
-  if(simT-e.huntT0>HUNT_T){giveUp(e);return;}
+  if(simT-e.huntT0>HUNT_T){if(typeof depAlarmOn==='function'&&depAlarmOn())e.huntT0=simT;else{giveUp(e);return;}}   // (Depot 9's alarm going: nobody gives up, they search on. Since v134: the garrison had forgotten it 37 s after the blast, before their backup was even there)
   if(simT<e.moveCool)return;
-  const ok=c=>hyp(c.x-e.home.x,c.y-e.home.y)<=LEASH&&sameFloor(c.x,c.y,e.home.x,e.home.y);
+  const ok=c=>hyp(c.x-e.home.x,c.y-e.home.y)<=(e.leash||LEASH)&&sameFloor(c.x,c.y,e.home.x,e.home.y);   // (leash: Depot 9's backup, depot.js)
   if(e.hunt==='push'){
     const d0=hyp(e.x-L.x,e.y-L.y);
     if(d0<45){e.hunt='search';return;}
@@ -111,9 +111,10 @@ function huntThink(e){
     for(const c of coverPts){
       const d=hyp(c.x-e.x,c.y-e.y);if(d>140||d<20||!ok(c))continue;
       const dl=hyp(c.x-L.x,c.y-L.y);if(dl>d0-10)continue;
+      if(enemies.some(o=>o!==e&&!o.dead&&hyp(destOf(o).x-c.x,destOf(o).y-c.y)<14))continue;   // (not a spot another of them has or is making for: three of the backup's eight ended on one, since v134)
       const sc=-dl/40-d/120;if(sc>bs){bs=sc;best=c;}
     }
-    const tgt=best||(ok(L)?L:null),p=tgt&&findPath(e.x,e.y,tgt.x,tgt.y,FOOT);
+    const tgt=best||(ok(L)?openSpot(L.x,L.y,enemies.filter(o=>o!==e&&!o.dead).map(destOf))||L:null),p=tgt&&findPath(e.x,e.y,tgt.x,tgt.y,FOOT);   // (no cover on the way: beside where they were, not all of them onto the one point)
     if(p){e.path=p;e.moveCool=simT+1.5+Math.random();}else{e.hunt='search';e.moveCool=simT+1;}
     return;
   }
@@ -122,7 +123,7 @@ function huntThink(e){
   for(const c of coverPts){
     const dl=hyp(c.x-L.x,c.y-L.y);if(dl>150||!ok(c))continue;
     if(searched.some(s=>hyp(s.x-c.x,s.y-c.y)<40))continue;
-    if(enemies.some(o=>o!==e&&!o.dead&&o.path.length&&hyp(destOf(o).x-c.x,destOf(o).y-c.y)<40))continue;
+    if(enemies.some(o=>o!==e&&!o.dead&&hyp(destOf(o).x-c.x,destOf(o).y-c.y)<(o.path.length?40:14)))continue;   // (nor one a man is standing on: a search that goes on, Depot 9's alarm, came round to the same spots)
     const d=hyp(c.x-e.x,c.y-e.y),hidden=gridSight(e.x,e.y,c.x,c.y)?0:1,sc=hidden*1.2-dl/100-d/150+Math.random()*.3;
     if(sc>bs){bs=sc;best=c;}
   }
@@ -134,6 +135,23 @@ function giveUp(e){
   Object.assign(e,{alerted:false,aware:.5,wary:true,jumpy:true,hunt:null,huntT0:0,lkp:null,susp:null,zone:{x0:e.x-90,x1:e.x+90,y0:e.y-90,y1:e.y+90}});
   bark(e,'giveup');setStatus();
 }
+// Posts stand down too (since v134). Gunners, the tower's sniper and the gun jeep never go through huntThink (combat.js's
+// enemyThink returns for a gunner or a post before it), so giveUp never reached them: one alarm anywhere on the map and they
+// stayed alerted for the rest of the mission, seeing all round to 38 m, the chip on Hunted and the ring at 85 %, the jeep parked
+// and the searchlight still. A post who has seen and heard nothing for as long as a rifleman's whole hunt (LOST_T + HUNT_T s) is
+// unaware again but jumpy, facing the way he was posted (ang0); the jeep then drives on (mission.js's truckTick) and the heavy
+// gun's light sweeps (heavyTick). Not while Depot 9's alarm is going, nor Hollis Station's men once its power is cut: those hold.
+function postsStandDown(){
+  if(typeof depAlarmOn==='function'&&depAlarmOn())return;
+  if(MAPID==='l2'&&typeof l2!=='undefined'&&l2.powerDown)return;
+  let any=false;
+  for(const e of enemies){
+    if(e.dead||e.surr||e.mon||e.dog||!e.alerted||!(e.gunner||e.post))continue;
+    if(simT-Math.max(e.sawT??-99,e.alertAt??-99,e.firedOnT??-99)<LOST_T+HUNT_T)continue;   // (firedOnT: shot at, pinned or blasted, combat.js; suppressing fire and a blast set him alerted before the alarm goes out, so his alertAt stays as it was, and a post pinned from beyond his sight stood down at the next tick)
+    Object.assign(e,{alerted:false,aware:.5,wary:true,jumpy:true,hunt:null,huntT0:0,lkp:null,susp:null});if(!e.veh&&e.ang0!=null)e.ang=e.ang0;any=true;
+  }
+  if(any)setStatus();
+}
 // a soldier who has stayed in cover from e for FLANK_T s: one man works round to a spot that sees past it
 function flankThink(e,vis,hurt){
   if(e.dog||hurt||!vis.length)return false;
@@ -144,7 +162,7 @@ function flankThink(e,vis,hurt){
   const th=players.filter(alive).map(p=>({x:p.x,y:p.y}));let best=null,bs=-1e9;
   for(const c of coverPts){
     const dp=hyp(c.x-tg.x,c.y-tg.y),de=hyp(c.x-e.x,c.y-e.y);if(dp<70||dp>200||de>220||de<20)continue;
-    if(hyp(c.x-e.home.x,c.y-e.home.y)>LEASH||!sameFloor(c.x,c.y,e.home.x,e.home.y))continue;
+    if(hyp(c.x-e.home.x,c.y-e.home.y)>(e.leash||LEASH)||!sameFloor(c.x,c.y,e.home.x,e.home.y))continue;
     if(coverAt(tg.x,tg.y,c.x,c.y)>0||!los(c.x,c.y,tg.x,tg.y))continue;   // from there his cover doesn't help him
     const sc=protStats(c,th).prot/th.length-de/150;if(sc>bs){bs=sc;best=c;}
   }
@@ -285,6 +303,7 @@ function huntTick(dt){
   if((huntTickT-=dt)>0)return;huntTickT=.5;
   if(searched.length)searched=searched.filter(s=>simT-s.t<40);
   for(const e of enemies)if(e.flanking&&!e.path.length)e.flanking=false;
+  if(state==='play')postsStandDown();
   // contact ends once no alerted hostile on the squad's ground has seen them for a while, and nothing's been fired
   if(contact&&state==='play'&&MAPID!=='dd'){
     const inside=MAPID==='in',quiet=inside?IN_QUIET:CONTACT_END;
@@ -295,10 +314,10 @@ function huntTick(dt){
     for(const t of Object.keys(teamSeen)){
       if(!teamSeen[t])continue;
       const up=players.some(p=>p.team===t&&alive(p)&&!p.offMap);
-      if(!up||(simT-(teamSawT[t]??-99)>=quiet&&simT-(teamNoiseT[t]??-99)>3&&!reinf)){teamSeen[t]=false;if(up)left.push(t);}
+      if(!up||(simT-(teamSawT[t]??-99)>=quiet&&simT-(teamNoiseT[t]??-99)>3&&!reinf)){teamSeen[t]=false;if(up)left.push(t);for(const p of players)if(p.team===t)p.focus=null;}   // (hidden again, weapons tight: an order on a man from the fight doesn't fire by itself later, since v134)
     }
     if(!Object.values(teamSeen).some(Boolean)&&((!seen&&simT-lastNoiseT>3&&!reinf)||left.length)){
-      contact=false;clearTeams();setStatus();setTimeout(()=>{if(!contact)chatStatus();},1800);   // the lead checks on whoever's hurt (chatter.js)
+      contact=false;clearTeams();for(const p of players)p.focus=null;setStatus();setTimeout(()=>{if(!contact)chatStatus();},1800);   // the lead checks on whoever's hurt (chatter.js)
       if(enemies.some(e=>!e.dead&&e.alerted&&!e.mon))banner('They lost you. They are searching.',2400);   // (monsters don't search: monsters.js)   // (nobody left looking: no message, the location's own messages take over)
     }else if(left.length){banner(left.map(teamName).join(' and ')+' slipped away. They\'re hidden again.',2400);setStatus();}
   }

@@ -12,10 +12,12 @@
      (the chip at the top, #outChip); then eight men in from the east;
    - the objective box (depObjUI) and its arrow (depTarget); the lab below and the train come next (depot steps 4 and 5).
    dep: {set:{motors,warheads}, blown, blowT, alarmT, backup}. ---------- */
-const DEP_T={chain:1.6,alarm:2.2,backup:60};
-const dep={set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false};
+const DEP_T={chain:1.6,alarm:2.2,backup:60,leash:700};   // (leash: how far from the hall their backup hunts)
+const dep={set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,cp:null};   // (cp: the checkpoint inside reached this run, 'lab' or 'line': save.js's saveGame keeps it over an area's)
 const depOn=()=>DEPOT&&LEVEL===3&&MAPID==='out';
-function resetDepot(){if(typeof labReset==='function')labReset();depUnwreck();Object.assign(dep,{set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,said:{},chain:null,warned:0,torchT:0,ride:null,say:null,done:false,gone:null});if(typeof document!=='undefined')document.body.classList.remove('depcine');depDetBtn();}
+const depAlarmOn=()=>DEPOT&&LEVEL===3&&dep.alarmT>=0;   // their alarm is going, from the blast until the squad is gone: nobody of theirs stands down meanwhile (hunt.js's huntThink and postsStandDown, since v134)
+const DEP_HALL={x:(DEP.x0+DEP.x1)/2,y:-560};            // the middle of the production hall: where the alarm sends them
+function resetDepot(){if(typeof labReset==='function')labReset();depUnwreck();Object.assign(dep,{set:{},blown:false,blowT:-99,alarmT:-99,backup:null,in:false,said:{},chain:null,warned:0,torchT:0,ride:null,say:null,done:false,gone:null,cp:null,alert0:null});if(typeof document!=='undefined')document.body.classList.remove('depcine');depDetBtn();}
 
 /* ---------- the night: power and comms from the ledger ---------- */
 function depNight(){   // at the start (from waves.js's landing end, and a Continue)
@@ -43,20 +45,31 @@ function depSpecs(){
 
 /* ---------- the charges ---------- */
 const DEP_C4=[{k:'motors',x:220,y:-590},{k:'warheads',x:384,y:-590}];
+// every blast when the line goes: the two charges, then the chain down the four stations and the two missile racks. One list for
+// the chain and for DETONATE's warning (since v134: the warning only measured from the two charges, so a man behind a missile
+// rack, the hall's obvious cover, got no warning and took most of a blast)
+const DEP_CHAIN=[...[0,1,2,3].map(i=>({x:121+i*82,y:-634})),{x:170,y:-525},{x:330,y:-525}],DEP_CHAIN_R=62,DEP_CHAIN_D=110;
+const depBlasts=()=>[...DEP_C4.map(s=>({x:s.x,y:s.y,R:C4.R})),...DEP_CHAIN.map(p=>({x:p.x,y:p.y,R:DEP_CHAIN_R}))];
+const depTooClose=p=>depBlasts().some(b=>hyp(p.x-b.x,p.y-b.y)<b.R+10&&los(b.x,b.y,p.x,p.y));   // (a blast needs a line to him: combat.js's explode)
 function depSites(){   // two things to use on the big map (interior.js's ACTS, through c4.js), made once per reset
   for(let i=ACTS.length-1;i>=0;i--)if(ACTS[i].depC4)ACTS.splice(i,1);
   for(const s of DEP_C4){
-    c4Site({id:'c4-'+s.k,map:'out',x:s.x,y:s.y,r:16,remote:true,label:`${s.k.toUpperCase()} · PLANT C4`,avail:()=>DEPOT&&LEVEL===3&&!dep.blown&&!dep.set[s.k]});
+    c4Site({id:'c4-'+s.k,map:'out',x:s.x,y:s.y,r:16,remote:true,own:true,label:`${s.k.toUpperCase()} · PLANT C4`,avail:()=>DEPOT&&LEVEL===3&&!dep.blown&&!dep.set[s.k]});
     ACTS[ACTS.length-1].depC4=s.k;
   }
 }
 function depTick(dt){
   if(!depOn()||state!=='play')return;
+  // (the chain and their alarm before anything else, since v134: on the train this returned first, so DETONATE from the platform and
+  // TRAIN at once left the chain unfired, the alarm off, no backup and no checkpoint, and the talk said they never knew)
+  // (the chain is nobody's and the mission's own, since v134: its kills went to Reyes wherever he stood, and with the two charges it
+  // added 8 ticks to the base's alert and marked a team caught from 80 m off, so every run was scored Alert II. A charge's own
+  // kills are still its planter's: c4.js)
+  if(dep.chain)for(let i=dep.chain.length-1;i>=0;i--){const p=dep.chain[i];if(simT<p.at)continue;dep.chain.splice(i,1);explode(p.x,p.y,null,false,DEP_CHAIN_R,DEP_CHAIN_D,true);tankFires.push({x:p.x,y:p.y,r:20,t0:simT,puffs:[],emit:0});shake(1);}
+  if(dep.blown&&dep.alarmT<0&&simT-dep.blowT>=DEP_T.alarm)depAlarm();
   if(dep.ride){depRideTick(dt);depHud();return;}   // (on the train: the ride and the ending)
   useTick(dt);   // (the things to use on the big map: the charges, the lift: interior.js)
   for(const s of DEP_C4)if(!dep.set[s.k]&&c4s.some(c=>c.site.id==='c4-'+s.k)){dep.set[s.k]=true;depSet(s.k);}
-  if(dep.chain)for(let i=dep.chain.length-1;i>=0;i--){const p=dep.chain[i];if(simT<p.at)continue;dep.chain.splice(i,1);explode(p.x,p.y,players[0],false,62,110);tankFires.push({x:p.x,y:p.y,r:20,t0:simT,puffs:[],emit:0});shake(1);}
-  if(dep.blown&&dep.alarmT<0&&simT-dep.blowT>=DEP_T.alarm)depAlarm();
   if(outage&&outage.dep&&!outage.lights&&(dep.torchT=(dep.torchT||0)-dt)<=0){dep.torchT=.5;for(const e of enemies)if(!e.dead&&!e.dog&&!e.torch)torchOn(e);}   // (men who turn up later get theirs too)
   if(dep.backup&&!dep.backup.came){
     const left=dep.backup.at-simT;
@@ -76,14 +89,13 @@ function depDetBtn(){
 }
 function depDetonate(){
   if(!depOn()||dep.blown||Object.keys(dep.set).length<2)return;
-  const near=players.filter(p=>alive(p)&&DEP_C4.some(s=>hyp(p.x-s.x,p.y-s.y)<C4.R+10));
+  const near=players.filter(p=>alive(p)&&depTooClose(p));
   if(near.length&&!dep.warned){dep.warned=simT;banner(`${near.map(p=>p.name).join(' and ')} ${near.length>1?'are':'is'} too close. Tap DETONATE again to blow it anyway.`,3000);return;}
   if(dep.warned&&simT-dep.warned>6&&near.length){dep.warned=simT;banner('Still too close. Tap again to blow it.',2600);return;}
-  dep.blown=true;dep.blowT=simT;depDetBtn();
+  dep.blown=true;dep.blowT=simT;dep.alert0=alertMax;depDetBtn();   // (alert0: how far the base's alert had gone when the line went up: depAlertMax)
   c4Detonate(s=>!!s.id&&s.id.startsWith('c4-'));
   // the chain down the line: every station and the belt between, the racks after
-  const pts=[...[0,1,2,3].map(i=>({x:121+i*82,y:-634})),{x:170,y:-525},{x:330,y:-525}];
-  dep.chain=pts.map((p,i)=>({...p,at:simT+.15+i*DEP_T.chain/pts.length}));   // (game time: depTick)
+  dep.chain=DEP_CHAIN.map((p,i)=>({...p,at:simT+.15+i*DEP_T.chain/DEP_CHAIN.length}));   // (game time: depTick)
   depWreck();
   bigText('Production line destroyed','complete');
   objCompleted(1);updateObjUI();
@@ -119,13 +131,16 @@ function depAlarm(cont){   // Bryan: "when the C4 objectives are complete, alarm
 }
 function depBackup(){   // eight men in from the east end of the road and of the platform, hunting
   dep.backup.came=true;dep.backup.fought=true;
-  const ups=players.filter(p=>alive(p)),cx=ups.length?ups.reduce((a,p)=>a+p.x,0)/ups.length:500,cy=ups.length?ups.reduce((a,p)=>a+p.y,0)/ups.length:-560,lk={x:cx,y:cy};
+  // (since v134 they come to the building, as their alarm says, or to where the garrison last had the squad since it sounded; and
+  // they can get there. Until then each hunted from where he came in with hunt.js's leash of 32 m, so none got west of x 650, they
+  // made for the squad's real middle wherever it was, known or not, and all stood down for good 35 s later)
+  const seen=enemies.filter(e=>!e.dead&&e.alerted&&e.lkp&&e.lkp.t>dep.alarmT+.5).sort((a,b)=>b.lkp.t-a.lkp.t)[0],lk=seen?{x:seen.lkp.x,y:seen.lkp.y}:{...DEP_HALL},cx=lk.x,cy=lk.y;
   const spots=[[972,-262],[972,-288],[972,-312],[950,-276],[972,-640],[972,-668],[950,-650],[950,-300]];
   let first=null;
   for(const[i,[x,y]]of spots.entries()){
     if(!isFree(x,y))continue;
     const u=hostile('B'+(60+i),x,y,{ang:Math.atan2(cy-y,cx-x)});alertOne(u,lk,false);
-    Object.assign(u,{hunt:'push',huntT0:simT,sawT:-99,zone:{x0:0,x1:W,y0:TOP,y1:-180},grp:4});if(groups[4])groups[4].push(u);
+    Object.assign(u,{hunt:'push',huntT0:simT,sawT:-99,home:{...DEP_HALL},leash:DEP_T.leash,zone:{x0:0,x1:W,y0:TOP,y1:-180},grp:4});if(groups[4])groups[4].push(u);   // (home, leash: the building and 70 m round it, hunt.js's huntThink)
     if(outage&&outage.lights===false&&typeof torchOn==='function')torchOn(u);first=first||u;
   }
   enemies=units.filter(u=>u.side==='E');
@@ -147,13 +162,19 @@ function depHud(){   // the backup's clock in the chip at the top (waves.js's #o
    'line' the alarm sounds again and their backup's minute starts over. ---------- */
 function depSave(){
   if(!DEPOT||LEVEL!==3||typeof lab==='undefined')return null;
-  return{set:Object.keys(dep.set),blown:!!dep.blown,gone:[...new Set([...(dep.gone||[]),...(groups[4]||[]).filter(e=>e.dead).map(e=>e.id)])],
+  return{set:Object.keys(dep.set),blown:!!dep.blown,cp:dep.cp||null,alert0:dep.blown?dep.alert0??null:null,gone:[...new Set([...(dep.gone||[]),...(groups[4]||[]).filter(e=>e.dead).map(e=>e.id)])],
     lab:{intel:!!lab.intel,docs:Object.keys(lab.docs),guns:Object.keys(lab.guns),visited:!!lab.visited},
-    pos:Object.fromEntries(players.filter(p=>!p.dead).map(p=>[p.id,[Math.round(p.x),Math.round(p.y)]]))};
+    pos:MAPID==='out'?Object.fromEntries(players.filter(p=>!p.dead).map(p=>[p.id,[Math.round(p.x),Math.round(p.y)]])):null};   // (not from down in the lab: those are its floor's places, not the big map's)
 }
-function depRestore(d,ph){
+// how loud the run was, for the report's quiet bonus and the talk on the train: the base's alert as it stood when DETONATE was
+// pressed (since v134). Their alarm coming back and the fight to the train are the mission, not the squad's noise
+const depAlertMax=()=>DEPOT&&LEVEL===3&&dep.blown&&dep.alert0!=null?dep.alert0:alertMax;
+const depSaved=d=>!!(d&&(d.blown||d.cp||(d.set||[]).length||d.lab&&(d.lab.intel||(d.lab.docs||[]).length||(d.lab.guns||[]).length)));   // anything done in the building that a Continue has to put back
+function depRestore(d,ph,stage){
   if(!d||!DEPOT)return;
   if(!ph){dep.gone=(d.gone||[]).slice();return;}
+  dep.alert0=d.blown&&d.alert0!=null?d.alert0:null;   // (a save from before v134 has none: the alert as it stands)
+  dep.cp=d.blown?'line':d.cp||(stage==='lab'?'lab':null);   // (a save from before v134 has no cp: its name says)
   const on=a=>Object.fromEntries((a||[]).map(k=>[k,true])),L=d.lab||{};
   Object.assign(lab,{intel:!!L.intel,docs:on(L.docs),guns:on(L.guns),visited:!!L.visited});
   const ups=players.filter(p=>!p.dead&&d.pos&&d.pos[p.id]);
@@ -172,7 +193,7 @@ function depObjUI(el){
   const n=Object.keys(dep.set).length;
   const now=!dep.blown?(n<2?`Plant C4 on the MOTORS and the WARHEADS (${n}/2)`:'Get clear of the line, then DETONATE'):'Get to the train, north of the building';
   el.querySelector('b').textContent=dep.blown?'Objective 2/2':'Objective 1/2';el.querySelector('span').textContent=now;
-  const done=[dep.blown,!!(typeof ops!=='undefined'&&ops.intel),false];
+  const done=[dep.blown,!!lab.intel,false];   // (this run's intel, since v134: the ledger's is every run's)
   el.querySelector('ol').innerHTML=DEP_OBJ.map((t,i)=>`<li class="${done[i]?'done':''}${(i===0&&!dep.blown)||(i===2&&dep.blown)?' now':''}">${t}</li>`).join('');
   el.hidden=state!=='play';
 }
@@ -380,12 +401,12 @@ function depTrainGather(){
   if(!depOn()||state!=='play'||dep.ride)return null;
   const need=players.filter(alive),down=players.some(p=>p.downed&&!p.carriedBy);
   return{key:'train',z:DEP_RIDE.zone,ready:need.length>0&&need.every(p=>inZone(p,DEP_RIDE.zone)),go:'GET ON',title:'TRAIN',at:{x:678,y:-700},dir:-Math.PI/2,need,
-    why:!dep.blown?'BLOW THE LINE FIRST':down?'CARRY THE WOUNDED':null,fn:()=>depBoard()};
+    why:!dep.blown?'BLOW THE LINE FIRST':dep.alarmT<0?'THE LINE IS GOING UP':down?'CARRY THE WOUNDED':null,fn:()=>depBoard()};   // (going up: the 2.2 s from DETONATE to their alarm, since v134; the way out opens when the line has gone)
 }
 const depBusy=()=>!!dep.ride;
 function depSeats(shift){const s=[];for(const y of[-741,-729])for(let k=0;k<4;k++)s.push({x:640+k*24+shift,y});return s;}
 function depBoard(){
-  if(dep.ride)return;dep.ride={ph:'board',t:0,shift:0};
+  if(dep.ride||!dep.blown||dep.alarmT<0)return;dep.ride={ph:'board',t:0,shift:0};   // (never before the line has gone up and their alarm is back)
   select([]);preview=null;mode=null;contact=false;clearTeams();
   // (they can't catch a train: nobody fires on it or throws at it from here on, combat.js's updateUnit and layers.js's enemyNade ask depBusy)
   const ride=players.filter(p=>!p.dead),seats=depSeats(0);
@@ -439,9 +460,9 @@ function depSay(u,text,key){   // a line in a bubble over him, and since v135 in
 function depLines(){
   const W=dep.ride.who.filter(alive),by=id=>W.find(p=>p.id===id),A1=by('A1')||W[0],A2=by('A2')||W[1]||A1,B1=by('B1')||W[2]||A2,B2=by('B2')||W[3]||B1;
   const L=[],down=players.filter(p=>p.stats&&p.stats.downs>0),lost=players.filter(p=>p.dead).sort((a,b)=>a.id<b.id?-1:1);   // (key: each line's clip, tools/voices/gen_live.py)
-  const intel=typeof ops!=='undefined'&&ops.intel,guns=Object.keys(lab.guns||{}),read=Object.keys(lab.docs||{});
+  const intel=!!lab.intel,guns=Object.keys(lab.guns||{}),read=Object.keys(lab.docs||{});
   L.push({who:A1,text:'That\'s the line gone. Depot 9 won\'t ship another missile.',key:'dep_line_1'});
-  L.push(typeof alertMax!=='undefined'&&alertMax<1?{who:B1,text:'In and out. They didn\'t know we were there until it went up.',key:'dep_quiet_1'}:{who:B1,text:'Not exactly quiet back there.',key:'dep_loud_1'});
+  L.push(depAlertMax()<1?{who:B1,text:'In and out. They didn\'t know we were there until it went up.',key:'dep_quiet_1'}:{who:B1,text:'Not exactly quiet back there.',key:'dep_loud_1'});
   if(lost.length)L.push({who:B2,text:`We lost ${lost.map(p=>p.name).join(' and ')}. Nobody says it was worth it.`,key:`dep_lost_${lost.map(p=>p.id).join('')}_1`});
   else if(down.length){const dn=down.find(p=>p!==B2)||down[0],me=dn===B2;   // (someone else who went down, if anyone did: he'd not name himself)
     L.push({who:B2,text:`${me?'I':dn.name} went down back there. Too close.`,key:`dep_down_${me?'me':dn.id}_1`});}
@@ -457,7 +478,7 @@ function depLines(){
 }
 /* the endings */
 function depEnding(){
-  const R=dep.ride,intel=typeof ops!=='undefined'&&ops.intel,W=R.who.filter(alive),A1=depLead();
+  const R=dep.ride,intel=!!lab.intel,W=R.who.filter(alive),A1=depLead();   // (what this run took from the lab, since v134: with the ledger's, a run that never went below got the careful ending on any replay)
   R.intel=!!intel;R.e={t:0,ph:0};
   for(const p of W)Object.assign(p,{inBoat:false,elev:0});
   const door={x:566+R.shift,y:-716};R.door=door;depCam('door');
@@ -482,8 +503,10 @@ function depEndTick(dt){
   for(const p of W)p.lastOrder=simT+999;
   if(R.intel){
     if(E.ph===0&&E.t>3.2&&W.every(p=>!p.path.length)){E.ph=1;E.t=0;depSay(R.opener,'On three. One, two…','dep_three_1');}
-    else if(E.ph===1&&E.t>2.2){E.ph=2;E.t=0;depDoor(R);R.z=depZombie(door.x,door.y);const tg=W.filter(p=>p!==R.opener).sort((a,b)=>hyp(a.x-door.x,a.y-door.y)-hyp(b.x-door.x,b.y-door.y))[0];R.z.path=[{x:tg.x,y:tg.y}];if(typeof sfxScream==='function')sfxScream(door.x,door.y);}
-    else if(E.ph===2){depFire(R,W.filter(p=>p!==R.opener),E.t>.25);if(E.t>.9&&!R.z.dead)damage(R.z,999,W[0]);if(R.z.dead&&E.t>1.2){E.ph=3;E.t=0;R.lines=depExamine(W);R.i=0;R.next=.6;R.lt=0;}}
+    else if(E.ph===1&&E.t>2.2){E.ph=2;E.t=0;depDoor(R);R.z=depZombie(door.x,door.y);if(typeof sfxScream==='function')sfxScream(door.x,door.y);
+      // (since v134: with one man left he is the opener, so nobody was left to be its target and this threw; alone, it comes at him and he shoots it himself)
+      const tg=W.filter(p=>p!==R.opener).sort((a,b)=>hyp(a.x-door.x,a.y-door.y)-hyp(b.x-door.x,b.y-door.y))[0]||R.opener;R.z.path=[{x:tg.x,y:tg.y}];}
+    else if(E.ph===2){const cover=W.filter(p=>p!==R.opener);depFire(R,cover.length?cover:W,E.t>.25);if(E.t>.9&&!R.z.dead)damage(R.z,999,W[0]);if(R.z.dead&&E.t>1.2){E.ph=3;E.t=0;R.lines=depExamine(W);R.i=0;R.next=.6;R.lt=0;}}
     else if(E.ph===3)depLinesTick(R,()=>depFinish(false),dt);
   }else{
     const v=R.victim;
@@ -498,24 +521,46 @@ function depDoor(R){const o=objs.find(o=>o.kind==='tcar'&&o.car==='reefer');if(o
 function depLinesTick(R,done,dt){R.lt=(R.lt||0)+dt;if(R.lt>=R.next){const L=R.lines[R.i++];if(!L){done();R.lines=[];return;}const d=depSay(L.who,L.text,L.key);R.next=R.lt+Math.max(2.6,DEP_RIDE.line*Math.min(1.4,L.text.length/60),d+.6);}}
 function depExamine(W){
   const by=id=>W.find(p=>p.id===id)||W[0];
+  if(W.length<2)return[{who:W[0],text:'Subject 11. It was in the log. Clinically dead at two a.m.',key:'dep_subject_1'},{who:W[0],text:'Dead men don\'t knock.',key:'dep_knock_1'}];   // (alone: nobody to give orders to)
   return[{who:by('B2'),text:'That\'s one of their test subjects. Look at its eyes.',key:'dep_eyes_1'},{who:by('A2'),text:'Subject 11. It was in the log. Clinically dead at two a.m.',key:'dep_subject_1'},
     {who:by('B1'),text:'Dead men don\'t knock.',key:'dep_knock_1'},{who:by('A1'),text:'Bag the files and photograph that thing. Command needs to see this.',key:'dep_bag_1'}];
 }
 function depBitten(W,v){
   const o=W.filter(p=>p!==v),by=id=>o.find(p=>p.id===id)||o[0]||v;
+  if(!o.length)return[{who:v,text:'It bit me! The thing bit me!',key:'dep_bit_1'},{who:v,text:'I\'m fine. I\'m fine.',key:'dep_fine_1'}];   // (alone: he doesn't answer himself)
   return[{who:v,text:'It bit me! The thing bit me!',key:'dep_bit_1'},{who:by('B2'),text:'Let me see. It\'s not deep. You\'ll be fine.',key:'dep_see_1'},{who:by('A1'),text:'What the hell was that?',key:'dep_wth_1'},
     {who:by('A2'),text:'Whatever they were making in there. And we didn\'t take their files.',key:'dep_making_1'},{who:v,text:'I\'m fine. I\'m fine.',key:'dep_fine_1'}];
 }
 function depFinish(bitten){
   if(state!=='play')return;
   if(bitten&&typeof ops!=='undefined'){ops.bitten=bitten.id;opsSave();}
-  opsDone('wh');dep.done=true;if(typeof clearSave==='function'){clearSave();refreshSaveButtons();}   // (done: nothing left to continue; a save from inside would put them back at the blown line)
+  if(typeof labBank==='function')labBank();opsDone('wh');dep.done=true;if(typeof clearSave==='function'){clearSave();refreshSaveButtons();}   // (done: nothing left to continue; a save from inside would put them back at the blown line)
   document.body.classList.remove('depcine');dep.say=null;
   state='end';setStatus();bigText('Mission complete!','complete');setTimeout(()=>{dep.ride=null;showAAR();},2600);
+}
+// the failure screen's tip, by where the squad fell (since v134: it gave the warehouse room's tip, "the west window or the east
+// door", wherever that was; null: hud.js's own line, right at the warehouse; '': nothing to add)
+function depFailTip(){
+  if(!DEPOT||LEVEL!==3)return null;
+  if(MAPID==='in')return'Down in the lab their shotguns hit hard close up. Stack up at a doorway and tap BREACH: don\'t walk into a room.';
+  if(MAPID!=='out')return null;
+  const P=players.filter(p=>!p.gone);if(!P.length)return'';
+  const x=P.reduce((a,p)=>a+p.x,0)/P.length,y=P.reduce((a,p)=>a+p.y,0)/P.length;
+  if(y<DEP.y0)return dep.blown?'The train is the way out: everyone onto the platform, then tap TRAIN. Carry anyone who\'s down.':'The train only leaves once the line is blown. Set both charges in the hall first.';
+  if(y<DEP.y1&&x>=DEP.x0&&x<=DEP.x1)return dep.blown?'Once the line is blown their backup is a minute out. Don\'t hold the hall: go for the train, north of the building.'
+    :'Set both charges, get clear of the red rings, then DETONATE. The stations and the missile racks are cover, but they go up with the line.';
+  if(y<DEP.y1)return'';
+  if(y<ROAD.y0)return'The sniper\'s tower at the road\'s west end watches the gate line. Come up the yard\'s west side and take him first, quietly.';
+  if(y<CONT_ZONE.y1)return'The containers are for hiding. Keep to the gaps between them, let the patrol pass, and stay off the road while the jeep is on it.';
+  if(y<AREAS[0].zone.y0)return'A machine gun and a pillbox cover the bridge. The sewer pipe in the west is the quiet way over the canal.';
+  return null;
 }
 // the talk's bubbles: over the speaker, wrapped, his name on top (drawn from mission.js's overlay)
 function depDraw(now){
   if(!depOn())return;
+  // both charges armed: where the line's blasts will reach, drawn the way a timed charge draws its ring (since v134), so "too
+  // close" has something to get clear of
+  if(!dep.blown&&MAPID==='out'&&Object.keys(dep.set||{}).length>=2){ox.save();ox.strokeStyle='rgba(255,70,50,.34)';ox.setLineDash([4,6]);ox.lineWidth=1.2;for(const b of depBlasts()){gPath(b.x,b.y,b.R);ox.stroke();}ox.restore();}
   if(dep.ride&&dep.say){const S=dep.say,age=performance.now()-S.t0;if(age>S.ms){dep.say=null;return;}
     const u=S.u;toSBack=false;const[ax,ay0]=toS(u.x,u.y,30);if(toSBack)return;
     ox.save();ox.font=`600 13px ${HUDFONT}`;const words=S.text.split(' '),lines=[];let cur='';

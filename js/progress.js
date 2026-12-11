@@ -27,7 +27,7 @@ function missionXP(u){
   if(u.dead)return parts;
   const add=(n,label)=>{if(n>0)parts.push([n,label]);};
   add(s.kills*40,'kills');add(s.best>=2?(s.best-1)*25:0,'streak');add(s.revives*50,'revives');add(s.items*15,'items');add((s.ties||0)*30,'captures');add((s.labs||0)*20,'sabotage');add(60,'survived');
-  add(alertMax===0?40:alertMax===1?20:0,'quiet');   // a quiet run: the base never went on alert, or only to Alert I (layers.js)
+  const am=typeof depAlertMax==='function'?depAlertMax():alertMax;add(am===0?40:am===1?20:0,'quiet');   // (Depot 9: the alert as it stood when the line went up, depot.js)   // a quiet run: the base never went on alert, or only to Alert I (layers.js)
   return parts;
 }
 function statLine(u){
@@ -49,7 +49,7 @@ function showAAR(){
   const roster=[...players,...(LEVEL===3?aarCrew:[])];aarCrew=[];   // (the freed men who stayed on at the HQ as its crew are still on its report: base.js)
   const kills=roster.reduce((n,p)=>n+p.stats.kills,0),kia=roster.filter(p=>p.dead).length;
   if(LEVEL===1){$('#aarSum').textContent=`Communications · Kilo Relay: the radio tower is down, in ${mm}:${ss}. ${kills} hostile${kills===1?'':'s'} down, ${kia?`${kia} of ours killed in action`:'no one lost'}. The depot can't call for backup now.`;$('#aarBtn').textContent='On to Hollis Station';}
-  else if(LEVEL===3&&DEPOT&&typeof dep!=='undefined'&&dep.done){const b=players.find(p=>p.bitten);$('#aarSum').textContent=`Weapons Warehouse · Depot 9: the production line is destroyed, in ${mm}:${ss}. ${kills} hostile${kills===1?'':'s'} down, ${kia?`${kia} of ours killed in action`:'no one lost'}. ${ops.intel?'The classified intel came home.':'The intel stayed in the lab.'}${b?` ${b.name} was bitten.`:''} Operation Nightfall is over: classes are open.`;$('#aarBtn').textContent='Back to the operations map';}
+  else if(LEVEL===3&&DEPOT&&typeof dep!=='undefined'&&dep.done){const b=players.find(p=>p.bitten);$('#aarSum').textContent=`Weapons Warehouse · Depot 9: the production line is destroyed, in ${mm}:${ss}. ${kills} hostile${kills===1?'':'s'} down, ${kia?`${kia} of ours killed in action`:'no one lost'}. ${typeof lab!=='undefined'&&lab.intel?'The classified intel came home.':'The intel stayed in the lab.'}${b?` ${b.name} was bitten.`:''} Operation Nightfall is over: classes are open on the loadout screen.`;$('#aarBtn').textContent='Back to the operations map';}
   else if(LEVEL===2){$('#aarSum').textContent=`Power Supply · Hollis Station: the grid is down, in ${mm}:${ss}. ${kills} hostile${kills===1?'':'s'} down, ${kia?`${kia} of ours killed in action`:'no one lost'}. Depot 9 is dark.`;$('#aarBtn').textContent='Back to the operations map';}
   else $('#aarBtn').textContent='Continue';
   if(LEVEL===4){const R=l4Run||{},b=R.bonus||0;$('#aarSum').textContent=`Level 4: the old radio tower is powered on and the Queen is dead, in ${mm}:${ss}${R.finds&&R.finds.length?`; found ${R.finds.join(' and ')}`:''}${R.intel?'; the radio log says where the next mission is':''}. ${kills} kill${kills===1?'':'s'}, ${kia?`${kia} of ours killed in action`:'no one lost'}.${R.crawlerDead?' The Crawler is dead.':''} The Headquarters' radio room is on the air.`;}   // (level4.js)
@@ -78,7 +78,7 @@ function showAAR(){
         bar.style.transition='none';bar.style.width='0%';void bar.offsetWidth;bar.style.transition='';bar.style.width=pct(after,l1)+'%';
         snd(window.sfxLevelUp,r1.ab!==r0.ab);   // (the chime covers the bar's refill: no ticks under it)
         rank.textContent=`${r1.ab} · Lv ${l1}`;
-        badge.textContent=r1.ab!==r0.ab?`Promoted: ${r1.name}`:l0<CLASS_LEVEL&&l1>=CLASS_LEVEL&&!classes[u.id]?(!classesOpen()?'Level up · Unlock HQ first':u.joined&&!u.kitted?'Level up':'Level up · choose his class at the HQ'):`Level up`;badge.hidden=false;   // (classes wait on the radio tower: classes.js)
+        badge.textContent=r1.ab!==r0.ab?`Promoted: ${r1.name}`:l0<CLASS_LEVEL&&l1>=CLASS_LEVEL&&!classes[u.id]?classBadge(u):`Level up`;badge.hidden=false;   // (classes wait on the radio tower: classes.js)
       },850);
     },500+i*700);
   });

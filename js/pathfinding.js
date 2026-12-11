@@ -154,6 +154,33 @@ function findPath(sx,sy,tx,ty,nav=SQUAD){
   const safe=buildPath(astar(s,g,b,true,true),sx,sy,tx,ty,nav,true);
   return safe&&pathTime(safe,sx,sy)<=pathTime(quick,sx,sy)*SAFE_DETOUR[0]+SAFE_DETOUR[1]?safe:quick;
 }
+/* How far it is to walk from a tap to the ground round it (since v134, for combat.js's makeAssign: a group move's spots had only
+   to be in line of sight of the tap, and a chain-link fence, water or cell bars block the way without blocking sight, so one man
+   of four could be given a spot across the fence: 8 m off in a straight line, a 50 m walk round through the gate, at Hollis
+   Station in under its machine gun). A small Dijkstra over the nav grid out to `max` units of walking; a vault counts its own
+   length only (over the sandbags is still "here"). Gives back d(x,y), the walk in units or Infinity, or null when the tap has
+   no free cell beside it to start from (then nothing is judged by it). */
+function walkField(tx,ty,max){
+  const D=new Map(),open=[],gx0=clamp(Math.floor(tx/CS),0,GW-1),gy0=clamp(Math.floor((ty-TOP)/CS),0,GH-1);
+  const near=(x,y,gx,gy,fn)=>{   // the free cells a point stands in or right beside, with nothing between it and them
+    const i=gy*GW+gx;if(!blk[i]){fn(i,hyp(cx0(gx)-x,cy0(gy)-y));return;}
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const nx=gx+dx,ny=gy+dy;if(nx<0||ny<0||nx>=GW||ny>=GH||blk[ny*GW+nx])continue;
+      const cx=cx0(nx),cy=cy0(ny);if(clearLine(x,y,cx,cy,2))fn(ny*GW+nx,hyp(cx-x,cy-y));}
+  };
+  const put=(i,d)=>{if(d<=max&&!(D.get(i)<=d)){D.set(i,d);open.push(i);}};
+  near(tx,ty,gx0,gy0,put);if(!open.length)return null;
+  while(open.length){
+    let k=0;for(let q=1;q<open.length;q++)if(D.get(open[q])<D.get(open[k]))k=q;
+    const i=open.splice(k,1)[0],d=D.get(i),x=i%GW,y=(i/GW)|0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH)continue;
+      const j=ny*GW+nx;if(blk[j]||dx&&dy&&(blk[y*GW+nx]||blk[ny*GW+x]))continue;
+      put(j,d+(dx&&dy?14.142:10));
+    }
+    const L=vaultLinks.get(i);if(L)for(const l of L)if(!blk[l.j])put(l.j,d+l.len*CS);
+  }
+  return(x,y)=>{let m=Infinity;near(x,y,clamp(Math.floor(x/CS),0,GW-1),clamp(Math.floor((y-TOP)/CS),0,GH-1),(i,d)=>{const v=D.get(i);if(v!==undefined&&v+d<m)m=v+d;});return m;};
+}
 // how long a route takes, in units walked: its length plus the time the vaults cost
 function pathTime(p,sx,sy){let t=0,a={x:sx,y:sy};for(const q of p){t+=hyp(q.x-a.x,q.y-a.y)+(q.vault?VAULT_EXTRA*CS:0);a=q;}return t;}
 // the most exposed cell along a straight line (for string-pulling a safe route: a shortcut mustn't step into more sight)

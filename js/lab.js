@@ -10,8 +10,8 @@
 const RAR={common:{n:'COMMON',c:'#a4abb2'},uncommon:{n:'UNCOMMON',c:'#4ccf6a'},rare:{n:'RARE',c:'#4d94ff'},epic:{n:'EPIC',c:'#b46cff'},legendary:{n:'LEGENDARY',c:'#f5b82e'}};
 // the upgraded guns: each built on one of the four (base: how it looks, whether it's a shotgun), better numbers
 Object.assign(WEAPON,{
-  m4mk2:{label:'M4 SD Mk II',base:'m4s',sd:true,quiet:true,range:400,n:3,cool:[1.4,1.9],dmg:[13,19],sup:.07,acc:.05,rar:'rare',rank:2},
-  sgsd: {label:'Shotgun SD',base:'shotgun',quiet:true,range:210,n:1,cool:[1,1.3],sup:.16,rar:'epic',rank:3},
+  m4mk2:{label:'M4 SD Mk II',base:'m4s',sd:true,silK:1.5,quiet:true,range:400,n:3,cool:[1.4,1.9],dmg:[13,19],sup:.07,acc:.05,rar:'rare',rank:2},
+  sgsd: {label:'Shotgun SD',base:'shotgun',sd:true,quiet:true,range:210,n:1,cool:[1,1.3],sup:.16,rar:'epic',rank:3},
   dmr:  {label:'Marksman',base:'sniper',range:640,n:1,cool:[1.5,2],dmg:[70,95],sup:.25,far:true,acc:.04,rar:'legendary',rank:4},
 });
 const rarOf=id=>WEAPON[id]&&WEAPON[id].rar?RAR[WEAPON[id].rar]:null;
@@ -67,16 +67,22 @@ const LAB_DOCS=[
     'The generals want it in the warheads now. Aerosol. Whole battalions that won\'t stay down.','I asked what happens when it wears off. Nobody answered.']},
   {id:'chamber',x:250,y:600,title:'Observation log',lines:['Subject 11. Clinically dead at 02:10. Still has a pulse at 05:30.','Scratching from the cell all night. It hasn\'t eaten. It doesn\'t sleep.','Keep them cold. Cold slows them down.']},
   {id:'lazarus',x:655,y:600,title:'LAZARUS log',lines:['LAZARUS batch 11: 40 units CX-9, refrigerated car BAY C.','Ship with the warheads. The car must stay below four degrees.','If the cooling fails, do NOT open the car.']}];
-const lab={intel:false,docs:{},guns:{},in:false};
-function labReset(){lab.intel=false;lab.docs={};lab.guns={};}
+const lab={intel:false,docs:{},guns:{},in:false,t0:null};
+function labReset(){lab.intel=false;lab.docs={};lab.guns={};lab.in=false;lab.visited=false;lab.t0=null;}   // (in, visited since v134: a fight lost down there left `in` set, labEnter's guard then held, and THE LAB walked them in and did nothing until the page was reloaded; from every reset, depot.js's resetDepot)
 function labActs(){
   for(let i=ACTS.length-1;i>=0;i--)if(ACTS[i].map==='in'&&ACTS[i].lab)ACTS.splice(i,1);
   ACTS.push({id:'intel',map:'in',lab:1,x:825,y:270,r:18,secs:4,col:'#ffcf4a',get label(){return'ARCHIVE · STEAL THE INTEL';},avail:()=>!lab.intel,act:u=>labIntel(u)});
   for(const d of LAB_DOCS)ACTS.push({id:'doc-'+d.id,map:'in',lab:1,x:d.x,y:d.y,r:14,secs:1.2,col:'#c79bff',get label(){return lab.docs[d.id]?d.title.toUpperCase()+' · READ AGAIN':'READ · '+d.title.toUpperCase();},avail:()=>true,act:u=>labRead(u,d)});
   for(const g of LAB_GUNS){const W=WEAPON[g.id],R=RAR[W.rar];ACTS.push({id:'gun-'+g.id,map:'in',lab:1,x:g.x,y:g.y,r:14,secs:2,col:R.c,get label(){return`TAKE ${W.label.toUpperCase()} · ${R.n} ${rankStars(g.id)}`;},avail:()=>!lab.guns[g.id],act:u=>labTake(u,g.id)});}
 }
+// what was found goes home when the squad comes up from the lab, or wins (since v134: the ledger and the armory were written the
+// moment a thing was touched, so losing or leaving kept it all, and the next run got the careful ending without going below)
+function labBank(){
+  if(lab.intel&&typeof ops!=='undefined'&&!ops.intel){ops.intel=true;opsSave();}
+  for(const id of Object.keys(lab.guns))labKeep(id);
+}
 function labIntel(u){
-  lab.intel=true;if(typeof ops!=='undefined'){ops.intel=true;opsSave();}
+  lab.intel=true;
   callout(u,'Got it',C.good);bigText('Intel taken','clear');
   banner('The classified drive: their research files and the journals. Take it home.',3400);updateObjUI();
 }
@@ -85,10 +91,20 @@ function labRead(u,d){
   talkStart([{who:u,text:`${d.title}:`},...d.lines.map(t=>({who:u,text:`“${t}”`}))]);
 }
 function labTake(u,id){
-  lab.guns[id]=true;labKeep(id);const W=WEAPON[id],R=RAR[W.rar];
-  if(u.weapon!==id){u.weapon2=u.weapon||'rifle';u.weapon=id;u.cool=Math.max(u.cool||0,.6);if(u.m)figRefresh(u);}
+  lab.guns[id]=true;const W=WEAPON[id],R=RAR[W.rar];let packed=null;
+  if(isSD(id))silPut(u,id,silMax(u,id));   // (a silenced gun comes with a new silencer of its own: combat.js)
+  // (a man carries two guns. Since v134 a second find never costs him his own: it takes the place of the find he already has, in
+  // his hands or on his back, and that one is packed for the armory; until then it pushed his M4 SD off his back for good)
+  if(u.weapon!==id&&u.weapon2!==id){
+    const mine=w=>!w||!lab.guns[w]||w===id;
+    if(u.weapon2&&!mine(u.weapon)){packed=u.weapon;u.weapon=id;}
+    else if(u.weapon2&&!mine(u.weapon2)){packed=u.weapon2;u.weapon2=u.weapon;u.weapon=id;}
+    else if(u.weapon2)packed=id;   // (two of his own already: this one goes straight in the bag)
+    else{u.weapon2=u.weapon||'rifle';u.weapon=id;}
+    u.cool=Math.max(u.cool||0,.6);if(u.m)figRefresh(u);}
   callout(u,W.label,C.good);buildCards();
-  banner(`${u.name} has the ${W.label} (${R.n.toLowerCase()} ${rankStars(id)}). It's kept in the armory after the mission.`,3200);
+  const tail=packed===id?` ${u.name} has two guns already: it's packed for the armory.`:packed?` The ${WEAPON[packed].label} is packed for the armory.`:'';
+  banner(`${u.name} has the ${W.label} (${R.n.toLowerCase()} ${rankStars(id)})${W.silK>1?': its silencer lasts half as long again':''}.${tail||' Get it back up top and it\'s kept in the armory.'}`,W.silK>1||tail?4400:3200);
 }
 
 /* ---------- in and out: the lift in the stores, the lift in the lab ---------- */
@@ -96,7 +112,7 @@ const LAB_LIFT={x0:600,x1:706,y0:-618,y1:-560};   // where the squad gathers in 
 function depGather(){   // the big map: THE LAB at the lift (interior.js's gatherZone)
   if(!DEPOT||LEVEL!==3||MAPID!=='out'||state!=='play')return null;
   const need=players.filter(alive),down=players.some(p=>p.downed&&!p.carriedBy);
-  return{key:'lab',z:LAB_LIFT,ready:need.length>0&&need.every(p=>inZone(p,LAB_LIFT)),go:'GO DOWN',title:'THE LAB',at:{x:670,y:-604},dir:-Math.PI/2,need,why:down?'CARRY THE WOUNDED':null,fn:()=>labEnter()};
+  return{key:'lab',z:LAB_LIFT,ready:need.length>0&&need.every(p=>inZone(p,LAB_LIFT)),go:'GO DOWN',title:'THE LAB',at:{x:670,y:-604},dir:-Math.PI/2,need,why:dep.blown&&dep.alarmT<0?'THE LINE IS GOING UP':down?'CARRY THE WOUNDED':null,fn:()=>labEnter()};   // (going up: not down the lift in the 2.2 s between DETONATE and their alarm, the big map stands still while they are below)
 }
 function labGather(){   // the lab: THE STORES at its lift
   if(!DEPOT||MAPID!=='in'||!IN||!IN.floors.LB||state!=='play')return null;
@@ -104,7 +120,7 @@ function labGather(){   // the lab: THE STORES at its lift
   return{key:'labout',z,ready:need.length>0&&need.every(p=>inZone(p,z)),go:'GO UP',title:'THE STORES',at:{x:140,y:186},dir:-Math.PI/2,need,why:down?'CARRY THE WOUNDED':null,fn:()=>labExit()};
 }
 function labEnter(){
-  if(lab.in)return;lab.in=true;enterBuilding(true);
+  if(lab.in)return;lab.in=true;lab.t0=simT;{const c=$('#outChip');if(c)c.hidden=true;}enterBuilding(true);   // (t0, the chip: the backup's minute stops while they are below, labExit; the chip used to stand at its last number down here)
   setTimeout(()=>{if(MAPID!=='in')return;banner(lab.visited?'Back in the lab.':'The lab. Bright, and its own power: the dark won\'t hide you here. Shotguns in the halls.',3400);lab.visited=true;},450);
 }
 function labExit(){   // back up into the stores: as interior.js's exitBuilding, without its scientists or objectives
@@ -120,9 +136,13 @@ function labExit(){   // back up into the stores: as interior.js's exitBuilding,
     const spots=slotsIn(LAB_LIFT,back.length);back.forEach((p,i)=>{const s=spots[i]||{x:650,y:-590};Object.assign(p,{x:s.x,y:s.y,path:[],ang:Math.PI/2,peek:null,stairs:null,lift:null});});
     VB={...out.vb};FIT.w=out.fit.w;FIT.h=out.fit.h;fitDist();camT={x:650,z:-560};zoom=2.4;yaw=out.cam.yaw;tilt=out.cam.tilt;clampCam();updateCamera();
     contact=false;clearTeams();sel=[];cardGroup=[];floorChip();lab.in=false;
+    // (since v134: the big map stands still while the squad is below, its men, its patrols, its hunts; the backup's minute ran on
+    // all the same with its chip frozen, so a squad came up into all eight, 28 m off. The minute now waits for them too)
+    if(dep.backup&&!dep.backup.came&&lab.t0!=null)dep.backup.at+=simT-lab.t0;lab.t0=null;
     updateObjUI();setStatus();buildCards();hud();
     banner(lab.intel?(dep.blown?'Out of the lab with the intel. To the train.':'Out of the lab with the intel. Now the charges on the line.'):'Back up in the stores.',3000);
-    if(!dep.blown&&typeof saveGame==='function')saveGame('lab');   // (a checkpoint since v129, depot.js's depSave; after the blast the line's own stands)
+    labBank();   // (up with it: the intel on the ledger, the guns in the armory, since v134)
+    if(typeof saveGame==='function')saveGame('lab');   // (a checkpoint since v129, depot.js's depSave; since v134 after the blast too, kept as the line's by save.js, so what was found below then isn't lost to a Retry)
   });
 }
 function labHint(){

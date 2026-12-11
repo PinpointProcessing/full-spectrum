@@ -18,13 +18,13 @@ const {page,errors}=await open(b,`http://localhost:${PORT}/warehouse-yard.html?g
 const until=(cond,max)=>ev(([c,m])=>{const f=new Function('return ('+c+')');let n=0;while(!f()&&n<m*30){update(1/30);n++;}hud();return{ok:f(),t:+(n/30).toFixed(1)};},[cond,max||30]);
 const step=(secs)=>ev(s=>{for(let i=0;i<Math.round(s*30);i++)update(1/30);hud();},secs);
 const shot=async n=>{if(!OUT)return;await ev(()=>{updateCamera();render();drawOverlay();hud();});await page.waitForTimeout(300);await ev(()=>{render();drawOverlay();});await page.screenshot({path:`${OUT}/${n}.png`});};
-const run=async(intel,tag)=>{
+const run=async(intel,tag)=>{   // (since v134 the ending goes by what this run took from the lab, lab.intel, not by the ledger's)
   await ev(i=>{localStorage.setItem('warehouseYard.ops.v1',JSON.stringify({comms:true,power:true,intel:i}));localStorage.setItem('warehouseYard.armory.v1','[]');location.reload();},intel);await page.waitForTimeout(1500);
   await ev(()=>{window.requestAnimationFrame=()=>0;Math.random=(x=>()=>(x=(x*16807)%2147483647)/2147483647)(61);});
   await ev(()=>startLevel3());await until('!landing',30);await step(.3);
   let r=await ev(()=>{for(const e of enemies)if(!e.dead)e.stunT=1e9;players.forEach((p,i)=>{p.x=630+i*24;p.y=-702;p.path=[];});const g=gatherZone().find(g=>g.key==='train');return g&&{t:g.title,why:g.why};});
   ok(r&&r.t==='TRAIN'&&r.why==='BLOW THE LINE FIRST',`${tag}: the train waits for the line`,r);
-  await ev(i=>{if(i)lab.guns.dmr=true;for(const s of DEP_C4){const a=ACTS.find(a=>a.depC4===s.k);c4Set(players[0],a.c4);}for(let k=0;k<5;k++)update(1/30);depDetonate();for(let k=0;k<4*30;k++)update(1/30);},intel);
+  await ev(i=>{if(i){lab.guns.dmr=true;lab.intel=true;}for(const s of DEP_C4){const a=ACTS.find(a=>a.depC4===s.k);c4Set(players[0],a.c4);}for(let k=0;k<5;k++)update(1/30);depDetonate();for(let k=0;k<4*30;k++)update(1/30);},intel);
   r=await ev(()=>{players.forEach((p,i)=>{p.x=630+i*24;p.y=-702;p.path=[];});return 0;});
   r=await ev(()=>({blown:dep.blown,alarm:dep.alarmT>0,why:(gatherZone().find(g=>g.key==='train')||{}).why,ready:(gatherZone().find(g=>g.key==='train')||{}).ready}));
   ok(r.blown&&r.alarm&&!r.why&&r.ready,`${tag}: the line blown, the alarm on, TRAIN ready`,r);

@@ -28,7 +28,10 @@ const isCls=(u,k)=>classOf(u)===k;
 // so (classLocked). A class picked before stays. classesOpen() is the one switch for when it's built.
 const classesOpen=()=>(typeof ops!=='undefined'&&ops.wh)||(typeof hqOpen==='function'&&hqOpen());   // (since the rework, Bryan: "classes unlock after the tutorial": Operation Nightfall done, ops.js)
    // (since v121, Bryan, after v120: "I don't think class selection should happen until the HQ": classes open once the Headquarters is the squad's, and are picked only there, at the command center, base.js)
-const canPromote=p=>classesOpen()&&MAPID==='hq'&&!!p&&(!p.joined||p.kitted)&&!classes[p.id]&&(p.level||1)>=CLASS_LEVEL;
+   // (since v134: under Operation Nightfall the Headquarters is out of play, DEPOT in core.js, so classes were "open" after the Weapons Warehouse with nowhere to pick one. Until the HQ is back the loadout screen is the place, equip.js; classNote and classBadge are the words its rows and the report use)
+const canPromote=p=>classesOpen()&&(DEPOT||MAPID==='hq')&&!!p&&(!p.joined||p.kitted)&&!classes[p.id]&&(p.level||1)>=CLASS_LEVEL;
+const classNote=p=>classesOpen()?(DEPOT?`Lv ${p.level||1} · class at Lv ${CLASS_LEVEL}`:'Class · at the HQ'):DEPOT?'Class · after Depot 9':'Class · Unlock HQ first';
+const classBadge=u=>!classesOpen()?(DEPOT?'Level up · class after Depot 9':'Level up · Unlock HQ first'):u.joined&&!u.kitted?'Level up':DEPOT?'Level up · class on the loadout screen':'Level up · choose his class at the HQ';
 const classLocked=p=>!classesOpen()&&!!p&&!classes[p.id]&&(p.level||1)>=CLASS_LEVEL;   // at the level for one, waiting on the radio tower
 const classTaken=(k,but)=>k==='captain'&&Object.entries(classes).some(([id,c])=>c==='captain'&&id!==but);
 function setClass(id,k){if(!CLASSES[k]||classTaken(k,id))return false;classes[id]=k;saveClasses();
@@ -52,7 +55,7 @@ function classPicker(id,done,host){
   let box=$('#clsPick');if(!box){box=document.createElement('div');box.id='clsPick';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');}
   (host||$('#equip')).appendChild(box);   // (the command center's panel since v121, base.js)
   box.innerHTML=`<div class="cls-head"><b>Promotion: ${p.name}</b><span>Level ${p.level} · choose a class. It stays with him.</span><button type="button" class="cls-x" aria-label="Not now">Not now</button></div>`+
-    `<div class="cls-list">${Object.entries(CLASSES).map(([k,c])=>{const off=classTaken(k,id);return`<button type="button" class="cls-card" data-k="${k}" ${off?'disabled':''}><b>${c.name}</b><span>${c.line}</span><em>${c.passive}</em>${c.skill?`<span class="cls-skill">${c.skill}</span>`:''}${(()=>{const add=[...c.weapons.filter(w=>w!=='m4s'&&w!=='hmg').map(w=>w==='sniper'?'sniper rifle':WEAPON[w]?WEAPON[w].label.toLowerCase():w),...(c.gear||[]).map(g=>SPECIALS[g]?SPECIALS[g].label.toLowerCase():g)];const t=[add.length?`Adds the ${add.join(' and ')} to his loadout.`:'',off?'The squad already has a Captain.':''].filter(Boolean).join(' ');return t?`<small>${t}</small>`:'';})()}</button>`;}).join('')}</div>`;
+    `<div class="cls-list">${Object.entries(CLASSES).map(([k,c])=>{const off=classTaken(k,id);return`<button type="button" class="cls-card" data-k="${k}" ${off?'disabled':''}><b>${c.name}</b><span>${c.line}</span><em>${c.passive}</em>${c.skill?`<span class="cls-skill">${c.skill}</span>`:''}${(()=>{const add=[...c.weapons.filter(w=>w!=='m4s'&&w!=='hmg'&&!(typeof eqWeapons==='function'&&eqWeapons(id).includes(w))).map(w=>w==='sniper'?'sniper rifle':WEAPON[w]?WEAPON[w].label.toLowerCase():w),...(c.gear||[]).map(g=>SPECIALS[g]?SPECIALS[g].label.toLowerCase():g)];const t=[add.length?`Adds the ${add.join(' and ')} to his loadout.`:'',off?'The squad already has a Captain.':''].filter(Boolean).join(' ');return t?`<small>${t}</small>`:'';})()}</button>`;}).join('')}</div>`;
   box.hidden=false;
   box.onclick=ev=>{if(ev.target.closest('.cls-x')){box.hidden=true;return;}const b=ev.target.closest('.cls-card');if(!b||b.disabled)return;
     if(setClass(id,b.dataset.k)){box.hidden=true;if(done)done();}};

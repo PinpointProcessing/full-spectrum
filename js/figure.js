@@ -91,7 +91,7 @@ function figLook(u){
 function figKitKey(u,L){
   let w='none';
   if(L.k==='sq'&&u.atEase)w='none';   // (off duty in the barracks, his gun on his bunk: ddmeta.js)
-  else if(L.k==='sq')w=wBase(u.weapon)==='hmg'?'hmg':wBase(u.weapon)==='sniper'?'sniper':wBase(u.weapon)==='shotgun'?'shotgun':(wBase(u.weapon)==='m4s'&&(u.sil??1)>0?'m4s':'m4');   // (the silencer on the muzzle: a silenced rifle, or the silencer item while it lasts)
+  else if(L.k==='sq')w=wBase(u.weapon)==='hmg'?'hmg':wBase(u.weapon)==='sniper'?'sniper':wBase(u.weapon)==='shotgun'?'shotgun':(wBase(u.weapon)==='m4s'&&(typeof silLeft==='function'?silLeft(u):u.sil??1)>0?'m4s':'m4');   // (the silencer on the muzzle: a silenced rifle, or the silencer item while it lasts)
   else if(L.k==='en')w=u.noGun?'none':u.weapon==='sniper'||(u.post&&/sniper/i.test(u.name||''))?'sniper':'ak';
   else if(L.k==='pri')w=u.weapon?(u.weapon==='sniper'?'sniper':'ak'):'none';
   const helm=L.k==='en'&&(u.gunner||u.helm||(typeof alertStage==='function'&&alertStage()>=2));

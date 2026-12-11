@@ -41,12 +41,13 @@ function raiseAlert(n,why,msg){
   const s0=alertStage();alertT=Math.min(ALERT_TICKS*3+ALERT_TICKS-1,alertT+n);alertMax=Math.max(alertMax,alertStage());alertQuietT=0;
   const s=alertStage(),up=s>s0;
   const ga=nearArea();
-  if(up&&s===3&&MAPID==='out'&&!reinf&&(reinfLeft[ga]??REINF_MAX)>0){   // lockdown: a hunter team, from beyond where they last had the squad
+  const cut=typeof commsDown==='function'&&commsDown();   // (comms cut, Depot 9 after Kilo Relay: "They can't call for backup", and until v134 Lockdown sent three men all the same; now nobody comes until their alarm is back)
+  if(up&&s===3&&MAPID==='out'&&!reinf&&!cut&&(reinfLeft[ga]??REINF_MAX)>0){   // lockdown: a hunter team, from beyond where they last had the squad
     reinfLeft[ga]=(reinfLeft[ga]??REINF_MAX)-1;const lk=(enemies.find(e=>e.lkp&&!e.dead)||{}).lkp||{x:camT.x,y:camT.z};
     reinf={at:simT+REINF_WARN,lk:{x:lk.x,y:lk.y},from:{x:lk.x,y:lk.y-250},obj:ga};
   }
   if(msg===false)return up;
-  if(up)banner(s===1?'The base is on alert: they look harder now.':s===2?'Alert II: helmets and vests on.':'Lockdown: a hunter team is coming for you.',2800);
+  if(up)banner(s===1?'The base is on alert: they look harder now.':s===2?'Alert II: helmets and vests on.':cut?'Lockdown. Their comms are cut: nobody else is coming.':'Lockdown: a hunter team is coming for you.',2800);
   else if(msg)banner(msg,2400);
   return up;
 }

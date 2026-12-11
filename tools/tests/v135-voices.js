@@ -58,7 +58,7 @@ r=await ev(async()=>{const calls=[];const real=voiceClip;window.voiceClip=(sp,cl
  ok(al.length===1&&al[0].clip==='dep_alarm_1'&&al[0].pa&&al[0].d>2,'the alarm: "All units, the production hall!" over their loudspeakers',r);}
 // 6 the train talk, every case
 r=await ev(()=>{const P=id=>players.find(p=>p.id===id),out=[],ids=['A1','A2','B1','B2'];
-  const run=(name,set)=>{for(const p of players){p.dead=false;p.stats=p.stats||{};p.stats.downs=0;}lab.guns={};lab.docs={};ops.intel=false;dep.backup=null;alertMax=2;set();
+  const run=(name,set)=>{for(const p of players){p.dead=false;p.stats=p.stats||{};p.stats.downs=0;}lab.guns={};lab.docs={};ops.intel=false;lab.intel=false;dep.backup=null;alertMax=2;set();
     dep.ride={who:players.filter(p=>ids.includes(p.id))};const L=depLines(),rows=[];
     for(const l of L){const d=depSay(l.who,l.text,l.key),has=clipLen(l.who.id,l.key)>0;rows.push({id:l.who.id,key:l.key,has,d:+d.toFixed(2),dr:d,ms:dep.say.ms,text:l.text.slice(0,40)});}
     out.push({name,rows});};
@@ -68,7 +68,7 @@ r=await ev(()=>{const P=id=>players.find(p=>p.id===id),out=[],ids=['A1','A2','B1
   run('one lost',()=>{P('B1').dead=true;});
   run('two lost',()=>{P('A1').dead=true;P('B1').dead=true;});
   run('the speaker lost',()=>{P('B2').dead=true;});
-  run('the intel, Brandt read, a gun, backup fought',()=>{ops.intel=true;lab.docs={brandt:1,lazarus:1};lab.guns={dmr:1};dep.backup={fought:true};});
+  run('the intel, Brandt read, a gun, backup fought',()=>{ops.intel=true;lab.intel=true;lab.docs={brandt:1,lazarus:1};lab.guns={dmr:1};dep.backup={fought:true};});
   for(const p of players){p.dead=false;p.stats.downs=0;}dep.ride=null;dep.say=null;return out;});
 {const short=[],unvoiced=[];
  for(const c of r)for(const x of c.rows){
@@ -92,12 +92,12 @@ r=await ev(()=>{const ids=['A1','A2','B1','B2'],need={},sub=a=>a.reduce((s,x)=>s
     for(const down of sub(ids))for(const al of [0,2])for(const intel of [false,true])for(const docs of [[],['brandt'],['lazarus'],['brandt','lazarus']])
     for(const guns of [[],['m4mk2'],['sgsd'],['dmr']])for(const bk of [null,{fought:true},{fought:false}]){
       for(const p of players){p.dead=lost.includes(p.id);p.stats=p.stats||{};p.stats.downs=down.includes(p.id)?1:0;}
-      alertMax=al;ops.intel=intel;lab.docs=Object.fromEntries(docs.map(d=>[d,1]));lab.guns=Object.fromEntries(guns.map(g=>[g,1]));dep.backup=bk;
+      alertMax=al;ops.intel=intel;lab.intel=intel;lab.docs=Object.fromEntries(docs.map(d=>[d,1]));lab.guns=Object.fromEntries(guns.map(g=>[g,1]));dep.backup=bk;
       dep.ride={who:players.filter(p=>ids.includes(p.id))};for(const l of depLines())add(lost.length,l.who,l.key);}
     const W=players.filter(p=>!lost.includes(p.id)&&ids.includes(p.id)),A1=W.find(p=>p.id==='A1')||W[0],op=W.find(p=>p.id==='A2')||W.find(p=>p!==A1)||A1,v=W.find(p=>p.id==='B1')||W.find(p=>p!==A1)||A1;
     add(lost.length,A1,'dep_cold_1');add(lost.length,op,'dep_three_1');for(const l of depExamine(W))add(lost.length,l.who,l.key);
     add(lost.length,v,'dep_stow_1');add(lost.length,v,'dep_off_1');for(const l of depBitten(W,v))add(lost.length,l.who,l.key);}
-  for(const p of players){p.dead=false;p.stats.downs=0;}lab.guns={};lab.docs={};ops.intel=false;dep.backup=null;dep.ride=null;
+  for(const p of players){p.dead=false;p.stats.downs=0;}lab.guns={};lab.docs={};ops.intel=false;lab.intel=false;dep.backup=null;dep.ride=null;
   const all=Object.values(need),miss=all.filter(x=>x.n<=1&&!(clipLen(x.id,x.key)>0));
   return{all:all.length,upToOne:all.filter(x=>x.n<=1).length,miss,wordsOnly:all.filter(x=>x.n>1&&!(clipLen(x.id,x.key)>0)).length};});
 ok(r.upToOne>=60&&!r.miss.length,`with no one or one man lost, every line the talk and the endings can give a man is in his voice (${r.upToOne} of ${r.all}; ${r.wordsOnly} more only with two or three lost, in words)`,r.miss.slice(0,8));

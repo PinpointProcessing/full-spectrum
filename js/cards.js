@@ -30,14 +30,18 @@ const GUN_SVG={
 // his team's colour; a second gun (the scout's sniper rifle, a find from the lab) dim beside it with a swap mark: tap that one to swap (the lit one is
 // part of the card: it picks him). GUN_CARD 'tag' is the row as it was until v132, one gun and a small swap tag naming the other, kept in case.
 const GUN_CARD='tiles',GUN_SHORT={m4mk2:'M4 Mk II',sgsd:'SG SD',dmr:'DMR'};   // (the names two tiles on a narrow card have room for)
-function gunPic(u,w){const sd=w==='m4s'?silCol(u,w):null;return sd&&sd!=='x'?GUN_SVG.m4s.replace('class="sdtip"',`class="sdtip" data-s="${sd}"`):GUN_SVG[sd==='x'?'rifle':w]||GUN_SVG[wBase(w)];}   // (Bryan, after v124: the suppressor itself green, yellow, red: combat.js's silCol)
+const SD_PLAIN={m4s:'M4'};   // (what a gun is called once its silencer is broken: the M4 SD a plain M4; the lab's keep their names)
+function gunPic(u,w){const sd=isSD(w)?silCol(u,w):null;   // (since v134 any silenced gun built on the M4, the lab's Mk II too: combat.js's isSD)
+  if(wBase(w)==='m4s')return sd&&sd!=='x'?GUN_SVG.m4s.replace('class="sdtip"',`class="sdtip" data-s="${sd}"`):GUN_SVG[sd==='x'?'rifle':'m4s'];
+  return GUN_SVG[w]||GUN_SVG[wBase(w)];
+}   // (Bryan, after v124: the suppressor itself green, yellow, red: combat.js's silCol)
 function gunTile(u,w,hand,two,narrow){
-  const sd=w==='m4s'?silCol(u,w):null,broke=sd==='x',r=rarOf(w),full=broke?'M4':WEAPON[w].label,nm=broke?'M4':two&&narrow&&GUN_SHORT[w]||WEAPON[w].label,sdTxt={g:'silencer good',y:'silencer worn',r:'silencer nearly gone',x:'silencer broken'}[sd];
+  const sd=isSD(w)?silCol(u,w):null,broke=sd==='x',r=rarOf(w),full=broke&&SD_PLAIN[w]||WEAPON[w].label,nm=broke&&SD_PLAIN[w]||(two&&narrow&&GUN_SHORT[w]||WEAPON[w].label),sdTxt={g:'silencer good',y:'silencer worn',r:'silencer nearly gone',x:'silencer broken'}[sd];
   return `<span class="gt ${hand?'on':'off'}${two?'':' one'}" title="${(hand?full:'Swap to the '+full)+(sdTxt?' · '+sdTxt:'')}">${gunPic(u,w)}<b${r?` style="color:${r.c}"`:''}>${broke&&two&&narrow?'':nm}${broke?`<i class="uc-sd"${sdTxt?` aria-label="${sdTxt}"`:''}>${two&&narrow?'':' '}BROKEN</i>`:''}</b>${hand?'':'<u aria-hidden="true">&#8644;</u>'}</span>`;
 }
 function gunTagHTML(u){
-  const sd=u.weapon==='m4s'?silCol(u):null,sdTxt={g:'Silencer good',y:'Silencer worn',r:'Silencer nearly gone',x:'Silencer broken'}[sd];
-  return `<span class="uc-gsvg" title="${sdTxt||''}">${gunPic(u,u.weapon)}</span><b${rarOf(u.weapon)?` style="color:${rarOf(u.weapon).c}"`:''}>${sd==='x'?'M4':WEAPON[u.weapon].label}</b>`+(sd==='x'?`<i class="uc-sd" aria-label="${sdTxt}">BROKEN</i>`:'')+(u.weapon2?`<i class="uc-swap">&#8644; ${WEAPON[u.weapon2].label}</i>`:'');
+  const sd=isSD(u.weapon)?silCol(u):null,sdTxt={g:'Silencer good',y:'Silencer worn',r:'Silencer nearly gone',x:'Silencer broken'}[sd];
+  return `<span class="uc-gsvg" title="${sdTxt||''}">${gunPic(u,u.weapon)}</span><b${rarOf(u.weapon)?` style="color:${rarOf(u.weapon).c}"`:''}>${sd==='x'&&SD_PLAIN[u.weapon]||WEAPON[u.weapon].label}</b>`+(sd==='x'?`<i class="uc-sd" aria-label="${sdTxt}">BROKEN</i>`:'')+(u.weapon2?`<i class="uc-swap">&#8644; ${WEAPON[u.weapon2].label}</i>`:'');
 }
 function gunHTML(u,narrow){
   if(!u.weapon)return GUN_CARD==='tag'?'<b class="unarmed">Unarmed</b>':'<span class="gt one none"><b class="unarmed">Unarmed</b></span>';   // (a freed prisoner until he picks one up: office.js)
@@ -155,8 +159,8 @@ function updateCards(){
     const[t,cls]=statusText(u);c.st.textContent=t;c.st.className='uc-st'+(cls?' '+cls:'');
     c.hp.textContent=u.dead?'KIA':`${Math.ceil(u.hp)}`;c.hp.classList.toggle('kia',u.dead);
     c.hpb.style.setProperty('--hp',(u.dead?0:clamp(u.hp,0,100))+'%');c.hpb.style.setProperty('--hc',hpCol(u));
-    const narrow=shown.length>2,gk=(u.weapon||'-')+'|'+(u.weapon2||'')+'|'+(u.weapon==='m4s'||u.weapon2==='m4s'?Math.round(silFrac(u,'m4s')*20):'')+(narrow?'|n':'');
-    if(c.gun.dataset.k!==gk){c.gun.dataset.k=gk;c.gun.innerHTML=gunHTML(u,narrow);c.gun.classList.toggle('sd',u.weapon==='m4s');c.gun.classList.toggle('swap',!!u.weapon2);c.gun.classList.toggle('tiles',GUN_CARD==='tiles');c.gun.classList.toggle('tag',GUN_CARD==='tag');
+    const narrow=shown.length>2,gk=(u.weapon||'-')+'|'+(u.weapon2||'')+'|'+[u.weapon,u.weapon2].map(w=>isSD(w)?Math.round(silFrac(u,w)*20):'').join('/')+(narrow?'|n':'');
+    if(c.gun.dataset.k!==gk){c.gun.dataset.k=gk;c.gun.innerHTML=gunHTML(u,narrow);c.gun.classList.toggle('sd',isSD(u.weapon));c.gun.classList.toggle('swap',!!u.weapon2);c.gun.classList.toggle('tiles',GUN_CARD==='tiles');c.gun.classList.toggle('tag',GUN_CARD==='tag');
       c.gun.title=GUN_CARD==='tiles'?'':u.weapon2?`Swap to the ${WEAPON[u.weapon2].label}`:u.weapon?WEAPON[u.weapon].label:'Unarmed';}
     if(c.nade.dataset.gl!==String(!!u.gl)){c.nade.dataset.gl=String(!!u.gl);c.nade.innerHTML=(u.gl?M203_SVG:NADE_SVG)+'<i></i>';c.nade.setAttribute('aria-label',u.gl?'M203 grenade launcher':'Grenade');c.nade.classList.toggle('gl',!!u.gl);}   // (the M203 in the grenade's place)
     c.nade.querySelector('i').textContent=u.grenade;c.nade.disabled=!alive(u)||!u.grenade||!!u.inVeh;

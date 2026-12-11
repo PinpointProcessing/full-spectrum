@@ -23,7 +23,7 @@ function resetMission(){
 }
 /* ---------- objectives ---------- */
 // spawn helpers: a rifleman, an MG gunner on a tripod gun (never moves), a sentry inside a structure
-function hostile(id,x,y,extra){const u=mk('E','E',id,extra.name||'Hostile',x,y,extra.ang??Math.PI/2);Object.assign(u,{jumpy:true},extra);makeSoldier(u);if(u.radio)addRadioKit(u);return u;}
+function hostile(id,x,y,extra){const u=mk('E','E',id,extra.name||'Hostile',x,y,extra.ang??Math.PI/2);Object.assign(u,{jumpy:true},extra);u.ang0=u.ang;makeSoldier(u);if(u.radio)addRadioKit(u);return u;}   // (ang0: the way he was posted, for a post who stands down: hunt.js's postsStandDown)
 // the pillbox's gunner: on its mounted gun (PBOX in map.js), standing behind it, only firing within its swing
 function pillGunner(id){const g=PBOX.gun,u=hostile(id,g.x,g.y-7,{name:'Gunner',gunner:true,post:true,ang:g.ang});u.onGun=g;return u;}
 /* ---------- a soldier on the pillbox gun (Bryan: the player can walk in and take it over) ---------- */

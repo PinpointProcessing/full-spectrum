@@ -376,7 +376,7 @@ function scoutUp(u){   // (the name kept: l1.scoutUp is "his rifle's been taken"
 function l1Blast(x,y,by){   // (from tankBlast: every grenade and rocket)
   if(MAPID!=='l1'||!L1||!L1.relay||l1.relayDown)return;
   const d=rectDist(x,y,L1.relay);if(d>60)return;
-  l1.relayHP-=d<25?100:70*(1-d/60);L1.relay.hitT=simT;
+  l1.relayHP-=d<25?100:50;L1.relay.hitT=simT;   // (within 2.5 m one does it, anywhere else within 6 m two, as the banner says: until v134 it fell off with distance, so at 4 m it took five and at 5.5 m a dozen, with four frags in the squad and "Hit it again" on screen)
   if(l1.relayHP<=0)relayDown();else banner('The tower\'s damaged. Hit it again.',2000);
 }
 function relayDown(){

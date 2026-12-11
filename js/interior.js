@@ -456,7 +456,7 @@ function boatExit(){
 const exitKey=G=>G.key||`${G.title}@${G.z.x0},${G.z.y0}`;
 const exitPt=G=>G.at||{x:(G.z.x0+G.z.x1)/2,y:(G.z.y0+G.z.y1)/2};
 const EXIT_COL={go:'#a9e4ff',ready:'#7dffb0',locked:'#ff9a6a',block:'#ffcf4a'};
-const EXIT_WHY={'CARRY THE WOUNDED':'Nobody goes through while someone\'s down: revive him or carry him.','BRING A SCIENTIST DOWN':'Bring a detained scientist down to the lobby first.'};
+const EXIT_WHY={'CARRY THE WOUNDED':'Nobody goes through while someone\'s down: revive him or carry him.','BRING A SCIENTIST DOWN':'Bring a detained scientist down to the lobby first.','THE LINE IS GOING UP':'Not yet. The line is still going up.'};   // (the last: Depot 9's train, depot.js)
 let EXIT_GO=null;const EXIT_HIT=new Map();   // (the exit everyone's on the way to: {key, t0, who}; where each marker's name was drawn, for taps)
 function drawGather(now){EXIT_HIT.clear();for(const G of gatherZones())drawExitOne(G,now);}
 function drawExitOne(G,now){

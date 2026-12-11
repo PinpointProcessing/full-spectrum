@@ -31,15 +31,15 @@ function finish(){
   const win=players.some(alive)&&(wave.phase==='hq'?obj>=5:enemies.every(beaten));
   state='end';setStatus();$('#status').textContent=win?'Secured':'Lost';
   if(win){bigText('Mission complete!','complete');setTimeout(showAAR,2600);return;}   // then the after-action report, then the HQ
-  const t=Math.floor(simT),mm=Math.floor(t/60),ss=String(t%60).padStart(2,'0');
-  const kia=players.filter(p=>p.dead).length;
+  const t=Math.max(0,Math.floor(simT-(mission&&mission.t0||0))),mm=Math.floor(t/60),ss=String(t%60).padStart(2,'0');   // (the mission's clock, which a Continue carries on: save.js)
+  const kia=players.filter(p=>p.dead).length,tip=typeof depFailTip==='function'?depFailTip():null;   // (Depot 9: a tip for where they fell, depot.js)
   $('#endEyebrow').textContent=win?'Mission complete':'Mission failed';
   $('#endTitle').textContent=win?'Warehouse secured':'Squad lost';
   if(LEVEL===4&&!win){$('#endTitle').textContent='Squad lost';$('#endText').textContent='The squad went down on the hill. Retry from the last save: the stairs are the quiet way up; the lift wakes the brood and brings their men to the bunker. Split the teams and one can stay hidden.';refreshSaveButtons();$('#end').hidden=false;return;}   // (level4.js)
   if(LEVEL===1&&!win){$('#endText').textContent='The squad went down. Try again: keep to cover, and let the guards come to you.';$('#againBtn').textContent='Try Kilo Relay again';$('#retryBtn').hidden=true;$('#end').hidden=false;return;}
   $('#endText').textContent=win
     ?`Cleared in ${mm}:${ss}. ${downCount} time${downCount===1?'':'s'} a soldier went down, ${kia} killed in action.`
-    :`The squad held out for ${mm}:${ss}. Try pinning one side of the room (hold your finger on an enemy to suppress him) while a fire team works around to the west window or the east door.`;
+    :`The squad held out for ${mm}:${ss}. ${tip!=null?tip:'Try pinning one side of the room (hold your finger on an enemy to suppress him) while a fire team works around to the west window or the east door.'}`.trim();
   refreshSaveButtons();$('#end').hidden=false;
 }
 /* ---------- HUD ---------- */
@@ -96,7 +96,7 @@ function hud(){
   else if(act.length===1&&act[0].onGun&&!preview)h=`${act[0].name} is on the pillbox gun: once you're in contact he fires at anything in its swing. Any move order takes him off it.`;
   else if(volley&&volley.at==null&&act.some(u=>volley.by.includes(u)||volley.movers.includes(u)))h=volley.movers.length?'Moving up for a clear shot: they fire together when everyone\'s set. Tap him again to fire now.':'On him: they fire together on the count. Tap a second hostile and they split, one each.';
   else if(act.length>1&&enemies.some(e=>canVolley(act,e)))h='Silencers: tap a hostile marked SILENT SHOT and they all take him at once, quietly.';
-  else if(act.length===1&&enemies.some(e=>canSilent(act[0],e)))h=act[0].weapon==='m4s'?`${act[0].name}'s rifle is silenced: tap a hostile marked SILENT SHOT to drop him quietly. A miss alerts him.`:`${act[0].name}'s silencer: tap a hostile marked SILENT SHOT to drop him quietly (${act[0].specN} left). A miss alerts him.`;
+  else if(act.length===1&&enemies.some(e=>canSilent(act[0],e)))h=`${act[0].name}'s ${wBase(act[0].weapon)==='shotgun'?'shotgun':'rifle'} is silenced: tap a hostile marked SILENT SHOT to drop him quietly. A miss alerts him.`;   // (any silenced gun since v134, the lab's too: combat.js's isSD)
   else if(act.length===1)h=`Drag from ${act[0].name} to draw his route, or tap ground to send him. Grenade is on his card.`;
   else if(breachSpot()){const m=breachSpot();h=shutDoorAt(m&&m.door)?'BREACH at the door: tap it and the team stacks up either side, kicks it in and goes in together, catching them off guard. Or walk in, or tap the door: they open it quietly.':'BREACH at the doorway: tap it and the team stacks up either side, then goes in together with a quick edge.';}
   else h=act.some(caught)?'Tap the ground to preview positions. Tap an enemy to focus fire, hold on one to suppress him.':contact?'They haven\'t seen this team: it sneaks and holds fire. Tap a hostile to open fire (an ambush), or slip round them.':'Tap the ground to preview positions. Tap a hostile to open fire, hold on one to suppress him.';
@@ -130,7 +130,7 @@ function bindHud(){
   $('#allBtn').addEventListener('click',()=>{if(tutAllows('tab','all'))tabSelect(players.filter(alive));});
   const gaitOrDismount=()=>{if(state!=='play'||!tutAllows('btn','gait'))return;const cr=sel.filter(u=>u.carry||u.cargo),c=selCrew();if(cr.length){for(const u of cr){if(u.carry)putDown(u);else dropCargo(u);}}else if(c.length){const out=dismount(c);if(out.length)select(out);}else toggleGait();hud();};   // the ones who got out stay selected, ready to move   // one soldier on his own: out he gets, gunner included
   $('#gaitBtn').addEventListener('click',gaitOrDismount);
-  $('#clearBtn').addEventListener('click',()=>{if(!tutAllows('btn','clear'))return;if(mode||preview){mode=null;preview=null;}else select([]);hud();});
+  $('#clearBtn').addEventListener('click',()=>{if(!tutAllows('btn','clear'))return;if(mode||preview){mode=null;preview=null;}else{fireOff(sel);select([]);}hud();});   // (fireOff: combat.js)
   $('#pauseBtn').addEventListener('click',()=>{if(state!=='play')return;paused=!paused;hud();});
   $('#continueBtn').addEventListener('click',()=>{continueGame();});
   $('#retryBtn').addEventListener('click',()=>{continueGame();});

@@ -151,12 +151,12 @@ function destOf(u){return u.path.length?u.path[u.path.length-1]:{x:u.x,y:u.y};}
 // Spacing between soldiers' spots: 2 m apart in the open, shoulder to shoulder (1 m) when both are at cover,
 // so a fire team can share a short bit of cover like a single sandbag.
 const SPACE_OPEN=20,SPACE_COVER=10;
-function openSpot(x,y,taken){
+function openSpot(x,y,taken,okAt){   // (okAt: a spot has to pass it too: makeAssign's walk from the tap, since v134)
   for(let r=0;r<=48;r+=8){
     const n=Math.max(1,Math.round(r*0.8));
     for(let k=0;k<n;k++){
       const a=k/n*Math.PI*2,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;
-      if(!isFree(px,py,8))continue;
+      if(!isFree(px,py,8)||okAt&&!okAt(px,py))continue;
       if(taken.some(t=>hyp(t.x-px,t.y-py)<SPACE_OPEN))continue;
       return{x:px,y:py};
     }
@@ -168,6 +168,7 @@ function openSpot(x,y,taken){
 // cover, closeness to the tap, how far each man walks and how spread out the team is, so nobody runs off on his own.
 // On open ground the slots form a short line across the enemy's line of sight, with a second row behind.
 const ASSIGN_R=[0,14,32,45,45];   // how far from the tap a spot may be, by group size
+const WALK_K=[1.5,30];             // and how far a walk from the tap it may be: this times the straight line, plus this (pathfinding.js's walkField)
 // a tap on water (the canal, the dock) means the bank on the soldiers' side, not across it
 function nearBank(tx,ty,list){
   if(!objs.some(o=>o.kind==='water'&&rectDist(tx,ty,o)<=0))return{x:tx,y:ty};
@@ -182,8 +183,11 @@ function makeAssign(list,tx,ty){
   const th=threats(),n=list.length,R=n>4?62:ASSIGN_R[n];   // (five or more: the freed prisoners joined, office.js)
   const others=players.filter(p=>!p.dead&&!list.includes(p)).map(destOf);
   const cands=[],shut=objs.filter(o=>o.door&&!o.open);   // (the nav grid ignores doors: never a spot in a shut one's doorway, orders.js)
+  // (since v134: a spot has to be a short walk from the tap as well as in sight of it, WALK_K times the straight line and 3 m: a
+  // fence, water and bars stop a man and not a look, and one of four was sent across the fence, a long way round by the gate)
+  const walk=walkField(tx,ty,R*WALK_K[0]+WALK_K[1]),walkOK=(x,y)=>!walk||walk(x,y)<=hyp(x-tx,y-ty)*WALK_K[0]+WALK_K[1];
   const add=(x,y,cp,pen=0)=>{
-    if(cands.some(c=>hyp(c.x-x,c.y-y)<6)||!los(tx,ty,x,y)||shut.some(o=>rectDist(x,y,o)<9))return;
+    if(cands.some(c=>hyp(c.x-x,c.y-y)<6)||!los(tx,ty,x,y)||shut.some(o=>rectDist(x,y,o)<9)||!walkOK(x,y))return;
     if(others.some(o=>hyp(o.x-x,o.y-y)<(cp?SPACE_COVER:SPACE_OPEN)))return;
     const st=protStats({x,y},th,true);
     cands.push({x,y,cp,cov:st.prot===th.length,expo:(st.see?1:0)+(st.prot<th.length?1:0),v:st.prot/th.length*2+st.see*0.3-hyp(x-tx,y-ty)/12-pen});
@@ -217,7 +221,7 @@ function makeAssign(list,tx,ty){
   const res=[];
   list.forEach((u,i)=>{
     let c=best&&best[i],path=c&&findPath(u.x,u.y,c.x,c.y);
-    if(!path){c=openSpot(tx,ty,[...res,...others]);path=c&&findPath(u.x,u.y,c.x,c.y);if(c)c={x:c.x,y:c.y,cp:false,cov:isCovered(c,th)};}
+    if(!path){c=openSpot(tx,ty,[...res,...others],walkOK)||openSpot(tx,ty,[...res,...others]);path=c&&findPath(u.x,u.y,c.x,c.y);if(c)c={x:c.x,y:c.y,cp:false,cov:isCovered(c,th)};}
     if(path)res.push({u,x:c.x,y:c.y,cp:!!c.cp,path,cov:c.cov});
   });
   return res;
@@ -508,9 +512,12 @@ function routeFromTrail(u,trail){
   return{u,path:pts,x:end.x,y:end.y,cov:isCovered(end,th)};
 }
 function commit(as){if(as&&as[0]&&!chatMove(as)&&Math.random()<.3)say(as[0].u,'ack_move');   // (a group move: often the lead calls his partner instead: chatter.js)
-  for(const a of as){a.u.path=a.path;a.u.lastOrder=simT;a.u.supT=null;a.u.exposeT=0;a.u.watch=null;a.u.ret=null;   // (a move ends a Watch: orders.js; and any way back to the group, below)
+  for(const a of as){a.u.path=a.path;a.u.lastOrder=simT;a.u.supT=null;a.u.exposeT=0;a.u.watch=null;a.u.ret=null;
+    if(a.u.side==='P'&&!caught(a.u)){a.u.focus=null;a.u.fireGo=null;}   // (a move ends a Watch: orders.js; and any way back to the group, below; and since v134, while hidden, a fire order not carried out yet: a plain move is only a move)
     a.u.spotGo=a.path.length?a.path[a.path.length-1]:null;if(!a.path.length)a.u.spotT=simT;}   // (the spot he's sent to: he holds it DASH.order s once he's there, playerThink)
 }
+// Clear calls off a fire order a hidden man was still walking to a line for (since v134): the order goes and so does the walk, which was only for it
+function fireOff(list){for(const u of list||[]){if(u.side!=='P'||!u.fireGo||caught(u))continue;u.fireGo=null;u.focus=null;u.path=[];}}
 
 /* ---------- back to the group after a job (Bryan, after v91: "any time a unit does an action, they run back to the group if
    they were originally with them. If not, they move independently, until the squad is back together") ----------
@@ -663,11 +670,12 @@ function creditKill(u){const s=u.stats;s.kills++;s.streak=simT-s.lastKill<=STREA
 // src: who did it (credited with the kill for the after-action report)
 function damage(t,dmg,src){
   if(t.dead||t.downed)return;
+  if(t.tied)return;   // (since v134: a zip-tied man is out of it, like the scientists: no grenade, rocket or drum going up harms him; he was a capture and then a kill for whoever fragged him)
   if(MAPID==='dd'&&ddDamage(t,dmg,src))return;   // (D-Day: the other troops, killed outright, the gore: dday.js)
-  if(t.veh){t.hp-=dmg;t.hitFlash=.25;if(t.hp<=0)truckWreck(t,src);return;}   // the gun jeep (mission.js): bullets (at GJEEP.bullet) and blasts
+  if(t.veh){t.hp-=dmg;t.hitFlash=.25;t.firedOnT=simT;if(t.hp<=0)truckWreck(t,src);return;}   // the gun jeep (mission.js): bullets (at GJEEP.bullet) and blasts (firedOnT: he doesn't stand down while he's hit, hunt.js)
   if(t.side==='E'&&!t.dog&&alertStage()>=2)dmg*=.8;   // the base's Alert II: helmets and vests (layers.js)
   if(t.dmgIn)dmg*=t.dmgIn;else if(t.l1)dmg*=L1E.dmgIn;   // Level 1's and Level 2's guards go down faster (level1.js, level2.js)
-  if(t.side==='P')t.firedOnT=simT;
+  t.firedOnT=simT;   // (one of ours: under fire, input.js; a hostile: a post shot at or blasted doesn't stand down, hunt.js's postsStandDown)
   if(t.unarmored)dmg*=1.3;   // a freed prisoner: no vest (office.js)
   else if(t.side==='P')dmg*=SQUAD_VEST;   // the squad's vests
   if(isCls(t,'defender'))dmg*=CLS.defArmor;   // (a Defender's heavy armour: classes.js)
@@ -687,7 +695,7 @@ function damage(t,dmg,src){
     }else{
       t.dead=true;t.path=[];callout(t,t.mon?'Got it':MAPID==='dd'?'Got him':'Tango down',C.good);if(typeof sfxBodyFall==='function'){sfxBodyFall(t.x,t.y);if(!t.dog){const r=Math.random();if(r<.35)sfxScream(t,.85);else if(r<.65)sfxGrunt(t,true);}}
       {const o=enemies.find(q=>q!==t&&!q.dead&&!q.dog&&q.alerted&&hyp(q.x-t.x,q.y-t.y)<220);if(o)bark(o,'down');}
-      if(src&&src.side==='P'){creditKill(src);if(Math.random()<.25)say(src,'kill');chatKill(src);}
+      if(src&&src.side==='P'&&!t.surr){creditKill(src);if(Math.random()<.25)say(src,'kill');chatKill(src);}   // (since v134: a man who had given up is nobody's kill, and nobody cheers it)
       if(t.mon)monDied(t);else paintDecal({k:'body',x:t.x,y:t.y,a:t.ang,r:Math.random()});addBody(t);enemyDown(t);   // (a body someone may find: layers.js; the sniper's rifle: mission.js)
     }
   }
@@ -713,19 +721,19 @@ function pickTarget(u){
 // who a soldier sees: 36 m round him; with a sniper rifle, 70 m the way he's looking (all round when he's the one selected)
 function canSee(p,e){
   const d=hyp(p.x-e.x,p.y-e.y),rc=isCls(p,'recon');if(d<=360+(rc?CLS.seeMore:0)+(e.mon==='boss'?900:0))return!!fireLine(p,e);   // (the Brood Mother is huge: seen wherever there's a line to her, fortress.js)
-  if(p.weapon!=='sniper'||d>700+(rc?CLS.sniperMore:0))return false;   // (Recon sees further: classes.js)
+  if(wBase(p.weapon)!=='sniper'||d>700+(rc?CLS.sniperMore:0))return false;   // (Recon sees further: classes.js)
   let da=Math.atan2(e.y-p.y,e.x-p.x)-p.ang;da=Math.atan2(Math.sin(da),Math.cos(da));
   return(Math.abs(da)<.45||(sel.length===1&&sel[0]===p))&&!!fireLine(p,e);
 }
 function burst(u,t,L){
-  if(t.side==='P')t.firedOnT=simT;   // (under fire: the squads apart can't be left while it lasts, input.js)
+  t.firedOnT=simT;   // (under fire: the squads apart can't be left while it lasts, input.js; a hostile shot at doesn't stand down, hunt.js)
   if(u.side==='E')u.revealT=simT+3;else if(t.side==='E')t.revealT=Math.max(t.revealT||0,simT+1.6);   // a muzzle flash gives him away; and you can see who your men are shooting at
   if(u.gunner&&hyp(u.x-camT.x,u.y-camT.z)<260)shake(.14);
   if(u.heavy&&++u.rounds>=HEAVY.bursts){u.rounds=0;u.reloadT=simT+HEAVY.reload+1;bark(u,'reload',true);if(typeof sfxReload==='function')setTimeout(()=>sfxReload(u.x,u.y),600);}   // the run's heavy gun: a reload after this burst
   u.target=t;u.aimT=simT;u.shotAtT=simT;if(u.veh)u.aimA=Math.atan2(L.ty-L.fy,L.tx-L.fx);else{u.ang=Math.atan2(L.ty-L.fy,L.tx-L.fx);leanOut(u,L);}
   const c=hitChance(u,t,L);
   const n=u.gunner?5:wOf(u).n;   // machine guns fire long bursts, rifles 3-round bursts, a shotgun or a sniper rifle one round
-  const q=silenced(u)||(u.side==='P'&&u.weapon!=='m4s'&&!!wOf(u).quiet);if(q&&u.weapon==='m4s')silWear(u);   // a silenced M4: a quiet burst, and the silencer wears (below)
+  const q=silenced(u);if(q)silWear(u);   // a silenced gun: a quiet burst, and the silencer wears (below)
   for(let i=0;i<n;i++)shots.push({at:simT+i*(u.gunner||n>3?0.07:0.08),u,t,L,hit:Math.random()<c,quiet:q});
   if(u.side==='P'&&t.alerted&&!t.mon&&simT>t.flankCD&&shotCover(L)===0){t.flankCD=simT+6;callout(t,'Flanked',C.good);}   // (not a monster: they don't take cover)
 }
@@ -766,14 +774,14 @@ function suppressShot(u){
     L={fx:f.x,fy:f.y,tx:a.x,ty:a.y,lean:f.x!==u.x||f.y!==u.y,atPeek:false};
   }
   u.noLine=0;u.ang=Math.atan2(L.ty-L.fy,L.tx-L.fx);u.aimT=simT;leanOut(u,L);
-  const q=silenced(u);if(q&&u.weapon!=='m4s'){u.specN--;if(!u.specN)callout(u,'Silencer worn out',C.warn);}
+  const q=silenced(u);if(q)silWear(u,SIL_SUP);
   const hit=t&&Math.random()<hitChance(u,t,L)*0.35;
   const aa=u.ang+(Math.random()-.5)*0.12,dd=hyp(L.tx-L.fx,L.ty-L.fy)+(hit?0:Math.random()*20-14);
   const ex=hit?L.tx:L.fx+Math.cos(aa)*dd,ey=hit?L.ty:L.fy+Math.sin(aa)*dd;
   tracers.push({x1:L.fx,y1:L.fy,x2:ex,y2:ey,t:0,col:'255,231,163',q});if(q)lastNoiseT=simT;else flashes.push({x:L.fx,y:L.fy,t:0,u});
   if(typeof sfxShot==='function'&&q)sfxShot(u,true);
   if(!hit&&Math.random()<.6)sparks.push({x:ex,y:ey,t:0});
-  const hv=u.weapon==='hmg',sm=isCls(u,'support')?CLS.supMul:1;for(const{e}of tg){e.sup=Math.min(1.2,e.sup+(hv?0.24:0.17)*sm);e.alerted=true;}   // (the heavy gun pins harder, and faster)
+  const hv=u.weapon==='hmg',sm=isCls(u,'support')?CLS.supMul:1;for(const{e}of tg){e.sup=Math.min(1.2,e.sup+(hv?0.24:0.17)*sm);e.alerted=true;e.firedOnT=simT;}   // (the heavy gun pins harder, and faster; firedOnT: a post pinned by a man he can't see doesn't stand down while it lasts, hunt.js)
   if(hit)damage(t,12,u);
   alertAll('Contact. Weapons free.',true,u.x,u.y,ex,ey,{x:u.x,y:u.y},q?SIL.open:undefined,q?SIL.wall:undefined,!q,u);squadNoise(u,u.x,u.y,q?SIL.open:undefined,q?SIL.wall:undefined);
   u.cool=hv?.26+Math.random()*.08:.42+Math.random()*.12;
@@ -918,7 +926,7 @@ function throwTick(){
   }
 }
 // quiet: no alarm (an explosion with nobody left to hear it)
-function explode(x,y,by,quiet,R=58,D=95){   // (R, D: the blast's reach and its damage at the middle; an M203's is bigger)
+function explode(x,y,by,quiet,R=58,D=95,own=false){   // (R, D: the blast's reach and its damage at the middle; an M203's is bigger; own: a blast that is the mission's objective, Depot 9's charges and chain, since v134: heard like any other, but the base's alert doesn't count it and it gives no team away)
   if(MAPID==='hq'&&typeof hqs!=='undefined')hqs.loudT=simT;   // (a blast in the hall wakes her: fortress.js)
   booms.push({x,y,t:0,size:R>58?1.25:1});shake(clamp(1.1-hyp(x-camT.x,y-camT.z)/450,0,1));paintDecal({k:'scorch',x,y,r:Math.random()});
   tankBlast(x,y,by);
@@ -931,8 +939,8 @@ function explode(x,y,by,quiet,R=58,D=95){   // (R, D: the blast's reach and its 
     if(v.side==='E'&&!v.surr)v.alerted=true;
   }
   const theirs=!!by&&by.side==='E';   // an enemy grenade (layers.js): no ambush for the squad, and the base doesn't count its own
-  if(!quiet){alertAll('Contact. Weapons free.',!theirs,x,y,null,null,{x,y},undefined,undefined,undefined,theirs?null:by);if(by&&by.side==='P')squadNoise(by,x,y);}   // (our blast gives away the thrower's team, not whoever's near it)
-  if(by&&by.side==='P')raiseAlert(1,'blast',false);
+  if(!quiet){alertAll('Contact. Weapons free.',!theirs,x,y,null,null,own?{x,y,own:true}:{x,y},undefined,undefined,undefined,theirs?null:by);if(by&&by.side==='P'&&!own)squadNoise(by,x,y);}   // (our blast gives away the thrower's team, not whoever's near it)
+  if(by&&by.side==='P'&&!own)raiseAlert(1,'blast',false);
 }
 
 /* ---------- stealth ---------- */
@@ -1047,7 +1055,11 @@ function endTakedown(u,done){const e=u.tk&&u.tk.e;if(e&&!done)e.grabbed=false;u.
 // and fires once. A hit drops him without a sound (a body others may find: layers.js); a miss alerts him and anyone right by
 // him. If the man notices the squad first, the shot's off.
 const SIL={range:200,aim:.45,bonus:.2,open:90,wall:40,missOpen:70,missWall:30};
-const silenced=u=>!!u&&u.side==='P'&&u.weapon==='m4s'&&(u.sil??1)>0;   // the M4 SD while its silencer lasts (since v122; it was a special item too)
+// (since v134 these rules go by the gun's sd flag, not by the M4 SD's name: the lab's M4 SD Mk II and Shotgun SD were quiet for ever
+// in bursts, loud when suppressing, and had no SILENT SHOT and no place in a volley. Each gun a man carries has its own wear:
+// the M4 SD's in u.sil as before, any other silenced gun's in u.silX by its name)
+const isSD=w=>!!(w&&WEAPON[w]&&WEAPON[w].sd);
+const silenced=u=>!!u&&u.side==='P'&&isSD(u.weapon)&&silLeft(u)>0;   // a silenced gun while its silencer lasts (since v122 part of the gun; it was a special item)
 /* The silencer is part of the M4 SD (Bryan, after v121: "Make sure the silencer is just part of the M4 weapon. The silencer wears
    down and shows a color, green then yellow then red then breaks. It can be shown in the gun menu. Spec ops have a longer
    silencer life span... or maybe spec ops can only equip them (after they reach the HQ)"). Every burst wears it by one and
@@ -1057,12 +1069,17 @@ const silenced=u=>!!u&&u.side==='P'&&u.weapon==='m4s'&&(u.sil??1)>0;   // the M4
    a mission's start, at an ammo drop (hq.js) and back at the Headquarters (base.js). */
 const SIL_LIFE={base:40,specops:90},SIL_SHOT={base:10,specops:5};   // (a silent shot, an aimed kill, wears it SIL_SHOT, a burst 1: Bryan, after v122, "10 for unclassed and non spec ops. 5 for spec ops")
 const silShot=u=>isCls(u,'specops')?SIL_SHOT.specops:SIL_SHOT.base;
-const silMax=u=>isCls(u,'specops')?SIL_LIFE.specops:SIL_LIFE.base;
-function silFit(u){if(u&&u.weapon==='m4s')u.sil=silMax(u);}
-const silFrac=(u,w)=>u&&(w||u.weapon)==='m4s'?clamp((u.sil??silMax(u))/silMax(u),0,1):0;   // (w: asked of the gun on his back, for his card: cards.js)
+const SIL_SUP=1/3;   // (a suppressing shot is one round where a burst is three: three of them wear a silencer as one burst does. Until v134 suppressing never wore it, so holding a finger on a man stopped the clock on "stealth that gets louder")
+// (w: which of his guns, the one in his hands when left out; silK: a gun whose silencer lasts longer, the Mk II's half as long again, lab.js)
+const silGun=(u,w)=>w||(u&&isSD(u.weapon)?u.weapon:'m4s');
+const silMax=(u,w)=>Math.round((isCls(u,'specops')?SIL_LIFE.specops:SIL_LIFE.base)*((WEAPON[silGun(u,w)]||{}).silK||1));
+const silLeft=(u,w)=>{w=silGun(u,w);return w==='m4s'?u.sil??silMax(u,w):(u.silX||{})[w]??silMax(u,w);};
+function silPut(u,w,n){if(w==='m4s')u.sil=n;else(u.silX=u.silX||{})[w]=n;}
+function silFit(u){if(!u)return;for(const w of[u.weapon,u.weapon2])if(isSD(w))silPut(u,w,silMax(u,w));}   // (a new one on every silenced gun he carries)
+const silFrac=(u,w)=>u&&isSD(w||u.weapon)?clamp(silLeft(u,w||u.weapon)/silMax(u,w||u.weapon),0,1):0;   // (w: asked of the gun on his back, for his card: cards.js)
 const silCol=(u,w)=>{const f=silFrac(u,w);return f<=0?'x':f>.6?'g':f>.3?'y':'r';};
 function silWear(u,n=1){
-  if(!u||u.weapon!=='m4s')return;const before=silCol(u);u.sil=Math.max(0,(u.sil??silMax(u))-n);const now=silCol(u);
+  if(!u||!isSD(u.weapon))return;const before=silCol(u);silPut(u,u.weapon,Math.max(0,silLeft(u)-n));const now=silCol(u);
   if(now==='x'){callout(u,'Silencer’s gone',C.warn);if(u.m)figRefresh(u);}else if(now==='r'&&before!=='r')callout(u,'Silencer’s nearly done',C.warn);
   if(u.card)hud();
 }
@@ -1184,6 +1201,10 @@ function orderFire(list,e){
     if(s){Object.assign(u,{fireGo:{e,t0:simT,tries:1,o:{x:u.x,y:u.y}},path:s.path,lastOrder:simT,watch:null,exposeT:0});move.push(u);callout(u,'Getting a line',C.warn);}
     else{none.push(u);tooFar(u,true,hyp(e.x-u.x,e.y-u.y)<=wRange(u)?'No clear shot':'Too far');}   // (no line anywhere inside his circle: he says so; he fires on him once he can)
   }
+  // (since v134: a hidden man who could not carry the order out, too far or no line inside his circle, does not keep it. It used to
+  // wait on him, and on the walk the bubble asks for he opened fire by himself from the rifle's far limit: a planned silent shot or
+  // takedown turned into a loud ambush, and nothing called it off. In a fight it stays: there it is only who he'd rather shoot)
+  for(const u of none)if(!caught(u))u.focus=null;
   if(MAPID==='dd'&&!crew.length&&!moveQ.length&&!fire.length&&!move.length&&none.some(u=>!pinnedNow(u))&&typeof ddNote==='function'){ddNote(none.some(u=>hyp(e.x-u.x,e.y-u.y)<=wRange(u))?'No clear shot · move up':'Too far');bubbles=bubbles.filter(b=>!none.includes(b.u));}   // (nobody can: said once, at the finger)
   return{crew,moveQ,fire,move,none};
 }
@@ -1395,6 +1416,6 @@ function update(dt){
   if(state==='play'&&!endAt){
     vehTick(dt);waveTick(dt);l1Tick(dt);l2Tick(dt);c4Tick();depTick(dt);monTick(dt);hqTickWin();baseTick(dt);roadTick(dt);l4Tick(dt);exitTick(dt);   // (the monsters and the Headquarters: monsters.js, fortress.js)   // (Level 1: level1.js) cleared the warehouse? then the reinforcements; cleared those? mission complete
     if(typeof ddTick==='function')ddTick(dt);   // (D-Day: dday.js; its own way of losing, with replacements)
-    if(!endAt&&MAPID!=='dd'&&players.every(p=>!alive(p))&&players.every(p=>p.dead||p.revive===0))endAt=performance.now()+1500;
+    if(!endAt&&MAPID!=='dd'&&players.every(p=>!alive(p))&&players.every(p=>p.dead||(p.revive===0&&!(p.boxRev>0))))endAt=performance.now()+1500;   // (since v134: a man lying in a medic station's ring is back up 3 s later, boxRev above, so the squad isn't lost while one is; it read "Squad lost" with him getting up behind the card)
   }
 }
