@@ -98,14 +98,18 @@ function depUnwreck(){   // from resetDepot: the line whole again, the train bac
   if(typeof objs==='undefined')return;
   for(const o of objs){
     if(o.wrecked&&(o.kind==='machine'||o.kind==='mrack')){o.wrecked=false;if(o.meshes)for(const m of o.meshes){const d=m.userData.dep0;if(!d)continue;m.rotation.z=d.rz;m.rotation.x=d.rx;m.material=d.mat;m.userData.dep0=null;}}
-    if(o.kind==='tcar'){if(o.depShift&&o.meshes)for(const m of o.meshes)m.position.x-=o.depShift;o.depShift=0;if(o.doorOpen&&o.door){o.door.position.x-=18;o.doorOpen=false;}}
+    if(o.kind==='tcar'){if(o.depShift&&o.meshes)for(const m of o.meshes)m.position.x-=o.depShift;o.depShift=0;if(o.doorOpen&&o.cdoor){o.cdoor.position.x-=18;o.doorOpen=false;}}
   }
 }
 function depBurnt(mat){const m=mat.clone();m.color.multiplyScalar(.28);if(m.emissive)m.emissive.setHex(0);return m;}
+const DEP_PA={lo:330,hi:3400,honk:1900,honkDb:6,drive:2.8,grit:.05,hiss:0};   // (their loudspeakers: wider than a handset, no hiss)
 function depAlarm(cont){   // Bryan: "when the C4 objectives are complete, alarms are restored and backup arrives in 1 minute" (cont: a Continue from its checkpoint)
   dep.alarmT=simT;if(outage)outage.comms=true;
   const x=(DEP.x0+DEP.x1)/2,y=(DEP.y0+DEP.y1)/2;
-  if(typeof sfxPA==='function')sfxPA(x,y);setTimeout(()=>{if(state==='play'&&typeof sfxSiren==='function')sfxSiren(x,y);},1200);
+  const va=typeof clipLen==='function'?clipLen('E1','dep_alarm_1'):0;   // (since v135 the announcement is said over their loudspeakers, after the beeps and before the siren)
+  if(typeof sfxPA==='function')sfxPA(x,y,va>0);
+  if(va)setTimeout(()=>{if(state==='play'&&typeof voiceClip==='function')voiceClip('E1','dep_alarm_1',{radio:true,fx:DEP_PA});},950);
+  setTimeout(()=>{if(state==='play'&&typeof sfxSiren==='function')sfxSiren(x,y);},va?1300+va*1000:1200);
   notice('Their alarm is back','"All units, the production hall! Backup is on its way."',5200);
   for(const e of enemies)if(!e.dead&&!e.surr&&!e.mon)alertOne(e,{x,y:-560},false);
   if(!cont)raiseAlert(5,'radio',false);
@@ -307,7 +311,7 @@ function depCar(o,cx,cz,M){
     for(const s of[-1,1])addMesh(new T.BoxGeometry(1,10.5,D-6),M.yellow,cx+s*(L/2-18),17.5,cz);return;}
   if(MP&&o.car==='reefer'&&MP('cont',cx,0,cz,E,{s:[D/1.02,D/1.02*.92,L/2.7],keep,tint:0xc9cfcc,tintK:.9})){
     const hd=.5*D/1.02;addMesh(new T.BoxGeometry(14,7,hd*2-5),M.dark,cx-L/2+16,36,cz);   // the cooling unit on its roof
-    o.door=addMesh(new T.BoxGeometry(20,19,.8),M.steel,cx,22,cz+hd+.5);addMesh(new T.BoxGeometry(2,8,1.2),M.dark,cx+7,22,cz+hd+1);   // (its door slides open in the ending)
+    o.cdoor=addMesh(new T.BoxGeometry(20,19,.8),M.steel,cx,22,cz+hd+.5);addMesh(new T.BoxGeometry(2,8,1.2),M.dark,cx+7,22,cz+hd+1);   // (its door slides open in the ending; `cdoor`, not `door`, since v135: anything in objs with a `door` is a door to isFree, clearLine and the nav grid, which all pass through doors, so the cold car stood in nobody's way and men could be placed inside it)
     const lbl=depLabel('BAY C');lbl.position.set(cx-24,28,cz+hd+.7);scene.add(lbl);if(meshOwner)(meshOwner.meshes=meshOwner.meshes||[]).push(lbl);return;}
   if(MP&&o.car==='van'&&MP('wagon',cx,0,cz,E,{s:[D/1.2,D/1.2,L/2.7],keep,tint:0x6b3524,tintK:.9}))return;
   for(const s of[-1,1]){addMesh(new T.BoxGeometry(18,5,D-4),M.dark,cx+s*(L/2-14),4,cz);for(const w of[-5,5])for(const z of[-1,1]){const wh=addMesh(new T.CylinderGeometry(3.6,3.6,1.6,14),M.dark,cx+s*(L/2-14)+w,3.6,cz+z*(D/2-3));wh.rotation.x=Math.PI/2;}}
@@ -328,7 +332,7 @@ function depCar(o,cx,cz,M){
     addMesh(new T.BoxGeometry(L-4,26,D),M.reefer,cx,22,cz);
     for(let x=-L/2+8;x<L/2-6;x+=8)addMesh(new T.BoxGeometry(.8,25,D+.6),M.steel,cx+x,22,cz);
     addMesh(new T.BoxGeometry(16,10,D-6),M.dark,cx-L/2+12,40,cz);
-    o.door=addMesh(new T.BoxGeometry(22,20,.8),M.steel,cx,20,cz+D/2+.5);addMesh(new T.BoxGeometry(2,8,1.2),M.dark,cx+8,20,cz+D/2+1);   // (its door slides open in the ending)
+    o.cdoor=addMesh(new T.BoxGeometry(22,20,.8),M.steel,cx,20,cz+D/2+.5);addMesh(new T.BoxGeometry(2,8,1.2),M.dark,cx+8,20,cz+D/2+1);   // (its door slides open in the ending)
     const lbl=depLabel('BAY C');lbl.position.set(cx-22,28,cz+D/2+.6);scene.add(lbl);if(meshOwner)(meshOwner.meshes=meshOwner.meshes||[]).push(lbl);
   }else{   // the guard van
     addMesh(new T.BoxGeometry(L-4,22,D),M.rust,cx,19,cz);
@@ -402,7 +406,7 @@ function depRideTick(dt){
     camT.x+=(R.who[0].x-camT.x)*Math.min(1,dt*3);camT.z+=(R.who[0].y+40-camT.z)*Math.min(1,dt*3);
     if(R.shift>170&&!R.faded){R.faded=true;fadeThen(()=>depRideStop());}
   }else if(R.ph==='talk'){
-    if(R.t>=R.next){const L=R.lines[R.i++];if(!L){R.ph='knock';R.t=0;R.k=0;}else{depSay(L.who,L.text);R.next=R.t+Math.max(2.6,DEP_RIDE.line*Math.min(1.4,L.text.length/60));}}
+    if(R.t>=R.next){const L=R.lines[R.i++];if(!L){R.ph='knock';R.t=0;R.k=0;}else{const d=depSay(L.who,L.text,L.key);R.next=R.t+Math.max(2.6,DEP_RIDE.line*Math.min(1.4,L.text.length/60),d+.6);}}
   }else if(R.ph==='knock'){
     if(R.k<3&&R.t>1.4+R.k*.55){R.k++;if(typeof sfxClang==='function')sfxClang(566+R.shift,-722);shake(.15);if(R.k===3)depSay(depLead(),'…');}
     if(R.t>3.6){R.ph='end';R.t=0;depEnding();}
@@ -427,24 +431,28 @@ function depCam(what,now){
   if(now){camT={x:to.x,z:to.z};zoom=to.zoom;yaw=0;tilt=0;camPan=null;clampCam();updateCamera();}
   else camPan={from:{x:camT.x,z:camT.z,zoom,yaw,tilt},to,t:0,dur:1.3};   // (hq.js's panTick)
 }
-function depSay(u,text){if(!u)return;dep.say={u,text,t0:performance.now(),ms:Math.max(2400,DEP_RIDE.line*1000*Math.min(1.4,text.length/60))};}
+function depSay(u,text,key){   // a line in a bubble over him, and since v135 in his voice when he has it (key: its clip; a man standing in for one who was lost has it too, tools/voices/gen_live.py's STAND; with two or more lost, words only)
+  if(!u)return 0;const d=key&&typeof voiceClip==='function'?voiceClip(u.id,key,{x:u.x,y:u.y,vol:1.1}):0;
+  dep.say={u,text,t0:performance.now(),ms:Math.max(2400,DEP_RIDE.line*1000*Math.min(1.4,text.length/60),d*1000+500)};return d;
+}
 // what they talk about: what this player did (the intel, the lab's finds, who went down, how loud it got, their backup)
 function depLines(){
   const W=dep.ride.who.filter(alive),by=id=>W.find(p=>p.id===id),A1=by('A1')||W[0],A2=by('A2')||W[1]||A1,B1=by('B1')||W[2]||A2,B2=by('B2')||W[3]||B1;
-  const L=[],down=players.filter(p=>p.stats&&p.stats.downs>0),lost=players.filter(p=>p.dead);
+  const L=[],down=players.filter(p=>p.stats&&p.stats.downs>0),lost=players.filter(p=>p.dead).sort((a,b)=>a.id<b.id?-1:1);   // (key: each line's clip, tools/voices/gen_live.py)
   const intel=typeof ops!=='undefined'&&ops.intel,guns=Object.keys(lab.guns||{}),read=Object.keys(lab.docs||{});
-  L.push({who:A1,text:'That\'s the line gone. Depot 9 won\'t ship another missile.'});
-  L.push(typeof alertMax!=='undefined'&&alertMax<1?{who:B1,text:'In and out. They didn\'t know we were there until it went up.'}:{who:B1,text:'Not exactly quiet back there.'});
-  if(lost.length)L.push({who:B2,text:`We lost ${lost.map(p=>p.name).join(' and ')}. Nobody says it was worth it.`});
-  else if(down.length)L.push({who:B2,text:`${down[0].name} went down back there. Too close.`});
-  else L.push({who:B2,text:'Nobody hit. I\'ll take it.'});
-  if(intel){L.push({who:A2,text:'And we\'ve got their files. The journals, the research. All of it.'});
-    L.push({who:A1,text:read.includes('brandt')?'Brandt wrote a man shot through the lung kept fighting for twenty minutes.':'Command\'s going to want to read every page.'});}
-  else L.push({who:A2,text:'Shame about the lab. Whatever they had down there, it\'s still down there.'});
-  if(guns.length)L.push({who:B1,text:`This ${WEAPON[guns[0]].label} though. Never seen one like it.`});
-  L.push(dep.backup&&dep.backup.fought?{who:B2,text:'Their backup came in hot. We got out just in time.'}:{who:B2,text:'Gone before their backup even got there.'});
-  if(read.includes('lazarus'))L.push({who:A2,text:'That log said keep the refrigerated car cold. And never open it.'});
-  L.push({who:A1,text:'Get some rest. Long way home.'});
+  L.push({who:A1,text:'That\'s the line gone. Depot 9 won\'t ship another missile.',key:'dep_line_1'});
+  L.push(typeof alertMax!=='undefined'&&alertMax<1?{who:B1,text:'In and out. They didn\'t know we were there until it went up.',key:'dep_quiet_1'}:{who:B1,text:'Not exactly quiet back there.',key:'dep_loud_1'});
+  if(lost.length)L.push({who:B2,text:`We lost ${lost.map(p=>p.name).join(' and ')}. Nobody says it was worth it.`,key:`dep_lost_${lost.map(p=>p.id).join('')}_1`});
+  else if(down.length){const dn=down.find(p=>p!==B2)||down[0],me=dn===B2;   // (someone else who went down, if anyone did: he'd not name himself)
+    L.push({who:B2,text:`${me?'I':dn.name} went down back there. Too close.`,key:`dep_down_${me?'me':dn.id}_1`});}
+  else L.push({who:B2,text:'Nobody hit. I\'ll take it.',key:'dep_clean_1'});
+  if(intel){L.push({who:A2,text:'And we\'ve got their files. The journals, the research. All of it.',key:'dep_files_1'});
+    L.push(read.includes('brandt')?{who:A1,text:'Brandt wrote a man shot through the lung kept fighting for twenty minutes.',key:'dep_brandt_1'}:{who:A1,text:'Command\'s going to want to read every page.',key:'dep_command_1'});}
+  else L.push({who:A2,text:'Shame about the lab. Whatever they had down there, it\'s still down there.',key:'dep_shame_1'});
+  if(guns.length)L.push({who:B1,text:`This ${WEAPON[guns[0]].label} though. Never seen one like it.`,key:`dep_gun_${guns[0]}_1`});
+  L.push(dep.backup&&dep.backup.fought?{who:B2,text:'Their backup came in hot. We got out just in time.',key:'dep_hot_1'}:{who:B2,text:'Gone before their backup even got there.',key:'dep_gone_1'});
+  if(read.includes('lazarus'))L.push({who:A2,text:'That log said keep the refrigerated car cold. And never open it.',key:'dep_lazarus_1'});
+  L.push({who:A1,text:'Get some rest. Long way home.',key:'dep_rest_1'});
   return L.filter(l=>l.who);
 }
 /* the endings */
@@ -455,12 +463,12 @@ function depEnding(){
   const door={x:566+R.shift,y:-716};R.door=door;depCam('door');
   if(intel){   // cautious: two either side of the door, one opening it from behind it, the rest covering
     const opener=W.find(p=>p.id==='A2')||W.find(p=>p!==A1)||A1,cover=W.filter(p=>p!==opener);
-    R.opener=opener;depSay(A1,'From the cold car. Their files said test subjects. Careful. Take it slow.');
+    R.opener=opener;depSay(A1,'From the cold car. Their files said test subjects. Careful. Take it slow.','dep_cold_1');
     const spots=[{x:door.x-28,y:-704},{x:door.x+4,y:-650},{x:door.x+40,y:-652},{x:door.x-30,y:-660},{x:door.x+70,y:-660},{x:door.x-60,y:-662},{x:door.x+20,y:-630}];
     opener.path=[{x:p0(opener).x,y:-706},{x:door.x+30,y:-708}];cover.forEach((p,i)=>{const s=spots[i%spots.length];p.path=[{x:p.x,y:-706},s];});
   }else{   // careless: one of them goes to open it, the others hang back
     const v=W.find(p=>p.id==='B1')||W.find(p=>p!==A1)||A1;R.victim=v;
-    depSay(v,'Probably a stowaway. I\'ve got it.');
+    depSay(v,'Probably a stowaway. I\'ve got it.','dep_stow_1');
     v.path=[{x:v.x,y:-706},{x:door.x+2,y:-706}];W.filter(p=>p!==v).forEach((p,i)=>{p.path=[{x:p.x,y:-706},{x:door.x+30+i*24,y:-668+(i%2)*12}];});
   }
 }
@@ -473,30 +481,30 @@ function depEndTick(dt){
   const R=dep.ride,E=R.e;E.t+=dt;const W=R.who.filter(alive),door=R.door;
   for(const p of W)p.lastOrder=simT+999;
   if(R.intel){
-    if(E.ph===0&&E.t>3.2&&W.every(p=>!p.path.length)){E.ph=1;E.t=0;depSay(R.opener,'On three. One, two…');}
+    if(E.ph===0&&E.t>3.2&&W.every(p=>!p.path.length)){E.ph=1;E.t=0;depSay(R.opener,'On three. One, two…','dep_three_1');}
     else if(E.ph===1&&E.t>2.2){E.ph=2;E.t=0;depDoor(R);R.z=depZombie(door.x,door.y);const tg=W.filter(p=>p!==R.opener).sort((a,b)=>hyp(a.x-door.x,a.y-door.y)-hyp(b.x-door.x,b.y-door.y))[0];R.z.path=[{x:tg.x,y:tg.y}];if(typeof sfxScream==='function')sfxScream(door.x,door.y);}
     else if(E.ph===2){depFire(R,W.filter(p=>p!==R.opener),E.t>.25);if(E.t>.9&&!R.z.dead)damage(R.z,999,W[0]);if(R.z.dead&&E.t>1.2){E.ph=3;E.t=0;R.lines=depExamine(W);R.i=0;R.next=.6;R.lt=0;}}
     else if(E.ph===3)depLinesTick(R,()=>depFinish(false),dt);
   }else{
     const v=R.victim;
     if(E.ph===0&&E.t>2&&!v.path.length){E.ph=1;E.t=0;depDoor(R);R.z=depZombie(door.x,door.y-2);R.z.path=[{x:v.x,y:v.y-4}];if(typeof sfxScream==='function')sfxScream(door.x,door.y);}
-    else if(E.ph===1){if(E.t>.35&&!E.hit){E.hit=true;v.stunT=simT+2.2;v.hp=Math.max(20,v.hp-28);v.hitFlash=1;if(typeof sfxPain==='function')sfxPain(v);bubble(v,'Get it off me!',C.bad);}
+    else if(E.ph===1){if(E.t>.35&&!E.hit){E.hit=true;v.stunT=simT+2.2;v.hp=Math.max(20,v.hp-28);v.hitFlash=1;if(typeof sfxPain==='function')sfxPain(v);bubble(v,'Get it off me!',C.bad);if(typeof voiceClip==='function')voiceClip(v.id,'dep_off_1',{x:v.x,y:v.y,vol:1.2});}
       depFire(R,W.filter(p=>p!==v),E.t>.7);if(E.t>1.5&&!R.z.dead)damage(R.z,999,W.find(p=>p!==v)||v);if(R.z.dead&&E.t>1.8){E.ph=2;E.t=0;v.bitten=true;R.lines=depBitten(W,v);R.i=0;R.next=.8;R.lt=0;}}
     else if(E.ph===2)depLinesTick(R,()=>depFinish(v),dt);
   }
 }
 function depFire(R,list,go){if(!go||!R.z||R.z.dead)return;for(const p of list){if((p.cool=(p.cool||0))>0)continue;const L=fireLine(p,R.z);if(L){burst(p,R.z,L);p.cool=.35;}}}
-function depDoor(R){const o=objs.find(o=>o.kind==='tcar'&&o.car==='reefer');if(o&&o.door&&!o.doorOpen){o.door.position.x+=18;o.doorOpen=true;}if(typeof sfxClang==='function')sfxClang(R.door.x,R.door.y);}
-function depLinesTick(R,done,dt){R.lt=(R.lt||0)+dt;if(R.lt>=R.next){const L=R.lines[R.i++];if(!L){done();R.lines=[];return;}depSay(L.who,L.text);R.next=R.lt+Math.max(2.6,DEP_RIDE.line*Math.min(1.4,L.text.length/60));}}
+function depDoor(R){const o=objs.find(o=>o.kind==='tcar'&&o.car==='reefer');if(o&&o.cdoor&&!o.doorOpen){o.cdoor.position.x+=18;o.doorOpen=true;}if(typeof sfxClang==='function')sfxClang(R.door.x,R.door.y);}
+function depLinesTick(R,done,dt){R.lt=(R.lt||0)+dt;if(R.lt>=R.next){const L=R.lines[R.i++];if(!L){done();R.lines=[];return;}const d=depSay(L.who,L.text,L.key);R.next=R.lt+Math.max(2.6,DEP_RIDE.line*Math.min(1.4,L.text.length/60),d+.6);}}
 function depExamine(W){
   const by=id=>W.find(p=>p.id===id)||W[0];
-  return[{who:by('B2'),text:'That\'s one of their test subjects. Look at its eyes.'},{who:by('A2'),text:'Subject 11. It was in the log. Clinically dead at two a.m.'},
-    {who:by('B1'),text:'Dead men don\'t knock.'},{who:by('A1'),text:'Bag the files and photograph that thing. Command needs to see this.'}];
+  return[{who:by('B2'),text:'That\'s one of their test subjects. Look at its eyes.',key:'dep_eyes_1'},{who:by('A2'),text:'Subject 11. It was in the log. Clinically dead at two a.m.',key:'dep_subject_1'},
+    {who:by('B1'),text:'Dead men don\'t knock.',key:'dep_knock_1'},{who:by('A1'),text:'Bag the files and photograph that thing. Command needs to see this.',key:'dep_bag_1'}];
 }
 function depBitten(W,v){
   const o=W.filter(p=>p!==v),by=id=>o.find(p=>p.id===id)||o[0]||v;
-  return[{who:v,text:'It bit me! The thing bit me!'},{who:by('B2'),text:'Let me see. It\'s not deep. You\'ll be fine.'},{who:by('A1'),text:'What the hell was that?'},
-    {who:by('A2'),text:'Whatever they were making in there. And we didn\'t take their files.'},{who:v,text:'I\'m fine. I\'m fine.'}];
+  return[{who:v,text:'It bit me! The thing bit me!',key:'dep_bit_1'},{who:by('B2'),text:'Let me see. It\'s not deep. You\'ll be fine.',key:'dep_see_1'},{who:by('A1'),text:'What the hell was that?',key:'dep_wth_1'},
+    {who:by('A2'),text:'Whatever they were making in there. And we didn\'t take their files.',key:'dep_making_1'},{who:v,text:'I\'m fine. I\'m fine.',key:'dep_fine_1'}];
 }
 function depFinish(bitten){
   if(state!=='play')return;

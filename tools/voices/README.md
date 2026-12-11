@@ -106,3 +106,39 @@ rate (`RATE` in `gen_road.py`).
 After v96 (Bryan: "make the conversation end with once we get the radio tower we can request more advanced equipment"), a
 third line for the leader, `road_3` "Once we get that radio tower running, we can request more advanced equipment." (A1, B1;
 'firm'), made, scored and added the same way: three takes each, all heard word for word, the first kept.
+
+## The live missions' words-only and robotic lines (v135)
+
+Bryan, after v125: "remind me of the new recorded scripts"; after Version 173: "Let's use the rerecorded audio". Everything
+past Depot 9 is out of play since v126, so this round is what the three live missions say that had no voice, or a robotic
+one: Kilo Relay's pilot (all three lines; the pick-up call, `heli_back_1`, had none), the dying scout's five lines and the
+answer to him ("Easy. Stay with me...", whichever of the four goes to him), Depot 9's alarm over their loudspeakers, the talk
+on the train (`depLines` in `js/depot.js`: each line said by the one the code gives it to while all four are up, with the
+names that can come up: one or two lost, who went down, "I went down" when it's the speaker, the lab's three guns) and both
+endings at the cold car. 52 lines, and 27 more said by a man standing in for one who was lost (5, below): 79 in
+`gen_live.py`'s list.
+
+1. The pilot's and the scout's voices are copied from two LibriSpeech readers, people, not a voice model's clip (a copy of a
+   machine voice keeps its sheen, and Bryan found the pilot robotic): `mkref_libri.py` cuts about 18 s of one reader's
+   shorter sentences into `refs/PL3.flac` (reader 6241) and `refs/SC.flac` (reader 652), picked from three each for being
+   heard word for word and having the most life in them. Credits in `sounds/CREDITS.md`.
+2. `gen_live.py CACHE [takes] [speakers] [--keys ...] [--ref FILE]`: Zonos takes into the same cache layout as
+   `gen_zonos.py`, so `check_zonos.py CACHE` scores them; `--ref` tries another reference without touching `refs/`. Three
+   takes each for the pilot and the scout, two for the rest. Styles of its own: 'pilot' (calm, brisk), 'weak' (the scout:
+   slow, low, sad, not a whisper), 'somber', 'gentle', 'tense', 'shaken', 'proud', with the squad's 'calm', 'dry', 'quiet',
+   'firm', 'pain', 'fear' and 'shout'. The squad lose the pause at a comma as always; the scout keeps his pauses and the count
+   "On three. One, two..." keeps its beat (both in `voice.js`'s clipBuf too: `SCOUT_GAP`, `dep_three`).
+3. `pack_live.py CACHE ../../sounds/voice`: the best take of each by score. The pilot's lines are his whole file again,
+   renamed `PL3.mp3` (a copy of `PL2.mp3` a browser kept can't be read with the new offsets); the scout gets `SC.mp3`; the
+   squad's and the hostile's new lines go into a small file of their own beside the old one (`A1-v135.mp3`, ...), each clip
+   naming it as a fourth item in `manifest.json`, so the old files are byte for byte as they were. `voice.js` fetches a
+   speaker's extra files with his main one (`preloadVoices`, `spriteBuf(sp,file)`). A full repack of a speaker with
+   `pack_zonos.py` keeps these entries only if it's told to: it rewrites his `clips`, so run `pack_live.py` again after it.
+4. `tools/tests/v135-voices.js` checks every clip lies in the file it names, every new clip decodes in the page, the pilot,
+   the scout's talk through the real panel, the alarm, the train talk in every case it can take and both endings.
+5. A man lost: whoever the code gives his line to says it (`depLines`' A1..B2, `depExamine`'s and `depBitten`'s `by`,
+   `depEnding`'s lead, opener and the one who's bitten). `standins.js [port] [out.json]` lists every (speaker, clip) the talk
+   and the endings can ask for, from the code itself, and which have no recording, by how many men are lost when it's first
+   needed: 27 with one man lost, recorded in the stand-in's own voice (`STAND` in `gen_live.py`); 61 more only with two or
+   three lost, said in words only (losing two of the four and still reaching the train is rare). Run it again after changing
+   a line or who says it; the test fails if a line needed with one man lost has no recording.

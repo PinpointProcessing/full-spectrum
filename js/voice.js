@@ -49,20 +49,24 @@ function bindVoice(){
   const load=()=>{try{sysVoices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));}catch(e){}};
   if(window.speechSynthesis){load();speechSynthesis.onvoiceschanged=load;}
 }
-// a speaker's file (each of his lines a small mp3 of its own, one after another), fetched once and kept as it is: about 1 MB
-function spriteBuf(sp){
-  if(vBytes[sp])return vBytes[sp];
-  const S=VSPR&&VSPR.speakers[sp];if(!S||!AC||vLoad[sp])return null;
-  vLoad[sp]=fetch('sounds/voice/'+S.file).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>{vBytes[sp]=b;}).catch(()=>{});
+// a speaker's file (each of his lines a small mp3 of its own, one after another), fetched once and kept as it is: about 1 MB.
+// Lines added later sit in a small file of their own (since v135: a clip's fourth item names it), so a copy of the old file a
+// browser kept still matches its offsets
+function spriteBuf(sp,file){
+  const S=VSPR&&VSPR.speakers[sp],f=file||(S&&S.file);if(!f)return null;
+  if(vBytes[f])return vBytes[f];
+  if(!S||!AC||vLoad[f])return null;
+  vLoad[f]=fetch('sounds/voice/'+f).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>{vBytes[f]=b;}).catch(()=>{});
   return null;
 }
+const clipLen=(sp,clip)=>{const S=typeof VSPR!=='undefined'&&VSPR&&VSPR.speakers[sp],c=S&&S.clips[clip];return c?c[2]:0;};   // (how long a line lasts, 0 if he hasn't got it)
 // One line, decoded the first time it's said (a few milliseconds) and kept among the last few dozen. Decoding everyone's lines
 // up front took about 200 MB once inside the office building: too much for a phone, which reloads the page when it runs out.
 const V_CACHE=40;
 // the pauses inside a line (Bryan, after v70: "They dont handle the commas well"; the model left 0.2-0.6 s of dead air at a
 // comma): any quiet stretch inside the speech longer than gap s is cut down to it, with short fades either side of the cut.
 // Banter keeps a little more; the count before a volley keeps its beat.
-const VOICE_GAP=.14,BANTER_GAP=.2;
+const VOICE_GAP=.14,BANTER_GAP=.2,SCOUT_GAP=.5;   // (the dying scout keeps his pauses: level1.js)
 function tightenBuf(buf,gap){
   const sr=buf.sampleRate,a=buf.getChannelData(0),hop=Math.round(sr*.01),n=Math.floor(a.length/hop);if(n<3)return buf;
   const fr=new Float32Array(n);let mx=0;
@@ -83,9 +87,9 @@ function tightenBuf(buf,gap){
 }
 function clipBuf(sp,clip){
   const key=sp+'/'+clip,hit=vCache.get(key);if(hit){vCache.delete(key);vCache.set(key,hit);return hit;}   // (an AudioBuffer, or a Promise of one)
-  const c=VSPR.speakers[sp].clips[clip],[o,n]=c,p=new Promise((ok,no)=>AC.decodeAudioData(vBytes[sp].slice(o,o+n),ok,no))
+  const S=VSPR.speakers[sp],c=S.clips[clip],[o,n]=c,p=new Promise((ok,no)=>AC.decodeAudioData(vBytes[c[3]||S.file].slice(o,o+n),ok,no))
     .then(buf=>{
-      if(!/volley/.test(clip))buf=tightenBuf(buf,/^ban_/.test(clip)?BANTER_GAP:VOICE_GAP);
+      if(!/volley|dep_three/.test(clip))buf=tightenBuf(buf,/^ban_/.test(clip)?BANTER_GAP:/^scout_\d/.test(clip)?SCOUT_GAP:VOICE_GAP);   // (a count keeps its beat)
       let i=0;const ch=buf.getChannelData(0),m=Math.min(ch.length,buf.sampleRate*.3|0);while(i<m&&Math.abs(ch[i])<.003)i++;buf.lead=Math.max(0,i/buf.sampleRate-.01);   // (the encoder's silence at the start)
       c[2]=+(buf.duration-buf.lead).toFixed(3);   // (how long it now lasts, for the next time it's asked)
       if(vCache.get(key)===p)vCache.set(key,buf);return buf;})
@@ -95,8 +99,8 @@ function clipBuf(sp,clip){
 }
 // who's fetched when: the squad and the hostiles once sound has started (audio.js); the prisoners and scientists on the way into
 // the office building (interior.js) or when a save brings them back (office.js)
-const VOICE_OUT=['A1','A2','B1','B2','E1','E2','E3','PL'],VOICE_IN=['A3','A4','B3','B4','S1','S2','S3','S4'];
-function preloadVoices(list=VOICE_OUT){if(VSPR&&AC)for(const sp of list)if(VSPR.speakers[sp])spriteBuf(sp);}
+const VOICE_OUT=['A1','A2','B1','B2','E1','E2','E3','PL','SC'],VOICE_IN=['A3','A4','B3','B4','S1','S2','S3','S4'];
+function preloadVoices(list=VOICE_OUT){if(VSPR&&AC)for(const sp of list){const S=VSPR.speakers[sp];if(!S)continue;spriteBuf(sp);for(const f of new Set(Object.values(S.clips).map(c=>c[3]).filter(Boolean)))spriteBuf(sp,f);}}
 /* ---------- the radio (Bryan, after v70: "make it radio sounding... the throat scratchiness of a human") ----------
    A handset: the voice squashed flat the way a radio's level control does it, a throat that wavers a little 30-90 times a
    second (a rough voice, not a smooth machine one), driven into clipping (the grit of a man talking hard into the mic), cut
@@ -144,7 +148,7 @@ function radioChain(ctx,src,dest,dur,o={}){
 // one line: over the radio (o.radio) or out loud where he stands (o.x,o.y; o.muffle: behind a door). Returns its length in s
 // (0 if it isn't there or the file isn't loaded yet); it starts as soon as it's decoded. Louder while there's shooting (Bryan).
 function voiceClip(sp,clip,o={}){
-  if(!AC||!sndOn||!VSPR)return 0;const S=VSPR.speakers[sp],c=S&&S.clips[clip];if(!c||!spriteBuf(sp))return 0;
+  if(!AC||!sndOn||!VSPR)return 0;const S=VSPR.speakers[sp],c=S&&S.clips[clip];if(!c||!spriteBuf(sp,c[3]))return 0;
   const rate=o.rate||(.97+Math.random()*.06),d=c[2]/rate,loud=contact&&!o.muffle?1.3:1;   // (a touch of difference each time)
   const play=buf=>{
     if(!buf||!sndOn)return;const s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;if(o.onSrc)o.onSrc(s);   // (o.onSrc: whoever wants to stop it early, story.js)

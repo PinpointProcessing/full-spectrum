@@ -285,8 +285,8 @@ function heliTick(dt){
   if(t>=T.out+2.6&&H.done){const f=H.done;H.done=null;f();}   // (after the pilot's last word: the tutorial and the mission's line)
   if(t>=T.gone+2.5){heliGone(H.m);heli=null;}   // (well off the screen by then, a wide one too)
 }
-const PILOT_RADIO={lo:520,hi:2350,honkDb:8,drive:4.4,grit:.2,hiss:.05};   // (an aircraft's radio: a tighter band, driven harder, more hiss than the squad's handsets. Bryan, after v130, found him robotic: it's a machine voice, and this only hides some of it)
-function pilotSay(key,text,anyway){   // the pilot over the radio (his voice: sounds/voice/PL2.mp3); false while his file's still loading, unless anyway
+const PILOT_RADIO={lo:480,hi:2600,honkDb:7,drive:3.8,grit:.17,hiss:.04};   // (an aircraft's radio: a tighter band, driven harder, more hiss than the squad's handsets. Bryan, after v130, found him robotic; since v135 his voice is copied from a recorded reader's, refs/PL3.flac, so the radio is eased back a little)
+function pilotSay(key,text,anyway){   // the pilot over the radio (his voice: sounds/voice/PL3.mp3 since v135); false while his file's still loading, unless anyway
   const d=typeof voiceClip==='function'?voiceClip('PL',key+'_1',{radio:true,fx:PILOT_RADIO}):0;
   if(!d&&!anyway&&sndOn&&typeof VSPR!=='undefined'&&VSPR&&VSPR.speakers.PL)return false;
   if(d&&typeof squelch==='function'){squelch(0);setTimeout(()=>squelch(0),(d+.1)*1000);}
@@ -328,11 +328,11 @@ function scoutFinder(){   // one of ours up and close enough to him, with a line
 function scoutLines(u){
   const S=L1.scout;
   return[
-    {who:S,text:'You came\u2026 Too late for me, I think.'},
-    {who:u,to:S,text:'Easy. Stay with me. We\u2019ll get you out of here.'},
-    l1.relayDown?{who:S,text:'The tower\u2026 you got it. Good.'}:{who:S,text:'No. Listen. The radio tower, by the hut. Take it out. Everything they\u2019ve got goes through it.'},
-    {who:S,text:'Grab my rifle. It\u2019s by the door. You\u2019ll need it.'},
-    {who:S,text:'And be careful\u2026 There is a real evil out there.'},
+    {who:S,text:'You came\u2026 Too late for me, I think.',clip:'scout_1'},   // (voiced since v135: tools/voices/gen_live.py; his voice SC, a recorded reader's, refs/SC.flac)
+    {who:u,to:S,text:'Easy. Stay with me. We\u2019ll get you out of here.',clip:'scout_easy_1'},
+    l1.relayDown?{who:S,text:'The tower\u2026 you got it. Good.',clip:'scout_2b'}:{who:S,text:'No. Listen. The radio tower, by the hut. Take it out. Everything they\u2019ve got goes through it.',clip:'scout_2'},
+    {who:S,text:'Grab my rifle. It\u2019s by the door. You\u2019ll need it.',clip:'scout_3'},
+    {who:S,text:'And be careful\u2026 There is a real evil out there.',clip:'scout_4'},
   ];
 }
 function scoutTalk(u){
@@ -491,7 +491,7 @@ function l1RelayHead(){return l1.relayHP<100?`RADIO TOWER · C4 OR RPG · ${Math
    throw: the game says why), the lock lifts so the player can sort it out. */
 const cardOf=id=>{const p=players.find(u=>u.id===id);return p?[...document.querySelectorAll('#cards .ucard')].find(el=>{const n=el.querySelector('.uc-name');return n&&n.textContent===p.name;})||null:null;};
 const cardUp=c=>!!c&&!c.hidden&&!$('#cards').hidden;
-const ROUTE_SPOT={x:414,y:796,r:22},TK_SPOT={x:494,y:726,r:24},VOL_SPOT={x:332,y:650,r:26},YARD_SPOT={x:334,y:505,r:30};   // where the steps send the squad
+const ROUTE_SPOT={x:414,y:796,r:22},TK_SPOT={x:494,y:726,r:24},VOL_SPOT={x:332,y:650,r:26},YARD_SPOT={x:493,y:558,r:24};   // where the steps send the squad (v135: the yard's ring behind the east sandbags: by the barrels, with the men put where the finger is, all four stood in the open on the guards' side)
 const l1NearSpot=(team,x,y,r)=>players.filter(p=>p.team===team&&alive(p)).every(p=>hyp(p.x-x,p.y-y)<r&&!p.path.length);
 // what a tap at screen point (sx,sy) lands on, in tap()'s order: one of ours, else a hostile, else the ground (the world point
 // and the spot tapTarget picks for a tap on a container's side)
@@ -562,13 +562,13 @@ const TUT_TIPS=[
    mark:()=>ringOn(L1.gate.find(e=>!beaten(e)&&canQuiet(sel,e)&&!players.some(p=>p.silent&&p.silent.e===e)),'TAP'),
    need:(k,x)=>k==='tap'&&!!x.e&&canQuiet(sel,x.e),act:k=>k==='tap',progress:()=>!!volley||players.some(p=>p.silent)||L1.gate.some(beaten),done:()=>L1.gate.every(beaten),
    text:'<b>Silent shots.</b> Tap one guard, then the other: Reyes and Kowalski take one each, on the same count.'},
-  // the yard: everyone into cover by the barrels, then suppress and a grenade
+  // the yard: everyone into cover behind the sandbags, then suppress and a grenade
   {k:'yardmove',when:()=>L1.gate.every(beaten)&&L1.yard.some(e=>!beaten(e))&&quiet()&&!atSpot(players.filter(alive),YARD_SPOT,75),
    still:()=>L1.yard.some(e=>!beaten(e))&&quiet(),
    mark:{...YARD_SPOT,label:'EVERYONE HERE'},glow:()=>allSel()?null:$('#allBtn'),
    need:(k,x)=>(k==='tab'&&x==='all')||(k==='tap'&&allSel()&&tutNear(x,YARD_SPOT.x,YARD_SPOT.y,70))||(k==='btn'&&x==='clear'),
    done:()=>headedTo(players.filter(alive),YARD_SPOT,75),
-   text:'<b>Into the yard.</b> Four guards ahead. Tap <b>ALL</b>, then the ring by the barrels, twice. Quietly.'},
+   text:'<b>Into the yard.</b> Four guards ahead. Tap <b>ALL</b>, then the ring by the sandbags, twice. Quietly.'},
   {k:'suppress',gap:.4,when:()=>(tut.said.has('yardmove')&&atSpot(players.filter(alive),YARD_SPOT,80)&&L1.yard.some(e=>!beaten(e)&&e.vis))||(contact&&enemies.some(e=>e.vis&&!beaten(e))),
    still:()=>enemies.some(e=>e.seen&&!beaten(e)),
    mark:()=>{let best=null,bd=1e9;for(const e of enemies){if(beaten(e)||!e.vis)continue;const d=Math.min(...players.filter(alive).map(p=>hyp(p.x-e.x,p.y-e.y)));if(d<bd){bd=d;best=e;}}return ringOn(best,'HOLD','#ffcf4a');},

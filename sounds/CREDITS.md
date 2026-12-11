@@ -57,6 +57,17 @@ Casting (the Kokoro voice behind each reference clip):
 | A3, A4, B3, B4 | the freed prisoners Abara, Brennan, Lindqvist, Marsh | bm_lewis, bm_fable, am_liam, am_onyx |
 | S1 to S4 | the four scientists | af_bella, bf_emma, af_sarah, am_eric |
 | E1 to E3 | hostiles (barks) | am_onyx with am_echo, bm_daniel, am_onyx with bm_daniel |
+| PL (since v135) | Kilo Relay's helicopter pilot | LibriSpeech reader 6241 (a recorded person) |
+| SC (since v135) | Kilo Relay's dying scout | LibriSpeech reader 652 (a recorded person) |
+
+Since v135 the pilot and the scout are copied from people, not from a voice model's clip: Bryan found the pilot robotic, and a
+voice copied from a machine voice keeps its sheen. Their reference clips (`tools/voices/refs/PL3.flac`, `SC.flac`, about 18 s
+each, made by `tools/voices/mkref_libri.py`) are cut from [LibriSpeech](https://www.openslr.org/12) (V. Panayotov, G. Chen,
+D. Povey, S. Khudanpur, "Librispeech: an ASR corpus based on public domain audio books", ICASSP 2015; CC BY 4.0; downloaded
+from Hugging Face, `openslr/librispeech_asr`), whose readings come from [LibriVox](https://librivox.org) and are in the public
+domain. Only Zonos's copy of each voice is in the game, never the readers' own recordings. The lines added in v135 (the pilot,
+the scout and the answer to him, Depot 9's alarm, the train's talk and the endings at the cold car) are in `voice/PL3.mp3`,
+`voice/SC.mp3` and, beside the old files, `voice/A1-v135.mp3`, `A2-v135.mp3`, `B1-v135.mp3`, `B2-v135.mp3` and `E1-v135.mp3`.
 
 They're machine voices standing in for actors; `docs/voice-lines.md` is the sheet for recording real ones.
 

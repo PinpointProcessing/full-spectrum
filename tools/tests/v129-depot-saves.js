@@ -86,7 +86,7 @@ r=await until('dep.alarmT>0',10);r.stage=await ev(()=>JSON.parse(localStorage.ge
 
 /* ---------- D: the train, the thing in the cold car, a reset after it ---------- */
 await ev(()=>{window.CALM=false;});   // (the thing in the cold car has to run)
-const cars0=await ev(()=>objs.filter(o=>o.kind==='tcar').map(o=>({car:o.car,x:o.meshes?+o.meshes[0].position.x.toFixed(2):null,door:o.door?+o.door.position.x.toFixed(2):null})));
+const cars0=await ev(()=>objs.filter(o=>o.kind==='tcar').map(o=>({car:o.car,x:o.meshes?+o.meshes[0].position.x.toFixed(2):null,door:o.cdoor?+o.cdoor.position.x.toFixed(2):null})));   // (the cold car's door mesh is o.cdoor since v135, depot.js: as o.door it read null before and after the reset, and the check below said nothing about the door)
 // one of theirs by the platform, alerted, with a line to where they stand and to where they'll sit: he fires before they
 // board, and not once after (a stun, as it was, only laid him down)
 r=await ev(()=>{players.forEach((p,i)=>{p.x=630+i*24;p.y=-702;p.path=[];p.hp=100;});
@@ -111,7 +111,7 @@ r=await ev(()=>({co:callouts.map(c=>c.text),talk:talkQ.length}));ok(r.co.length=
 const cars1=await ev(()=>objs.filter(o=>o.kind==='tcar').map(o=>({car:o.car,x:o.meshes?+o.meshes[0].position.x.toFixed(2):null,shift:Math.round(o.depShift||0),open:!!o.doorOpen})));
 ok(cars1.every(c=>c.shift===260)&&cars1.some(c=>c.open),'the train 26 m down the track, the cold car open',cars1);
 await ev(()=>{reset();});
-const cars2=await ev(()=>objs.filter(o=>o.kind==='tcar').map(o=>({car:o.car,x:o.meshes?+o.meshes[0].position.x.toFixed(2):null,door:o.door?+o.door.position.x.toFixed(2):null})));
+const cars2=await ev(()=>objs.filter(o=>o.kind==='tcar').map(o=>({car:o.car,x:o.meshes?+o.meshes[0].position.x.toFixed(2):null,door:o.cdoor?+o.cdoor.position.x.toFixed(2):null})));
 ok(JSON.stringify(cars2)===JSON.stringify(cars0),'a reset: every car back at the platform, the cold car shut',{cars0:cars0.slice(0,2),cars2:cars2.slice(0,2)});
 const l4=await line();ok(l4.wrecked===0&&l4.lean===0,'and the line whole',l4);
 ok(!errors.length,'no page errors',errors.slice(0,3));

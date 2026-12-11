@@ -44,6 +44,7 @@ const PITCH0=60*Math.PI/180,PITCH1=46*Math.PI/180,PITCH2=41*Math.PI/180,PITCH_MI
 function basePitch(){const z=Math.min(zoom,ZP);return PITCH0+(PITCH1-PITCH0)*(z-1)/(ZP-1)+(zoom>ZP?(PITCH2-PITCH1)*(zoom-ZP)/(MAXZ-ZP):0);}   // (60° zoomed out to 46° at 4x as before, then on down to 41° at the closest)
 let camShift=0,camShiftOn=false;   // the picture moved down by this much of the screen's height (road.js: the first walk across, since v115, so the horizon and some sky are in at the game's lowest angle)
 function updateCamera(){
+  if(typeof camvApply==='function'&&camvApply())return;   // (DRAFT, v135: a view from behind the fire team, js/camview.js; on Map, the default, it hands straight back)
   const dist=dist0/zoom,p=Math.max(PITCH_MIN,basePitch()-tilt);
   const hd=dist*Math.cos(p);
   const g0=groundH?groundH(camT.x,camT.z):0;   // (a hilly map: the view's centre sits on the ground there)
@@ -108,6 +109,14 @@ function nearWalk(x,y,R=120){   // the nearest spot a man can stand on within R,
   for(let r=0;r<=R;r+=8){const n=Math.max(1,Math.round(r*.8));for(let k=0;k<n;k++){const a=k/n*Math.PI*2,px=x+Math.cos(a)*r,py=y+Math.sin(a)*r;if(isFree(px,py,8))return{x:px,y:py};}}
   return{x,y};
 }
+// v135 (Bryan, playing Version 173: "I was trying to place my units along the box they were standing near and it keeps placing
+// them at the box behind"): what you see is what you tap. A thing that has gone see-through because one of ours stands behind
+// it (seeThrough, below) no longer catches the tap: the finger is on the ground seen through it, and the ghostly box used to
+// send the men round to its camera side. The answer also says which face was hit (face: 'N','E','S','W' the way that side
+// looks, 'T' its top; hx,hy the point on it) and, for a ground tap, the see-through thing whose footprint the point lies in
+// (thru), so combat.js's tapAssign can put the men against the side the finger was on. x,y stay what they were: the spot
+// 1.1 m out from a side face, or off a top towards the camera.
+const tapThru=o=>(o.fadeA??1)<.6;
 function tapTarget(sx,sy){
   _o.setFromMatrixPosition(camera.matrixWorld);
   _d.set(sx/cw*2-1,-(sy/ch)*2+1,0.5).unproject(camera).sub(_o).normalize();
@@ -115,7 +124,7 @@ function tapTarget(sx,sy){
   let bt=_d.y<-1e-4?-_o.y/_d.y:1e9,best=null;
   if(groundH&&bt<1e9){const[gx,gz]=toW(sx,sy);bt=hyp(gx-_o.x,gz-_o.z)/Math.max(1e-6,hyp(_d.x,_d.z));}   // (a hilly map: the ground under the finger)
   for(const o of objs){
-    const h=o.kind==='tower'||isHillBox(o)?0:objHeight(o);if(!h)continue;   // the watchtower stands on open legs: taps go through to the road behind it; the hill: below
+    const h=o.kind==='tower'||isHillBox(o)||tapThru(o)?0:objHeight(o);if(!h)continue;   // the watchtower stands on open legs: taps go through to the road behind it; the hill: below; a see-through thing: above
     const g0=groundH?groundH(o.x+o.w/2,o.y+o.h/2):0,mn=[o.x,g0,o.y],mx=[o.x+o.w,g0+h,o.y+o.h];
     let t0=0,t1=bt,ax=-1,sg=0,miss=false;
     for(let k=0;k<3;k++){
@@ -130,13 +139,13 @@ function tapTarget(sx,sy){
   }
   if(!best){const[x,y]=toW(sx,sy);
     if(MAPID==='out'&&road&&road.open&&inHill(x,y)&&!isFree(x,y,8)){const G=hillTap(bt),s=G?nearWalk(_o.x+_d.x*G.t,_o.z+_d.z*G.t):nearWalk(x,y);return{x:s.x,y:s.y,obj:G?G.o:null};}   // (inside the hill: above)
-    return{x,y,obj:null};}
+    return{x,y,obj:null,thru:objs.find(o=>tapThru(o)&&x>=o.x&&x<=o.x+o.w&&y>=o.y&&y<=o.y+o.h)||null};}
   const o=best.o,hx=_o.x+_d.x*bt,hz=_o.z+_d.z*bt;
   let nx=0,nz=0;
   if(best.ax===0)nx=best.sg;else if(best.ax===2)nz=best.sg;
   else{const cx=_o.x-hx,cz=_o.z-hz,l=hyp(cx,cz)||1;nx=cx/l;nz=cz/l;}   // top: step off towards the camera
   let x=hx,y=hz;for(let i=0;i<80&&rectDist(x,y,o)<11;i++){x+=nx;y+=nz;}
-  return{x,y,obj:o};
+  return{x,y,obj:o,face:best.ax===1?'T':best.ax===0?(best.sg<0?'W':'E'):best.sg<0?'N':'S',hx,hy:hz};
 }
 function fitDist(){
   const sz=zoom,sy=yaw,stl=tilt,st={x:camT.x,z:camT.z},sh=camShift;zoom=1;yaw=0;tilt=0;camT={x:FIT.w/2,z:FIT.h/2};camShift=0;   // (no shifted picture while the map is fitted: it fitted wrong)
@@ -336,7 +345,7 @@ function seeThrough(rdt){
   seeT-=rdt;
   if(seeT<=0){
     seeT=.12;const c=camera.position,hit=new Set();
-    if(MAPID!=='in')for(const p of players){
+    if(MAPID!=='in')for(const p of(typeof camvOn==='function'&&camvOn()&&camvMen())||players){   // (DRAFT: from a low view only what hides the men it's behind, camview.js)
       if(p.dead||p.offMap||p.carriedBy)continue;const ty=(p.downed?3:p.crawl?2:11)+(p.elev||0);
       for(const o of objs){if(!o.meshes||SEE_SKIP.has(o.kind)||objHeight(o)<SEE_H)continue;if(segHitsBox(c.x,c.y,c.z,p.x,ty,p.y,o.x,0,o.y,o.x+o.w,objHeight(o),o.y+o.h))hit.add(o);}
     }
@@ -902,9 +911,11 @@ function lampLights(now){   // hand the pooled lights to the lamps nearest the v
 }
 let shakeK=0;
 function shake(k){if(!reduced)shakeK=Math.min(1.2,Math.max(shakeK,k*(timeScale()<1?.4:1)));}   // blasts and machine guns nearby (muted in slow-mo)
+const MUZZLE_NEAR=.3;   // (v135: in the draft views a man's own muzzle light, 1.3 m up a metre from his chest, burnt him white this close)
 function render(rdt,now){
   updateCamera();syncUnits(now);if(typeof crPoolsFrame==='function')crPoolsFrame();seeThrough(rdt);   // (monsters out of sight: their slots hidden, creatures.js)
   if(shakeK>.002){const a=shakeK*4;camera.position.x+=(Math.random()-.5)*a;camera.position.y+=(Math.random()-.5)*a*.6;camera.position.z+=(Math.random()-.5)*a;camera.updateMatrixWorld();shakeK=Math.max(0,shakeK-rdt*3);}
+  if(typeof camvFrame==='function')camvFrame();   // (DRAFT: a draft view's sky and team rings, camview.js)
   if(SKY&&SKY.parent===scene){SKY.position.copy(camera.position);SKY.material.color.setScalar(1+storm*2.2);}   // (the sky round the camera, the horizon at eye level; brighter in a flash)
   if(tunnelRoof){const m=tunnelRoof.material,inside=players.some(p=>alive(p)&&hideAt(p.x,p.y));m.opacity+=((inside?.22:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in the sewer pipe
   for(const{roof,b}of ourRoofs){const m=roof.material,inside=players.some(p=>alive(p)&&p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1);m.opacity+=((inside?.15:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in our pillboxes
@@ -913,7 +924,7 @@ function render(rdt,now){
   lampLights(now);if(!reduced&&now>0)WATER_U.uT.value=now;if(typeof mistFrame==='function'){mistFrame(now);wearFrame();}   // (the water's ripple drifts: post.js)
   hemi.intensity=(hemi.userData.base??.24)+storm*1.6+(MAPID==='in'?Math.max(0,2.2-zoom)*.16:MAPID==='tun'?Math.max(0,2.2-zoom)*.05:l4In()?Math.max(0,2.2-zoom)*(curFloor==='PL'?.1:.07):0);   // inside: more ambient light zoomed out, where the pooled lamps can't reach every room (the tunnel only a little: pitch black, road.js)
   const fl=flashes.slice(-2);
-  for(let k=0;k<2;k++){const m=muzzle[k],f=fl[k];if(f){m.position.set(f.x,13+gndH(f.x,f.y),f.y);m.intensity=(MAPID==='in'||MAPID==='tun'?6:4.5)*(1-f.t/.07);}else m.intensity=0;}   // muzzle flashes light the scene up (most of all indoors)
+  for(let k=0;k<2;k++){const m=muzzle[k],f=fl[k];if(f){m.position.set(f.x,13+gndH(f.x,f.y),f.y);m.intensity=(MAPID==='in'||MAPID==='tun'?6:4.5)*(1-f.t/.07)*(typeof camvOn==='function'&&camvOn()?MUZZLE_NEAR:1);}else m.intensity=0;}   // muzzle flashes light the scene up (most of all indoors)
   const b=booms[booms.length-1];if(b){boomL.position.set(b.x,18+gndH(b.x,b.y),b.y);boomL.intensity=7*(1-b.t/.6);}else boomL.intensity=0;
   if(MAPID==='dd'&&typeof ddFrame==='function')ddFrame(rdt,now);   // (D-Day: its sea, sky, boats, gibs and the day going by, dday.js)
   fxFrame();postRender(scene,camera);   // (post.js: bloom, the grade, vignette, grain; or straight to the screen)

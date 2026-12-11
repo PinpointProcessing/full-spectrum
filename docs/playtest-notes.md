@@ -1241,7 +1241,10 @@ levels." When he says the Tutorial, Level 2 and Level 3 up to the HQ are tested,
 - Re-recording the text-only and robotic lines: the scientists' lab warnings, the loudspeaker announcement, the leader's
   "Stay quiet..." at the Brood Mother, the road talk's last four lines, the HQ end talk, the radio-room talk, the voiced lines
   that still say "data center" (now the Bio Lab), and the Tutorial's scout (now dead, so his old lines are unused).
-- A small Godot test scene: the warehouse yard at night with the squad moving, to compare the look against the Three.js build
+  Done for what's still in play in v135 (Bryan, after Version 173: "Let's use the rerecorded audio"): Kilo Relay's pilot and
+  dying scout, Depot 9's alarm, the train talk and both endings at the cold car (`tools/voices/gen_live.py`). The rest of the
+  list belongs to the maps out of play since v126.
+- A small Godot test scene (not brought up yet): the warehouse yard at night with the squad moving, to compare the look against the Three.js build
   before deciding on a move to Godot (after the core mechanics, before the bigger content).
 
 ## After v125: Bryan's next round (to build when the credits are back)

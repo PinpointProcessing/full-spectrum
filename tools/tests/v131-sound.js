@@ -40,7 +40,7 @@ await ev(async()=>{await AC.suspend();AC.resume=()=>new Promise(()=>{});});await
 r=await ev(()=>({g:sndMaster.gain.value,cls:$('#sndBtn').className}));ok(r.g>.5&&!/off/.test(r.cls),'and it is audible',r);
 // 7 the pilot's first line: "Get ready." (it said thirty seconds with the beach four seconds off)
 r=await ev(async()=>{const S=VSPR&&VSPR.speakers.PL;if(!S)return null;spriteBuf('PL');await new Promise(r=>setTimeout(r,600));const d=voiceClip('PL','heli_in_1',{radio:true,fx:PILOT_RADIO});const b=await clipBuf('PL','heli_in_1');return{file:S.file,clip:S.clips.heli_in_1,d:+d.toFixed(2),secs:b&&+b.duration.toFixed(2)};});
-ok(r&&r.file==='PL2.mp3'&&r.d>.6&&r.d<1.3&&r.secs>.8&&r.secs<1.3,'the pilot\'s first line is the short one and it plays',r);
+ok(r&&r.file==='PL3.mp3'&&r.d>.4&&r.d<1.6&&r.secs>.4&&r.secs<1.7,'the pilot\'s first line is the short one and it plays',r);   // (PL3.mp3 since v135: his voice made again from a recorded reader's, tools/voices/gen_live.py)
 ok(errors.length===0,'no errors',errors.slice(0,5));
 console.log(fails?fails+' FAILED':'ALL OK');
 }finally{await b.close();srv.close();}})();

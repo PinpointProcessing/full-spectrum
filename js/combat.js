@@ -134,12 +134,18 @@ function threats(){
 }
 // before anyone's seen at the later objectives: where previews judge cover from
 const OBJ_THREAT={1:{x:476,y:30},2:{x:800,y:-180},3:{x:245,y:-420},4:{x:850,y:-600},5:{x:850,y:-600},6:{x:850,y:-600},7:{x:1280,y:-480}};   // (7: the road east, the tunnel's mouth: road.js)
-function protStats(p,th){
+// how well a man at p is covered from someone standing at t: what's on the line t would shoot him along, straight or leaning
+// out round a corner t hugs (sightFrom, the way fireLine shoots); 3 when t has no line to him at all. v135: the squad's spots
+// were judged on the straight line only, so a spot round a corner from a man who could lean past his own corner showed a green
+// ghost and the soldier ran for cover the moment he got there (7 of 49 green ghosts under fire); the run picked its spot the
+// same way, and one man ran between three spots for two minutes. protStats with lean (the squad's side) and the run go by this.
+function coverFrom(p,t,l){const f=(l??los(t.x,t.y,p.x,p.y))?t:sightFrom(t.x,t.y,p.x,p.y);return f?coverAt(p.x,p.y,f.x,f.y):3;}
+function protStats(p,th,lean){
   let prot=0,see=0;
-  for(const t of th){const l=los(t.x,t.y,p.x,p.y);if(l||sightFrom(p.x,p.y,t.x,t.y))see=1;if(!l||coverAt(p.x,p.y,t.x,t.y)>0)prot++;}
+  for(const t of th){const l=los(t.x,t.y,p.x,p.y);if(l||sightFrom(p.x,p.y,t.x,t.y))see=1;if(lean?coverFrom(p,t,l)>0:!l||coverAt(p.x,p.y,t.x,t.y)>0)prot++;}
   return{prot,see};
 }
-function isCovered(p,th){return protStats(p,th).prot===th.length;}
+function isCovered(p,th){return protStats(p,th,true).prot===th.length;}   // (the squad's: a ghost's colour, In cover on his card)
 function destOf(u){return u.path.length?u.path[u.path.length-1]:{x:u.x,y:u.y};}
 
 // Spacing between soldiers' spots: 2 m apart in the open, shoulder to shoulder (1 m) when both are at cover,
@@ -179,7 +185,7 @@ function makeAssign(list,tx,ty){
   const add=(x,y,cp,pen=0)=>{
     if(cands.some(c=>hyp(c.x-x,c.y-y)<6)||!los(tx,ty,x,y)||shut.some(o=>rectDist(x,y,o)<9))return;
     if(others.some(o=>hyp(o.x-x,o.y-y)<(cp?SPACE_COVER:SPACE_OPEN)))return;
-    const st=protStats({x,y},th);
+    const st=protStats({x,y},th,true);
     cands.push({x,y,cp,cov:st.prot===th.length,expo:(st.see?1:0)+(st.prot<th.length?1:0),v:st.prot/th.length*2+st.see*0.3-hyp(x-tx,y-ty)/12-pen});
   };
   for(const c of coverPts)if(hyp(c.x-tx,c.y-ty)<=R)add(c.x,c.y,true);
@@ -230,6 +236,241 @@ function boxAssign(list,z,tx,ty){   // everyone selected into a station's ring (
   }
   return res;
 }
+/* ---------- where the finger puts them (v135; Bryan, playing Version 173: "I was trying to place my units along the box
+   they were standing near and it keeps placing them at the box behind. Placing the troops, especially near the containers
+   was not working correctly. If we can't make sure that works precisely the. The whole game will fail.") ----------
+   makeAssign, above, weighs cover against the tap, and for a group cover won: of 42,771 taps that moved men over the three
+   maps (tools/tests/v135-place.js), 43.5 % put someone where the finger wasn't: round another side of the right thing 27.6 %,
+   along it away from the finger 9.3 %, at another thing 5.2 %, out in the open 1.4 % (all four men: 58 %). It keeps
+   the game's own placements (the team going with a man on a job, the way back to the group). A tap goes through tapAssign:
+   the finger says where; cover only colours the ghosts and says who takes the exposed end.
+   - One man: the spot under the finger, moved only if nobody can stand there, and then by the smallest step.
+   - A group at a thing (its side or its top tapped, or the ground within TAP_NEAR of it): one row against that side, its
+     middle where the finger is along it, ROW_GAP apart, slid along the side to fit its length and whatever else stands
+     there; whoever doesn't fit, in a row straight behind. Never another thing, never round a corner out of the finger's sight.
+   - A group on open ground: a row with its middle on the finger, across the line to the nearest threat, SPACE_OPEN apart;
+     five or more in two rows. No pull towards cover.
+   A top means: the side the picked men already stand against; else, on something tall, the side whose edge is nearest the
+   finger (the one facing the camera when it's close: a wall's top is a thin strip); else, on low cover, the side sheltered
+   from the nearest threat. Every place is one a man can stand on and walk to, on the finger's side of every wall and fence,
+   not in a shut doorway and not where a man who isn't picked stands: the row shifts, he keeps his spot. */
+const TAP_NEAR=16,TAP_STEP=48,ROW_GAP=12,ROW_MIN=10,ROW_OUT=11,ROW_IN=3,TAP_WALL=new Set(['fence','gate','bars','drop','void','water','pit','srail']),TAP_N={N:[0,-1],S:[0,1],W:[-1,0],E:[1,0]},TAP_SIDES=['N','E','S','W'];
+const ROW_LINE=15;   // one man straight in front of another as they'll stand, facing the nearest threat (updateUnit turns them to it): a man as drawn is 8.3 across his shoulders and arms but 14.1 from his heels to his rifle's muzzle (v135-taps.js, H). v135: at ROW_GAP a rifle stood in the back of the man in front in 9 of 68 close pairs
+const tapLen=(o,S)=>S==='N'||S==='S'?o.w:o.h,tapAlong=(o,S,x,y)=>S==='N'||S==='S'?x-o.x:y-o.y;   // a side's length, and how far along it a point is (from its west or north end)
+const tapPt=(o,S,a,out)=>S==='N'?{x:o.x+a,y:o.y-out}:S==='S'?{x:o.x+a,y:o.y+o.h+out}:S==='W'?{x:o.x-out,y:o.y+a}:{x:o.x+o.w+out,y:o.y+a};   // the point a along side S of o and `out` away from it
+const tapHalf=(o,S,p)=>S==='N'?p.y<=o.y:S==='S'?p.y>=o.y+o.h:S==='W'?p.x<=o.x:p.x>=o.x+o.w;
+const tapThing=o=>!!o&&!o.door&&!o.disk&&(!NO_COVER.has(o.kind)||o.kind==='bars')&&o.kind!=='tower'&&objHeight(o)>0&&!isHillBox(o);   // something men can be put against (a cell's bars too: no cover, but the finger is on them. v135: as ground, the tap stepped off them toward the camera into the wall behind, and the men went the far side of it)
+const tapLos=(ax,ay,bx,by)=>!objs.some(o=>o.full&&!o.door&&segHitsRect(ax,ay,bx,by,o,0)&&!inRect(ax,ay,o)&&!inRect(bx,by,o));   // los, but a shut door is no wall here: men open it on their way (orders.js) and its doorway is kept clear (stand, below). v135: through los it was one, and a room behind a shut door couldn't be reached by a tap
+const TAP_WALLS=new Set([...TAP_WALL,'wall','owall','iwall','liftwall','twall','fwall','window','steeldoor','carddoor','liftdoor','office','garage','booth','dcblock','gatehouse']);
+const tapWallX=(ax,ay,bx,by)=>objs.some(o=>TAP_WALLS.has(o.kind)&&!o.disk&&!o.door&&segHitsRect(ax,ay,bx,by,o,0)&&!inRect(ax,ay,o)&&!inRect(bx,by,o));   // b the far side of a wall, fence or drop from a (a cabinet, a rack or a crate between them doesn't count)
+const tapSame=(ax,ay,bx,by)=>tapLos(ax,ay,bx,by)&&!objs.some(o=>TAP_WALL.has(o.kind)&&!o.disk&&segHitsRect(ax,ay,bx,by,o,0)&&!inRect(ax,ay,o));   // b on a's side of every wall, fence and drop
+// the finger's place against side S of T, a along it: ROW_OUT out, or nearer the side when that lands in water, a wall, a fence
+// or a drop. (v135: a container whose side backs onto the canal had its place out in the water, and from in there the water was
+// no wall to tapSame: two of four were sent round to the far bank. Not out of a rack or a crate: pulled out of the rack along the
+// Level 1 hut's north wall, the place sat in the gap behind it, the rack hid the floor in front of it, and the man went to the door.)
+// Past a thin barrier standing along the side that the place lands in (a cell's bars, a fence, a gate, a rail: longer along the side
+// than it is deep), when the ground past it is on the map: nobody fits between it and the side (with the place 11 out in it, under
+// 16 is left), so the floor the side faces is past it. (v135: the lab's cell bars stand 5 off the observation room's north wall, and
+// pulled in, the place sat in the 5-wide gap behind them: one man or four tapped onto the wall there got no ghosts at all, and two
+// standing at that wall were sent through it into the hall)
+const TAP_THIN=new Set(['fence','gate','bars','srail']);
+const tapOff=(T,S,a)=>{for(const out of[ROW_OUT,9.5,8,6,4,2,1]){const p=tapPt(T,S,a,out),w=objs.find(o=>o!==T&&!o.disk&&!o.door&&TAP_WALLS.has(o.kind)&&inRect(p.x,p.y,o));if(!w)return p;
+    if(out===ROW_OUT&&TAP_THIN.has(w.kind)&&(S==='N'||S==='S'?w.w>=w.h:w.h>=w.w)){const q=tapPt(T,S,a,1+(S==='N'?T.y-w.y:S==='S'?w.y+w.h-T.y-T.h:S==='W'?T.x-w.x:w.x+w.w-T.x-T.w));   // (1 past its far face)
+      if(q.x>=10&&q.y>=TOP+10&&q.x<=EAST_X-10&&q.y<=H-10&&!objs.some(o=>o!==T&&!o.disk&&!o.door&&TAP_WALLS.has(o.kind)&&inRect(q.x,q.y,o)))return q;}}
+  return tapPt(T,S,a,ROW_OUT);};
+// The nav cells the men can walk to: the grid's free cells joined to where one of them stands, through windows too. (The
+// pathfinder only finds out a place can't be reached by searching the whole map for it; a pocket walled in by the production
+// line's machines and belt has free cells nobody can get to.)
+function tapReach(list){
+  const m=new Uint8Array(GW*GH),st=[];for(const u of list){const s=cellOf(u.x,u.y);if(s>=0&&!m[s]){m[s]=1;st.push(s);}}
+  while(st.length){const i=st.pop(),x=i%GW,y=(i/GW)|0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=GW||ny>=GH)continue;
+      const j=ny*GW+nx;if(blk[j]||m[j]||(dx&&dy&&(blk[y*GW+nx]||blk[ny*GW+x])))continue;m[j]=1;st.push(j);}
+    const L=vaultLinks.get(i);if(L)for(const l of L)if(!blk[l.j]&&!m[l.j]){m[l.j]=1;st.push(l.j);}}
+  return m;
+}
+// The nav cell a man steps to a place from. Its own, nearly always. But a place can be standable and its cell not (the grid keeps
+// 7.5 off everything, so a gap under 15 wide has no free cell at all: a nook between a wall and a crate, the aisle between
+// the hall's wall and a machine), and then the pathfinder made for the nearest free cell in its own search order, which can
+// be the far side of the wall, and the last step went through it. So: the nearest cell they can walk to that has a clear
+// straight step to the place (TAP_STEP at most) on its side of every wall; none, and nobody can be sent there. {x,y,own}, or null
+function tapDoor(p,reach){
+  const gx=clamp(Math.floor(p.x/CS),0,GW-1),gy=clamp(Math.floor((p.y-TOP)/CS),0,GH-1),ok=i=>!blk[i]&&(!reach||reach[i]),R=Math.ceil(TAP_STEP/CS);
+  if(ok(gy*GW+gx))return{x:cx0(gx),y:cy0(gy),own:true};
+  const c=[];for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const x=gx+dx,y=gy+dy;if(x<0||y<0||x>=GW||y>=GH||!ok(y*GW+x))continue;const q={x:cx0(x),y:cy0(y)};q.d=hyp(q.x-p.x,q.y-p.y);if(q.d<=TAP_STEP)c.push(q);}
+  c.sort((u,v)=>u.d-v.d);for(const q of c)if(clearLine(q.x,q.y,p.x,p.y,4)&&tapSame(q.x,q.y,p.x,p.y))return q;
+  return null;
+}
+// the way for u to a place: straight there when it's a few steps off with nothing between, else the pathfinder's way to the
+// place's door cell and the step from it. null: no way
+function tapPath(u,p,door){
+  if(hyp(u.x-p.x,u.y-p.y)<28&&clearLine(u.x,u.y,p.x,p.y,5)&&tapSame(u.x,u.y,p.x,p.y))return[{x:p.x,y:p.y}];
+  if(door.own){const w=findPath(u.x,u.y,p.x,p.y),k=w?w.length:0,e=k?w[k-1]:null,b=k>1?w[k-2]:u;
+    return e&&hyp(e.x-p.x,e.y-p.y)<1.5&&(e.vault||tapSame(b.x,b.y,p.x,p.y))?w:null;}   // (it ends there, and not by a last step through a wall)
+  const w=findPath(u.x,u.y,door.x,door.y),e=w&&w.length?w[w.length-1]:null;if(!e||hyp(e.x-door.x,e.y-door.y)>1.5)return null;
+  w.push({x:p.x,y:p.y});return w;
+}
+function tapSideOf(o,x,y){const dx=Math.max(o.x-x,x-o.x-o.w),dy=Math.max(o.y-y,y-o.y-o.h),X=x<o.x+o.w/2?'W':'E',Y=y<o.y+o.h/2?'N':'S';return dx>0&&dy>0?(dx>dy?[X,Y]:[Y,X]):[dx>dy?X:Y];}   // the side of o a point is off (inside it: the side whose edge is nearest); off a corner, both sides beside it, the one it's further out from first
+function tapMenSide(list,o){const at=TAP_SIDES.filter(S=>list.every(u=>rectDist(u.x,u.y,o)<=16&&tapHalf(o,S,u)));return at.length===1?at[0]:null;}   // the one side the picked men all stand against
+// the sides a tap on o's top may mean, the likeliest first (above)
+function tapTopSides(list,o,hx,hy,ne){
+  const men=tapMenSide(list,o),tall=objHeight(o)>=15,cx=o.x+o.w/2,cy=o.y+o.h/2,dl=hyp(ne.x-cx,ne.y-cy)||1;
+  const edge=S=>S==='N'?hy-o.y:S==='S'?o.y+o.h-hy:S==='W'?hx-o.x:o.x+o.w-hx,toCam=S=>TAP_N[S][0]*(camera.position.x-hx)+TAP_N[S][1]*(camera.position.z-hy)>0?1:0;
+  const open=S=>(TAP_N[S][0]*(ne.x-cx)+TAP_N[S][1]*(ne.y-cy))/dl;   // (1: the side faces the threat; -1: it's sheltered from it)
+  const stub=S=>list.length>1&&tapLen(o,S)<16&&tapLen(o,S==='N'||S==='S'?'E':'N')>=16?1e5:0;   // (a group, and this is the thing's short end, no room for two of them side by side: its long sides first. A wall's end, a sandbag run's end, a rail's)
+  const key=S=>S===men?-1e6:stub(S)+(tall?edge(S)-2.9*toCam(S):open(S)*100-10*toCam(S));
+  const r=TAP_SIDES.slice().sort((p,q)=>key(p)-key(q));r.k={};r.e={};for(const S of TAP_SIDES){r.k[S]=key(S);r.e[S]=edge(S);}r.tall=tall;r.men=men;return r;   // (for tapAssign: on a tall thing a side whose edge is within 3 of another's as near the finger, a thin wall's other face)
+}
+// m places in a row against side S of o, the row's middle as near `a` along the side as it can be: every place within lo..hi
+// and passing ok, the row slid no more than sh from where the finger has it (the least slide first, then the nearer in of
+// outs, how far out from the side it may stand). {c,gap,out}, or null
+function tapRow(o,S,outs,m,a,lo,hi,sh,ok){
+  const span=hi-lo;if(span<0||(m>1&&span<ROW_MIN*(m-1)-.01))return null;
+  const g0=m>1?Math.min(ROW_GAP,span/(m-1)):0,gaps=g0>ROW_MIN+.01?[g0,ROW_MIN]:[g0];if(m>1&&span>=ROW_LINE*(m-1)-.01)gaps.push(ROW_LINE);   // (shoulder to shoulder at ROW_MIN when that fits them in where ROW_GAP doesn't: two men inside a sandbag nest; ROW_LINE apart when they'll stand one in front of the other, ok's rule)
+  const fits=(c,out,gap)=>{const t=[];for(let i=0;i<m;i++){const p=tapPt(o,S,c+(i-(m-1)/2)*gap,out);if(!ok(p,t,gap))return false;t.push(p);}return true;};   // (each against the row's others too: along a side that runs toward the threat they'd stand one behind another, and then it's ROW_LINE)
+  const lim=gap=>typeof sh==='function'?sh(gap):sh,top=Math.max(...gaps.map(lim));   // (sh a function: the slide measured past the row's own half length, so a row ROW_LINE apart may still have the finger near its end. v135: a column of four along a wall needed 1.5 more than ROW_GAP's half length allowed, and 3 px of finger flipped it to a huddle)
+  for(let d=0;d<=top;d++)for(const gap of gaps){if(d>lim(gap))continue;const hr=(m-1)*gap/2,c0=clamp(a,lo+hr,hi-hr);for(const k of d?[d,-d]:[0]){const c=c0+k;if(c<lo+hr-.01||c>hi-hr+.01)continue;for(const out of outs)if(fits(c,out,gap))return{c,gap,out};}}
+  return null;
+}
+// n men against side S of T, the finger a along it: the row against it (kept ROW_IN inside its ends, so nobody stands half
+// past a corner; closer in to it where something else leaves less room), then one row straight behind, a place wider at
+// either end, its middle no further along than a place past the first row's end (whoever is left after that, or has no
+// row behind to stand in: the nearest ground, tapAssign). The row against it still has the finger within 6 of one of its ends (sh 0), or may slide sh further along the
+// side. {pts, left: how many found no place, end: how far along from the finger its nearest man is}, or null when not one
+// man can stand against it there. col: the side runs toward the threat, so the row against it is a column, one behind another,
+// and the row behind it stands beside them, never past its ends (past its front end is in front of them: v135, a man of four
+// out at the far mouth of the gap between two transformers, toward the enemy, or not, by 3 px of finger; the rest: tapAssign)
+function tapSide(T,S,a,n,ok,sh,col){
+  const L=tapLen(T,S),ins=Math.min(ROW_IN,L/2),pts=[];let left=n,c=clamp(a,0,L),end=0,fc=null,hw=0;
+  for(let r=0;r<2&&left>0;r++){
+    const lo=r&&col?c-hw:ins-ROW_GAP*r,hi=r&&col?c+hw:L-ins+ROW_GAP*r,far=ROW_OUT+ROW_GAP*r,outs=r?[far,far-2,far-3.5,far+ROW_LINE-ROW_GAP]:[ROW_OUT,9.5,8.2];let row=null;   // (the last: ROW_LINE behind the first row, where they'll stand one behind another facing over it)
+    const okr=r?(p,t=[],g)=>ok(p,[...pts,...t],g)&&clearLine(fc.x,fc.y,p.x,p.y,2):(p,t=[],g)=>ok(p,[...pts,...t],g);   // (a row behind is behind: nothing between it and the first row's middle, not even a sandbag. Inside a nest the next row would be the far side of its other wall)
+    for(let m=Math.min(left,Math.floor((hi-lo)/ROW_MIN+1e-6)+1);m>0&&!row;m--){const q=tapRow(T,S,outs,m,c,lo,hi,r?hw+ROW_GAP:gap=>(m-1)*Math.max(gap,ROW_GAP)/2+(sh||6),okr);if(q)row={q,m};}
+    if(!row){if(!r)return null;break;}
+    for(let i=0;i<row.m;i++)pts.push(tapPt(T,S,row.q.c+(i-(row.m-1)/2)*row.q.gap,row.q.out));
+    left-=row.m;if(!r){end=Math.max(0,Math.abs(row.q.c-a)-(row.m-1)*row.q.gap/2);c=row.q.c;fc=tapPt(T,S,c,row.q.out);hw=(row.m-1)*row.q.gap/2;}
+  }
+  return{pts,left,end};
+}
+// the nearest place to F that passes: the smallest step off ground nobody can stand on
+function tapNear(F,ok,R=70){
+  if(ok(F))return F;
+  for(let r=.5;r<=R;r+=.5){const m=Math.max(8,4*Math.round(r*.6));for(let i=0;i<m;i++){const g=i/m*Math.PI*2,p={x:F.x+Math.cos(g)*r,y:F.y+Math.sin(g)*r};if(ok(p))return p;}}
+  return null;
+}
+// k places nearest F that pass, for whoever a row has no room for: looked for a unit apart round rings a unit apart. (v135:
+// two apart round rings two apart missed a strip of ground two wide, all that was left in sight in Depot 9's hall north of a
+// machine, and a column's fourth man went round the machine's far corner.) Every ok given here starts with isFree(p,8): the
+// things near F say first, and cheaply, whether a man can stand there at all
+function tapLoose(F,k,ok,R=80){
+  const out=[],near=objs.filter(o=>!o.door&&rectDist(F.x,F.y,o)<R+9);
+  const free=p=>p.x>=10&&p.y>=TOP+10&&p.x<=EAST_X-10&&p.y<=H-10&&!near.some(o=>rectDist(p.x,p.y,o)<(o.kind==='jeep'?4:8));   // (isFree's own test, map.js, with only what's near)
+  for(let r=0;r<=R&&out.length<k;r++){const m=r?Math.ceil(r*2*Math.PI):1;
+    for(let i=0;i<m&&out.length<k;i++){const g=i/m*Math.PI*2,p={x:F.x+Math.cos(g)*r,y:F.y+Math.sin(g)*r};if(free(p)&&ok(p,out))out.push(p);}}
+  return out;
+}
+// a group on open ground: a row with its middle on the finger F, across the line to the nearest threat; five or more in two
+// rows. When someone couldn't stand: slid along itself, or laid along the map's own lines, or turned a quarter, whichever
+// keeps its middle nearest the finger. The places, or null
+function tapOpen(F,n,ne,ok){
+  const dl=hyp(ne.x-F.x,ne.y-F.y)||1,fx=(ne.x-F.x)/dl,fy=(ne.y-F.y)/dl,m1=n>4?Math.ceil(n/2):n,m2=n-m1;
+  const row=(ax,ay,bx,by,k,sp)=>{const pts=[];
+    for(let i=0;i<n;i++){const back=i>=m1,j=back?i-m1:i,m=back?m2:m1,al=k+(j-(m-1)/2)*sp,dp=m2?(back?-1:1)*sp/2:0,p={x:F.x+ax*al+bx*dp,y:F.y+ay*al+by*dp};if(!ok(p,pts))return null;pts.push(p);}
+    return pts;};
+  const hz=Math.abs(fy)>=Math.abs(fx),A1=hz?[1,0,0,Math.sign(fy)||1]:[0,1,Math.sign(fx)||1,0],A2=hz?[0,1,Math.sign(fx)||1,0]:[1,0,0,Math.sign(fy)||1];   // (the map's own two lines: the one nearer to across the threat, and the other)
+  // the row as asked, on the finger; else whichever of these costs least: closer together (16 or ROW_GAP apart: 1, 2), slid
+  // along itself (what it slides), laid along the map's lines (4, 8), turned a quarter (10). Between a train and a wall
+  // that's a row along the passage on the finger, not one across it pushed out of the far end
+  for(let c=0;c<=42;c++)for(const[po,v]of[[0,[-fy,fx,fx,fy]],[4,A1],[8,A2],[10,[fx,fy,-fy,fx]]])for(const[ps,sp]of[[0,SPACE_OPEN],[1,16],[2,ROW_GAP]]){
+    const d=c-po-ps;if(d<0||d>30||d%2)continue;for(const k of d?[d,-d]:[0]){const pts=row(v[0],v[1],v[2],v[3],k,sp);if(pts)return pts;}}
+  return null;
+}
+// who takes which place: the least walking between them, and the healthier man the exposed end (Bryan: the healthier man goes
+// in front; makeAssign's rule, above)
+function tapMen(list,pts,th){
+  const n=list.length,avg=list.reduce((s,u)=>s+u.hp,0)/n,bias=u=>(u.hp-avg)/50-(n>1&&u.hp<SHY_HP+5?.3:0);
+  const st=pts.map(p=>{const q=protStats(p,th,true);return{cov:q.prot===th.length,expo:(q.see?1:0)+(q.prot<th.length?1:0)};}),sc=list.map(u=>pts.map((p,j)=>-hyp(u.x-p.x,u.y-p.y)/150+st[j].expo*bias(u)));
+  let best=null,bs=-1e9;const used=[],pick=[];
+  (function go(i,v){if(i===n){if(v>bs){bs=v;best=pick.slice();}return;}for(let j=0;j<n;j++){if(used[j])continue;used[j]=1;pick.push(j);go(i+1,v+sc[i][j]);pick.pop();used[j]=0;}})(0,0);
+  return list.map((u,i)=>({u,x:pts[best[i]].x,y:pts[best[i]].y,cp:true,cov:st[best[i]].cov}));
+}
+// tg: scene.js's tapTarget's answer for the tap (or {x,y}, the ground point). Gives what makeAssign gives, [{u,x,y,cp,path,cov}],
+// with .at the finger's place on the ground, where input.js draws the move's marker
+function tapAssign(list,tg){
+  const n=list.length;if(!n)return[];
+  const g=nearBank(tg.x,tg.y,list),box=zoneAt(g.x,g.y);if(box){const r=boxAssign(list,box,g.x,g.y);if(r){r.at=g;return r;}}   // water: the bank on their side; a medic station's or an ammo drop's ring: round the station (both as before)
+  const th=threats().filter(Boolean);if(!th.length)th.push({x:g.x,y:g.y-200});
+  let ne=th[0];for(const t of th)if(hyp(t.x-g.x,t.y-g.y)<hyp(ne.x-g.x,ne.y-g.y))ne=t;
+  const tooNear=(p,q,gap)=>{const d=hyp(q.x-p.x,q.y-p.y);if(d<gap-.01)return true;if(d>=ROW_LINE-.01)return false;const fx=ne.x-p.x,fy=ne.y-p.y;return Math.abs((q.x-p.x)*fx+(q.y-p.y)*fy)>.71*d*(hyp(fx,fy)||1);};   // q too near a man at p: closer than gap, or than ROW_LINE straight in front of him or behind as he'll face
+  const colOf=(S,F)=>{const vx=S==='N'||S==='S'?1:0,dx=ne.x-F.x,dy=ne.y-F.y;return Math.abs(dx*vx+dy*(1-vx))>.71*(hyp(dx,dy)||1);};   // side S of the thing tapped runs toward the threat: a row against it stands one behind another (tapSide's col)
+  const others=players.filter(p=>!p.dead&&!p.carriedBy&&!list.includes(p)).map(destOf),shut=objs.filter(o=>o.door&&!o.open),bad=[];   // (the nav grid ignores doors: never a place in a shut one's doorway, orders.js; bad: places that turned out to have no way to them)
+  const reach=tapReach(list),doors=new Map(),door=p=>{const k=Math.round(p.x*4)+','+Math.round(p.y*4);if(!doors.has(k))doors.set(k,tapDoor(p,reach));return doors.get(k);};   // (asked for the same places over and over while a row is tried along a side)
+  const stand=(E,walls)=>(p,taken=[],gap=ROW_MIN)=>isFree(p.x,p.y,8)&&!shut.some(o=>rectDist(p.x,p.y,o)<9)&&!others.some(o=>tooNear(p,o,ROW_MIN))&&!taken.some(q=>tooNear(p,q,gap))&&!bad.some(q=>hyp(q.x-p.x,q.y-p.y)<1)&&(walls?!tapWallX(E.x,E.y,p.x,p.y):tapSame(E.x,E.y,p.x,p.y))&&!!door(p);
+  // what the finger is on: a thing T, the sides of it the tap may mean and the point on it (hx,hy); or just the ground
+  let T=null,sides=null,hx=g.x,hy=g.y;
+  if(tg.face&&tapThing(tg.obj)){T=tg.obj;hx=tg.hx;hy=tg.hy;sides=tg.face==='T'?tapTopSides(list,T,hx,hy,ne):[tg.face];}
+  else if(!tg.obj&&tapThing(tg.thru)){T=tg.thru;   // the ground seen through a thing gone see-through, inside its footprint: its nearest side (the men's own, when it's as near)
+    const men=tapMenSide(list,T),edge=S=>S==='N'?hy-T.y:S==='S'?T.y+T.h-hy:S==='W'?hx-T.x:T.x+T.w-hx;sides=TAP_SIDES.slice().sort((p,q)=>edge(p)-(p===men?1.5:0)-edge(q)+(q===men?1.5:0)).slice(0,1);}
+  else if(n>1){let bd=TAP_NEAR+.01;for(const o of objs){if(!tapThing(o))continue;const d=rectDist(g.x,g.y,o);if(d<bd){bd=d;T=o;}}if(T)sides=tapSideOf(T,g.x,g.y);}   // a group's tap on the ground beside a thing: against it
+  let at=g,alt=null;const onIt=!!(tg.face||tg.thru);   // (the finger on the thing itself, not on the ground beside it)
+  const place=()=>{
+    if(T){
+      // whoever a column along a side that runs toward the threat has no room for goes on behind its last man, the way they'll face;
+      // from the finger's place they went to whichever end of the side was a step nearer (v135: 3 px of finger took two of four
+      // from behind the transformers to in front of them, or round a sandbag nest's far arm). Nearest the last man himself when
+      // nobody can stand a step behind him, or not by a clear step: from inside the control room's south wall, or against a
+      // nest's back bags, the nearest ground was out through the door or over the bags
+      const tail=(S,k)=>{if(!k.length)return null;const vx=S==='N'||S==='S'?1:0,vy=1-vx,cx=k.reduce((s,p)=>s+p.x,0)/k.length,cy=k.reduce((s,p)=>s+p.y,0)/k.length,dx=cx-ne.x,dy=cy-ne.y,c=(dx*vx+dy*vy)/(hyp(dx,dy)||1);if(Math.abs(c)<.71)return null;const s=Math.sign(c),e=k.reduce((b,p)=>((p.x-b.x)*vx+(p.y-b.y)*vy)*s>0?p:b),t={x:e.x+vx*s*ROW_LINE,y:e.y+vy*s*ROW_LINE};return isFree(t.x,t.y,8)&&clearLine(e.x,e.y,t.x,t.y,0)?t:e;};
+      // whoever has no room in the rows: the nearest ground, on that side of it if there is any; nearest the man placed nearest the
+      // finger's place when nobody can stand there (v135: from the south end of a sandbag nest's arm the second of two went into
+      // the nest or out across its south bags as the finger moved 3 px, whichever ground was a step nearer the finger's place)
+      const fin=(S,F,q,ok)=>{if(q.left){const k=q.pts.slice(),o=tail(S,k)||(k.length&&!isFree(F.x,F.y,8)?k.reduce((b,p)=>hyp(p.x-F.x,p.y-F.y)<hyp(b.x-F.x,b.y-F.y)?p:b):F),lo=h=>tapLoose(o,q.left,(p,t)=>(!h||tapHalf(T,S,p))&&ok(p,[...k,...t],ROW_GAP));let x=lo(1);if(x.length<q.left)x=lo(0);q.pts.push(...x);}at=F;return q.pts;};
+      // along the side to where there's room, if that's about as near as any ground they can stand on; else that ground. When it's
+      // only our own men who aren't picked standing in the finger's place, along the side past them as far as two men: the nearest
+      // ground is a step behind them out from it. (v135: Alpha tapped onto Bravo at a container went on past Bravo along it from
+      // one pixel, and from the next one man stood behind Bravo and the other round the container's end)
+      const nearest=(S,F,ok,a)=>{const near=tapNear(F,ok),dn=near?hyp(near.x-F.x,near.y-F.y):1e9,men=isFree(F.x,F.y,8)&&others.some(o=>hyp(o.x-F.x,o.y-F.y)<ROW_LINE);for(const w of[12,24,36,48]){const r=tapSide(T,S,a,n,ok,w,colOf(S,F));if(r&&(r.end<=dn+8||men&&r.end<=2*ROW_LINE))return r;}return n===1&&near?{pts:[near],left:0}:{pts:[],left:n};};
+      alt=null;
+      const fit=S=>{const a=clamp(tapAlong(T,S,hx,hy),0,tapLen(T,S)),F=tapOff(T,S,a),ok=stand(F);return{a,F,ok,q:tapSide(T,S,a,n,ok,0,colOf(S,F))};};   // a row against side S where the finger is
+      // off a corner (the ground beside it tapped, two sides): the side that takes them all in its rows before one that leaves some
+      // to the nearest ground (v135: a tap off the corner of a sandbag nest's arm put one man inside the nest and three round its far side)
+      if(!onIt&&sides.length>1){const all=sides.find(S=>{const f=fit(S);return f.q&&!f.q.left;});if(all)sides=[all,...sides.filter(S=>S!==all)];}
+      for(let i=0;i<sides.length;i++){
+        const S=sides[i],L=tapLen(T,S),a=clamp(tapAlong(T,S,hx,hy),0,L),F=tapOff(T,S,a),F0=tapPt(T,S,a,ROW_OUT),ok=stand(F),last=i===sides.length-1;   // F: the finger's place on the ground against that side (tapOff); a place has to be in sight of it
+        let q=tapSide(T,S,a,n,ok,0,colOf(S,F));
+        // a tall thing's top, the likeliest side built up to where the finger is, and a side whose edge is as near the finger (within
+        // 3: a thin wall's other face) with room right there: that side; not when the men stand against this one, they slide along it.
+        // (v135: the four behind a desk along the control room's wall, at the desk, with the wall's other face clear under the finger.
+        // Going by how likely each side was, the camera's side 2.9 ahead, a man at the control building's west wall went out through
+        // it, 30 off, where he'd slid 10 along his own side past the desk)
+        if(!q&&onIt&&sides.e&&sides.tall&&S!==sides.men)for(let j=i+1;j<sides.length;j++){const S2=sides[j];if(sides.k[S2]>=1e4||Math.abs(sides.e[S2]-sides.e[S])>3)continue;const f=fit(S2);if(f.q)return fin(S2,f.F,f.q,f.ok);}
+        if(!q&&!onIt)continue;   // the ground beside it tapped, and no room against it there: the other side, off a corner; else the ground under the finger, below
+        if(!q&&!last&&!tapSide(T,S,a,1,ok,L)){if(!alt&&hyp(F0.x-hx,F0.y-hy)<=40&&!objs.some(o=>TAP_WALL.has(o.kind)&&!o.disk&&inRect(F0.x,F0.y,o)))alt={S,F,ok,a};continue;}   // a top, and nobody can stand anywhere along this side of it: the next side it may mean (the first such whose finger place is near the finger and on ground, not out over the void, kept for below)
+        if(!q&&last&&alt&&!tapSide(T,S,a,1,ok,L))return fin(alt.S,alt.F,nearest(alt.S,alt.F,alt.ok,alt.a),alt.ok);   // nobody can stand along any side it may mean: the ground nearest the finger's place on the likeliest one that has some. v135: it was the last side's, the far end of the lab's north wall when a cabinet or a rack stood along the stretch tapped, 38 m off or nowhere
+        if(!q)q=nearest(S,F,ok,a);   // no room against it where the finger is (something else stands there)
+        return fin(S,F,q,ok);
+      }
+    }
+    const ok=stand(g),c=tapNear(g,ok);if(!c)return[];if(n===1)return[c];   // (c: the finger's own ground, or the smallest step off ground nobody can stand on)
+    // the rest in sight of c and on its side of every wall: when nobody can stand where the finger is, in sight of the finger was in
+    // sight of a point in a gap. (v135: the coupling between two train cars tapped, and the four stood in a column straight out of
+    // the gap, the only ground in sight of it, where they'd stand in a row along the cars)
+    const k=c===g?ok:stand(c);
+    return tapOpen(c,n,ne,(p,t)=>k(p,t,ROW_GAP))||tapLoose(c,n,(p,t)=>k(p,t,ROW_GAP));
+  };
+  for(let pass=0;pass<6;pass++){
+    const pts=place();if(pts.length<n)break;
+    const as=tapMen(list,pts,th);let good=true;
+    for(const a of as){a.path=tapPath(a.u,a,door(a));if(!a.path){bad.push({x:a.x,y:a.y});good=false;}}   // no way to it: not a place, try again without it
+    if(good){as.at=at;return as;}
+  }
+  // nowhere in sight of the finger's place that they can get to (a top with every side built up to, a pocket): the nearest
+  // ground they can on its side of every wall, rather than "Can't get there". (v135: it was the nearest ground at all, from the
+  // last side tried: through the lab's outer wall from the void, 24 m off)
+  {if(alt)at=alt.F;const ok=stand(at,true),pts=n===1?[tapNear(at,ok,100)].filter(Boolean):tapLoose(at,n,(p,t)=>ok(p,t,ROW_GAP),100);
+    if(pts.length===n){const as=tapMen(list,pts,th);for(const a of as)a.path=tapPath(a.u,a,door(a));if(as.every(a=>a.path)){as.at=at;return as;}}}
+  return Object.assign([],{at});
+}
 // A route drawn with a finger (input.js: hold a soldier, then drag) turned into a walkable one that keeps its shape: skip points
 // inside objects, route round any stretch that cuts through something, and settle the end onto cover if there is some close by
 function routeFromTrail(u,trail){
@@ -252,10 +493,10 @@ function routeFromTrail(u,trail){
   const th=threats(),others=players.filter(o=>o!==u&&!o.dead).map(destOf);
   let end=pts[pts.length-1];
   const taken=(p,gap=SPACE_OPEN)=>others.some(o=>hyp(o.x-p.x,o.y-p.y)<gap);
-  let snap=null,bs=taken(end)?-1e9:protStats(end,th).prot/(th.length||1)*3;
+  let snap=null,bs=taken(end)?-1e9:protStats(end,th,true).prot/(th.length||1)*3;
   for(const c of coverPts){
     const d=hyp(c.x-end.x,c.y-end.y);if(d>18||taken(c,SPACE_COVER))continue;
-    const s=protStats(c,th).prot/(th.length||1)*3-d/6;if(s>bs){bs=s;snap=c;}
+    const s=protStats(c,th,true).prot/(th.length||1)*3-d/6;if(s>bs){bs=s;snap=c;}
   }
   if(!snap&&taken(end))snap=openSpot(end.x,end.y,others);
   if(snap){
@@ -1036,9 +1277,9 @@ function dashToCover(p,sh){
     if(!sameFloor(c.x,c.y,p.x,p.y)||others.some(o=>hyp(o.x-c.x,o.y-c.y)<SPACE_COVER))continue;
     if(sh.some(e=>hyp(e.x-c.x,e.y-c.y)<Math.min(DASH.near,hyp(e.x-p.x,e.y-p.y)))||foes.some(e=>hyp(e.x-c.x,e.y-c.y)<DASH.crowd))continue;   // (not up close to them)
     let ok=true,heavy=true;
-    for(const e of sh){if(!los(e.x,e.y,c.x,c.y))continue;const v=coverAt(c.x,c.y,e.x,e.y);if(!v){ok=false;break;}if(v<2)heavy=false;}
+    for(const e of sh){const v=coverFrom(c,e);if(!v){ok=false;break;}if(v<2)heavy=false;}   // (from where he'd shoot: leaning round his corner too)
     if(!ok)continue;
-    const all=vis.every(e=>!los(e.x,e.y,c.x,c.y)||coverAt(c.x,c.y,e.x,e.y)>0);
+    const all=vis.every(e=>coverFrom(c,e)>0);
     cand.push({c,d,bonus:(heavy?15:0)+(all?25:0)});
   }
   cand.sort((a,b)=>(a.d-a.bonus)-(b.d-b.bonus));
@@ -1056,7 +1297,7 @@ function dashToCover(p,sh){
 function playerThink(p){
   if(!alive(p)||p.path.length||p.inVeh||p.onTower||p.climb||p.onGun||!caught(p)||p.supT||(breach&&breach.team.includes(p))||simT-(p.nadeT??-99)<6||onJob(p)){p.exposeT=0;return;}   // a soldier suppressing holds his spot, and one who's just thrown a grenade stays put (Bryan: those orders mustn't move them)
   const sh=simT-p.lastOrder>=DASH.order?shootersOf(p):[];   // shot at, with nothing between him and the man shooting: he runs for it
-  if(sh.length&&sh.some(e=>{const L=fireLine(e,p);return!!L&&coverAt(p.x,p.y,L.fx,L.fy)===0;})&&dashToCover(p,sh))return;
+  if(sh.length&&sh.some(e=>{const L=fireLine(e,p);return!!L&&shotCover(L)===0;})&&dashToCover(p,sh))return;   // (shotCover: leaned out to fire he's at half cover, as the shot itself has it; v135: judged at his feet, a man who leaned out round a corner was "in the open" and ran)
   if(p.sup>0.65){p.exposeT=0;return;}   // (pinned, and not shot at in the open: he keeps his head down where he is)
   if(simT-p.lastOrder<4)return;
   const vis=enemies.filter(e=>!e.dead&&!e.dormant&&e.alerted&&hyp(e.x-p.x,e.y-p.y)<=380&&los(p.x,p.y,e.x,e.y));
@@ -1069,7 +1310,7 @@ function playerThink(p){
   for(const c of coverPts){
     const d=hyp(c.x-p.x,c.y-p.y);if(d>50)continue;   // auto-move: only nearby cover, never a long run
     if(others.some(o=>hyp(o.x-c.x,o.y-c.y)<SPACE_COVER))continue;
-    const s=protStats(c,th);if(s.prot<th.length)continue;
+    const s=protStats(c,th,true);if(s.prot<th.length)continue;
     const sc=s.see*0.8-d/40;if(sc>bs){bs=sc;best=c;}
   }
   if(best){const path=findPath(p.x,p.y,best.x,best.y);if(path){p.path=path;p.lastOrder=simT;p.exposeT=0;callout(p,'Moving to cover',C.warn);}}

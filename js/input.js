@@ -124,6 +124,7 @@ function bindInput(){
     if(touches.has(ev.pointerId))touches.set(ev.pointerId,{x,y});
     if(pinch&&touches.size===2){
       const i=pinchInfo(),da=wrapA(i.a-pinch.a0);
+      if(typeof camvPinch==='function'&&camvPinch(i,pinch))return;   // (DRAFT: in a draft view a pinch is the view's distance, camview.js)
       // two fingers dragged together orbit the camera (up/down tilts, left/right spins round the view centre);
       // spreading or twisting them is pinch-zoom and twist
       if(!pinch.mode){
@@ -156,6 +157,7 @@ function bindInput(){
     if(ptr.kind==='draw')addTrail(x,y);
     if(ptr.kind==='lasso'){const l=ptr.loop[ptr.loop.length-1];if(hyp(x-l[0],y-l[1])>4)ptr.loop.push([x,y]);}
     if(ptr.kind==='pan'){
+      if(typeof camvOn==='function'&&camvOn()){camvLook(x-ptr.lx,y-ptr.ly);ptr.lx=x;ptr.ly=y;ptr.lt=performance.now();return;}   // (DRAFT: in a draft view one finger looks round, camview.js)
       const now=performance.now();
       // measured at the middle of the screen (always ground, where the camera looks), so a drag near the horizon or the sky
       // moves the map the same amount as anywhere else; capped per move
@@ -332,7 +334,7 @@ function tap(sx,sy){
   }
   if(breachTap(sx,sy)){preview=null;return;}   // the BREACH marker at a room's doorway near the selected soldiers (orders.js)
   {const ex=exitAt(sx,sy,'label');if(ex){exitGo(ex);preview=null;return;}}   // a way through's name: everyone who's up goes there and through it (interior.js, since v116)
-  if(preview&&!preview.veh&&performance.now()-fireOrderAt>=1200){const[px,py]=toS(preview.x,preview.y);if(hyp(sx-px,sy-py)<40){commit(preview.as);preview=null;return;}}   // the marker of the move you're about to make: a tap on it goes, even with one of ours under it (a move of a step or two: since v116)
+  if(preview&&!preview.veh&&performance.now()-fireOrderAt>=1200){const[px,py]=toS(preview.x,preview.y);if(hyp(sx-px,sy-py)<40||(preview.sx!=null&&hyp(sx-preview.sx,sy-preview.sy)<22&&hyp(wx-preview.wx,wy-preview.wy)<15)){commit(preview.as);preview=null;return;}}   // the marker of the move you're about to make: a tap on it goes, even with one of ours under it (a move of a step or two: since v116); and since v135 the same spot tapped again, the ground under the finger where it was (the view still, or near enough: a draft view eases, camview.js): a tap on a container's side or top has its marker on the ground at its foot, well away from the finger
   const pu=unitAtScreen(sx,sy,false);
   if(pu){
     if(pu.downed){
@@ -388,7 +390,7 @@ function tap(sx,sy){
   {const cv=civAtScreen(sx,sy);if(cv&&civTap(cv)){preview=null;return;}}
   if(MAPID==='out'&&sel.some(alive)&&hyp(wx-PBOX.gun.x,wy-PBOX.gun.y)<18&&!gunMan()){if(orderMan(sel))preview=null;return;}   // the pillbox's gun, nobody on it: the nearest selected soldier takes it (mission.js)
   if(MAPID==='out'&&sel.some(alive)&&(hyp(wx-TOWER.x,wy-TOWER.y)<20||hyp(wx-TOWER.ladder.x,wy-TOWER.ladder.y)<12)&&!sel.some(u=>u.onTower)){orderClimb(sel);preview=null;return;}   // the watchtower: climb it (mission.js)   // a scientist (zip-tie him), a locked-up prisoner (open his cell), the man on the wall (office.js)
-  if(!inMap){preview=null;return;}
+  if(!inMap){const t=sel.length?tapTarget(sx,sy):null;if(!t||!t.face||t.hx<VB.x0||t.hx>VB.x1||t.hy<VB.z0||t.hy>VB.z1){preview=null;return;}}   // (v135: but a tap on a thing standing at the map's edge is a tap on that thing, though the ground behind the finger is off the map: a container by the east fence took no taps on its top)
   if(!sel.length){banner('Select soldiers first.',1600);return;}
   const sinceFire=performance.now()-fireOrderAt;
   if(sinceFire<1200)return;   // a second tap right after a suppress/grenade/charge order (thinking it didn't take) is not a move
@@ -405,16 +407,16 @@ function tap(sx,sy){
     const p=vehRoute(jv,tg.x,tg.y);
     if(!p){banner('The jeep can’t get there.');preview=null;return;}
     const foot=sel.filter(u=>!u.inVeh);
-    preview={x:tg.x,y:tg.y,veh:true,path:p,as:foot.length?makeAssign(foot,tg.x,tg.y):[]};return;
+    preview={x:tg.x,y:tg.y,veh:true,path:p,as:foot.length?tapAssign(foot,tg):[]};return;
   }
   const movers=sel.filter(u=>!u.inVeh);   // anyone still in the jeep (a gunner covering) stays put
   if(!movers.length){banner('He stays on the gun until it\'s quiet. Select just him and press Dismount to pull him out.',2600);return;}
   if(movers.length===1&&sinceFire>6000){   // shortly after a suppress/grenade order even one soldier needs the two-tap move
-    const as=makeAssign(movers,tg.x,tg.y);
+    const as=tapAssign(movers,tg);   // (v135: the finger says where, combat.js's tapAssign; makeAssign weighed cover against the tap and sent groups to the next box)
     if(!as.length){banner('Can’t get there.');return;}
     commit(as);return;
   }
-  const as=makeAssign(movers,tg.x,tg.y);
+  const as=tapAssign(movers,tg);
   if(!as.length){banner('Can’t get there.');preview=null;return;}
-  preview={x:tg.x,y:tg.y,as};
+  preview={x:as.at.x,y:as.at.y,as,sx,sy,wx,wy};   // (the marker at the finger's place on the ground; sx,sy,wx,wy: the tap and the ground under it, for the second one, above)
 }
