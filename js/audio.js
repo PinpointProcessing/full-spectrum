@@ -11,7 +11,7 @@
    explosions / rockets found in booms / rockets). */
 const SND_KEY='warehouseYard.sound',MAX_VOICES=40;
 const SAMPLE_FILES={shot:['shot-1','shot-2','shot-3','shot-4'],shotgun:['shotgun-1','shotgun-2'],enemy:['enemy-1','enemy-2','enemy-3'],mg:['mg-1','mg-2','mg-3'],boom:['boom-1','boom-2'],launch:['launch']};
-let AC=null,sndMaster=null,sndMuffle=null,sndVerb=null,sndVerbIn=null,noiseBuf=null,sndOn=true,voices=0,loops={},samples={},rainG=[],amb=null;
+let AC=null,sndMaster=null,sndMuffle=null,sndVerb=null,sndVerbIn=null,sndVerbOut=null,sndVerbInOut=null,noiseBuf=null,sndOn=true,voices=0,loops={},samples={},rainG=[],amb=null;
 try{sndOn=localStorage.getItem(SND_KEY)!=='off';}catch(e){}
 
 /* Waking the sound up (Bryan, after v130: "There is no sound on the last level"; it played in a desktop browser, so the phone had put
@@ -49,9 +49,9 @@ function audioInit(){
   sndMaster=AC.createGain();sndMaster.gain.value=sndOn?.9:0;sndMaster.connect(comp);
   sndMuffle=AC.createBiquadFilter();sndMuffle.type='lowpass';sndMuffle.frequency.value=18000;sndMuffle.connect(sndMaster);
   noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);{const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
-  // outdoor echo: a few early slaps off the warehouse and containers, then a diffuse tail
-  sndVerb=AC.createConvolver();sndVerb.buffer=makeImpulse(2.2);const vg=AC.createGain();vg.gain.value=.55;sndVerb.connect(vg);vg.connect(sndMuffle);
-  sndVerbIn=AC.createConvolver();sndVerbIn.buffer=makeImpulse(.55);const vgi=AC.createGain();vgi.gain.value=.7;sndVerbIn.connect(vgi);vgi.connect(sndMuffle);   // indoors: a short, hard room, so shots crack
+  // outdoor echo: a few early slaps off the warehouse and containers, then a diffuse tail (since v138 its head, echoHead, then echoTail)
+  sndVerb=AC.createConvolver();sndVerb.normalize=false;sndVerb.buffer=echoHead(makeImpulse(2.2));const vg=AC.createGain();vg.gain.value=.55;sndVerb.connect(vg);echoTail(sndVerb,vg);sndVerbOut=vg;
+  sndVerbIn=AC.createConvolver();sndVerbIn.normalize=false;sndVerbIn.buffer=echoHead(makeImpulse(.55));const vgi=AC.createGain();vgi.gain.value=.7;sndVerbIn.connect(vgi);sndVerbInOut=vgi;   // indoors: a short, hard room, so shots crack (its last 0.3 s, 16 dB down and fading, went with v138)
   amb=makeAmbience();
   if(typeof preloadVoices==='function')preloadVoices();   // everyone's recorded lines (voice.js)
   // rain: a soft hiss plus a lower patter
@@ -77,14 +77,20 @@ function audioInit(){
 function makeAmbience(){
   const bus=AC.createGain();bus.gain.value=1;bus.connect(sndMuffle);
   const wind=loopNoise(),wf=AC.createBiquadFilter(),wg=AC.createGain();wf.type='bandpass';wf.frequency.value=380;wf.Q.value=.6;wg.gain.value=0;wind.connect(wf);wf.connect(wg);wg.connect(bus);wind.start(0,Math.random()*2);
-  const hum=AC.createGain();hum.gain.value=0;hum.connect(bus);
+  const hum=AC.createGain();hum.gain.value=0;   // (connected only while it's heard: ambPark, v138)
   for(const[f,a]of[[50,.05],[100,.03],[150,.012]]){const o=AC.createOscillator();o.frequency.value=f;const g=AC.createGain();g.gain.value=a;o.connect(g);g.connect(hum);o.start();}
   const hn=loopNoise(),hf=AC.createBiquadFilter();hf.type='lowpass';hf.frequency.value=220;const hg=AC.createGain();hg.gain.value=.05;hn.connect(hf);hf.connect(hg);hg.connect(hum);hn.start();
   const bz=AC.createOscillator();bz.type='sawtooth';bz.frequency.value=120;const bf=AC.createBiquadFilter();bf.type='bandpass';bf.frequency.value=2400;bf.Q.value=4;const bg=AC.createGain();bg.gain.value=.012;bz.connect(bf);bf.connect(bg);bg.connect(hum);bz.start();
-  const dr=AC.createGain();dr.gain.value=0;const df=AC.createBiquadFilter();df.type='lowpass';df.frequency.value=160;df.Q.value=3;df.connect(dr);dr.connect(bus);
+  const dr=AC.createGain();dr.gain.value=0;const df=AC.createBiquadFilter();df.type='lowpass';df.frequency.value=160;df.Q.value=3;df.connect(dr);
   for(const f of[55,55.7,82.4]){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=f;const g=AC.createGain();g.gain.value=f>80?.35:.5;o.connect(g);g.connect(df);o.start();}
-  return{wg,hum,dr,df,gust:0};
+  return{bus,wg,hum,dr,df,gust:0,on:{hum:null,dr:null,vout:null,vin:null}};
 }
+// (v138) a part of the mix that's silent costs nothing: the building's hum outdoors, the drone while nobody's near spotting you, the
+// echo of the place you're not in (outdoors, or inside the lab: sndVerbOut, sndVerbInOut, into sndMuffle). It's let go 4 s after it
+// went quiet (its level eased to nothing by then, an echo's tail died away) and joined again as soon as it's wanted; a part of the mix
+// nobody listens to isn't worked out at all. Until v138 they all ran the whole game
+function ambPark(k,node,want,t,dest=amb.bus){const o=amb.on;if(want){if(o[k]===null)node.connect(dest);o[k]=true;return;}   // (o[k]: null let go, true in the mix, a time: in it, quiet since then)
+  if(o[k]===true)o[k]=t;else if(typeof o[k]==='number'&&t-o[k]>4){node.disconnect();o[k]=null;}}
 function makeImpulse(sec){
   const sr=AC.sampleRate,n=Math.floor(sr*sec),buf=AC.createBuffer(2,n,sr);
   for(let c=0;c<2;c++){
@@ -95,6 +101,30 @@ function makeImpulse(sec){
   // darken the tail like air and wet walls would
   for(let c=0;c<2;c++){const d=buf.getChannelData(c);let y=0;for(let i=0;i<n;i++){const t=i/n,k=.55-.4*t;y+=k*(d[i]-y);d[i]=y;}}
   return buf;
+}
+/* The echo without the helper thread (v138; Bryan, after Version 176: "The sound was skipping during my test"). It was one 2.2 s
+   convolution. A browser works out everything in a convolution past its first 12288 samples (about a quarter of a second) on a helper
+   thread, and Safari's runs at ordinary priority and doesn't notice when it falls behind (WebKit's ReverbConvolver.cpp: "FIXME: do
+   better to detect buffer overrun"), so on a busy phone the echo under every sound could come out in broken pieces; and it was about
+   half of what the sound cost the audio thread, quiet or not. Now the convolution is the response's first 0.24 s (its early slaps and
+   the start of the wash: ECHO_MAX keeps it under that line at any rate), done on the audio thread itself, at the level the browser
+   would have normalised the whole response to (normalize off, its scale worked out here: WebKit's and Chrome's Reverb.cpp); and the
+   rest of the tail is three feedback delays a side, a little darker each time round (echoTail). Tuned offline against the old one
+   (an impulse in, the energy in 50 ms windows): within about a decibel from 0.3 s to 1.25 s; half the work in all. */
+const ECHO_HEAD=.24,ECHO_MAX=12000,ECHO_TAIL={D:[[.193,.251,.317],[.211,.277,.343]],R:27,lp:3000,mix:.66};   // (D: each side's delays, s; R: how fast the tail dies, dB a second; lp: the darkening each time round, Hz; mix: its level)
+function echoHead(full){
+  const sr=full.sampleRate,ch=full.numberOfChannels,n=Math.min(full.length,Math.floor(sr*ECHO_HEAD),ECHO_MAX),f=Math.floor(sr*.03),o=AC.createBuffer(ch,n,sr);
+  let s=0;for(let c=0;c<ch;c++){const d=full.getChannelData(c);for(let i=0;i<d.length;i++)s+=d[i]*d[i];}
+  let pw=Math.sqrt(s/(ch*full.length));if(!(pw>=.000125))pw=.000125;
+  const k=Math.pow(10,-58*.05)/pw*(44100/sr);   // (what the browser would have scaled the whole response by)
+  for(let c=0;c<ch;c++){const a=full.getChannelData(c),d=o.getChannelData(c);for(let i=0;i<n;i++)d[i]=a[i]*k*(i>n-f?(n-i)/f:1);}   // (the last 30 ms faded)
+  return o;
+}
+function echoTail(src,dest){
+  const T=ECHO_TAIL,sp=AC.createChannelSplitter(2),mg=AC.createChannelMerger(2),og=AC.createGain();og.gain.value=T.mix;src.connect(sp);mg.connect(og);og.connect(dest);
+  for(let c=0;c<2;c++)for(const d0 of T.D[c]){
+    const d=AC.createDelay(1),lp=AC.createBiquadFilter(),g=AC.createGain();d.delayTime.value=d0;lp.type='lowpass';lp.frequency.value=T.lp;lp.Q.value=.5;g.gain.value=Math.pow(10,-T.R*d0/20);
+    sp.connect(d,c);d.connect(lp);lp.connect(g);g.connect(d);lp.connect(mg,0,c);}
 }
 function setSound(on){
   sndOn=on;try{localStorage.setItem(SND_KEY,on?'on':'off');}catch(e){}
@@ -112,9 +142,9 @@ function place(x,y){
 // a voice: input gain -> distance low-pass -> pan -> mix, with a send to the echo that grows with distance
 function voice(x,y,vol,dur){
   if(!AC||!sndOn||voices>=MAX_VOICES)return null;
-  const pl=place(x,y),g=AC.createGain(),lp=AC.createBiquadFilter();
-  g.gain.value=vol*pl.g;lp.type='lowpass';lp.frequency.value=2200+15000*Math.pow(1-pl.far,2);g.connect(lp);
-  let out=lp;if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=pl.p;lp.connect(p);out=p;}
+  const pl=place(x,y),g=AC.createGain();g.gain.value=vol*pl.g;let out=g;
+  if(pl.far>.04){const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200+15000*Math.pow(1-pl.far,2);g.connect(lp);out=lp;}   // (close by it would cut at 16 kHz and up, which nobody hears: one node fewer a sound, v138)
+  if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=pl.p;out.connect(p);out=p;}
   out.connect(sndMuffle);
   const send=AC.createGain();send.gain.value=.18+pl.far*.7;out.connect(send);send.connect(MAPID==='in'&&sndVerbIn?sndVerbIn:sndVerb);
   voices++;setTimeout(()=>{voices--;g.disconnect();},(dur+.2)*1000);
@@ -323,23 +353,33 @@ const ENGINES={
   tank:{fire:17,body:52,cycles:16,rough:.45,cut:650,vol:1.4,clank:1.5},
   heli:{fire:11,body:38,cycles:22,rough:.12,cut:1100,vol:1.7,whine:1850},   // Level 1's helicopter: the blades' thump, and the turbine's whine over it
 };
+// (v138) an engine that has gone quiet is let go 1.6 s later (its level eased to nothing by then: no click) and built again, from the
+// buffer kept for it (ENG_BUF), when it's heard again. Until v138 a loop ran from its first start to the end of the game at nothing:
+// the dinghy's from the landing and the gun jeep's from its first drive, both feeding the echo, about a fifth of what the sound cost
+// the audio thread with nothing happening
+const ENG_BUF={};
 function engineLoop(id){
   if(loops[id])return loops[id];
-  const E=ENGINES[id],src=AC.createBufferSource();src.buffer=engineBuffer(E.fire,E.body,E.cycles,E.rough,E.clank);src.loop=true;
+  const E=ENGINES[id],src=AC.createBufferSource();src.buffer=ENG_BUF[id]||(ENG_BUF[id]=engineBuffer(E.fire,E.body,E.cycles,E.rough,E.clank));src.loop=true;
   const hp=AC.createBiquadFilter(),lp=AC.createBiquadFilter(),g=AC.createGain();hp.type='highpass';hp.frequency.value=28;lp.type='lowpass';lp.frequency.value=E.cut;g.gain.value=0;
-  src.connect(hp);hp.connect(lp);lp.connect(g);
-  if(E.whine){const o=AC.createOscillator(),og=AC.createGain();o.type='sawtooth';o.frequency.value=E.whine;og.gain.value=.025;o.connect(og);og.connect(g);o.start();}
-  if(E.wash){const w=loopNoise(),wl=AC.createBiquadFilter(),wg=AC.createGain();wl.type='lowpass';wl.frequency.value=600;wg.gain.value=.35;w.connect(wl);wl.connect(wg);wg.connect(g);w.start();}   // water churned by the prop
+  src.connect(hp);hp.connect(lp);lp.connect(g);const srcs=[src];
+  if(E.whine){const o=AC.createOscillator(),og=AC.createGain();o.type='sawtooth';o.frequency.value=E.whine;og.gain.value=.025;o.connect(og);og.connect(g);o.start();srcs.push(o);}
+  if(E.wash){const w=loopNoise(),wl=AC.createBiquadFilter(),wg=AC.createGain();wl.type='lowpass';wl.frequency.value=600;wg.gain.value=.35;w.connect(wl);wl.connect(wg);wg.connect(g);w.start();srcs.push(w);}   // water churned by the prop
   let pan=null,out=g;if(AC.createStereoPanner){pan=AC.createStereoPanner();g.connect(pan);out=pan;}
   out.connect(sndMuffle);const send=AC.createGain();send.gain.value=.15;out.connect(send);send.connect(sndVerb);
-  src.start();return loops[id]={src,g,pan,lp,E};
+  src.start();return loops[id]={src,srcs,g,pan,lp,out,E,off:null};
 }
+function loopStop(id){const L=loops[id];if(!L)return;delete loops[id];for(const s of L.srcs)try{s.stop();}catch(e){}try{L.out.disconnect();}catch(e){}}
 function setLoop(id,level,x,y,rev=1){
-  if(!level&&!loops[id])return;
-  const L=engineLoop(id),pl=place(x,y),t=AC.currentTime;
-  L.g.gain.setTargetAtTime(level*L.E.vol*pl.g,t,.25);if(L.pan)L.pan.pan.setTargetAtTime(pl.p,t,.1);
-  L.src.playbackRate.setTargetAtTime(rev,t,.6);L.lp.frequency.setTargetAtTime(L.E.cut*(.7+rev*.4)*(1-pl.far*.5),t,.4);
+  let L=loops[id];
+  if(!level){if(!L)return;const t=AC.currentTime;if(L.off==null){L.off=t;setT(L.g.gain,0,t,.25);}else if(t-L.off>1.6)loopStop(id);return;}   // (quiet: eased out, then let go)
+  L=engineLoop(id);L.off=null;const pl=place(x,y),t=AC.currentTime;
+  setT(L.g.gain,level*L.E.vol*pl.g,t,.25);if(L.pan)setT(L.pan.pan,pl.p,t,.1,.01);
+  setT(L.src.playbackRate,rev,t,.6);setT(L.lp.frequency,L.E.cut*(.7+rev*.4)*(1-pl.far*.5),t,.4);
 }
+// (v138) a parameter eased toward v, unless it's on its way there already. audioFrame used to send every one of them every frame, about
+// 900 changes a second for the audio thread to fold in, nearly all of them the value it was given the frame before
+function setT(p,v,t,tau,eps=.002){const o=p._to;if(o!==undefined&&Math.abs(v-o)<=eps+Math.abs(o)*.02)return;p._to=v;p.setTargetAtTime(v,t,tau);}
 
 /* ---------- every frame ---------- */
 function audioFrame(){
@@ -348,14 +388,16 @@ function audioFrame(){
   const t=AC.currentTime,live=state==='play'&&!paused;
   if(live)footsteps();
   if(typeof chatTick==='function')chatTick();   // the squad's conversations (chatter.js)
-  sndMuffle.frequency.setTargetAtTime(state==='play'&&timeScale()<1?900:18000,t,.12);   // slow-mo and pause sound muffled
-  for(const[g,base]of rainG)g.gain.setTargetAtTime(base*(MAPID==='dd'?0:MAPID==='in'||hqIndoors()?.25:MAPID==='tun'||l4In()?.15:1),t,.4);   // indoors the rain is just a hiss on the roof
+  setT(sndMuffle.frequency,state==='play'&&timeScale()<1?900:18000,t,.12);   // slow-mo and pause sound muffled
+  for(const[g,base]of rainG)setT(g.gain,base*(MAPID==='dd'?0:MAPID==='in'||hqIndoors()?.25:MAPID==='tun'||l4In()?.15:1),t,.4);   // indoors the rain is just a hiss on the roof
   if(amb){
     const inside=MAPID==='in'||MAPID==='tun'||hqIndoors()||l4In();amb.gust+=(Math.random()-.5)*.08;amb.gust=clamp(amb.gust,-.6,.6);
-    amb.wg.gain.setTargetAtTime(inside?0:.05+.04*Math.max(0,amb.gust),t,.8);amb.hum.gain.setTargetAtTime(inside?1:0,t,.8);
-    const hunted=enemies.some(e=>!e.dead&&e.alerted),k=state==='play'?Math.max(contact?1:detection(),hunted?.6:0):0;   // the drone follows the danger
-    amb.dr.gain.setTargetAtTime(MAPID==='dd'?.0001:.0001+k*k*.085,t,.6);if(MAPID==='dd')amb.wg.gain.setTargetAtTime(.09+.05*Math.max(0,amb.gust),t,.8);   // (D-Day: no drone under the fight, Bryan: "I don't like the hum"; wind and surf instead)
-    amb.df.frequency.setTargetAtTime(140+k*520,t,.8);   // (the drone opens up with the danger; this line sat behind the comment above for a while and never ran)
+    setT(amb.wg.gain,MAPID==='dd'?.09+.05*Math.max(0,amb.gust):inside?0:.05+.04*Math.max(0,amb.gust),t,.8);   // (D-Day: wind and surf, louder)
+    setT(amb.hum.gain,inside?1:0,t,.8);ambPark('hum',amb.hum,inside,t);
+    const hunted=enemies.some(e=>!e.dead&&e.alerted),k=state==='play'?Math.max(contact?1:detection(),hunted?.6:0):0,dv=MAPID==='dd'?.0001:.0001+k*k*.085;   // the drone follows the danger (D-Day: none under the fight, Bryan: "I don't like the hum")
+    setT(amb.dr.gain,dv,t,.6,.00005);ambPark('dr',amb.dr,dv>.0002,t);
+    ambPark('vout',sndVerbOut,MAPID!=='in',t,sndMuffle);ambPark('vin',sndVerbInOut,MAPID==='in',t,sndMuffle);   // (the echo of the place they're in: voice() sends there)
+    setT(amb.df.frequency,140+k*520,t,.8);   // (the drone opens up with the danger; this line sat behind a comment for a while and never ran)
   }
   // explosions and launches, picked up as they appear (grenades, rockets, tank shells, fuel tanks, vehicles)
   let n=0;for(const b of booms)if(!b.snd&&b.t>=0){b.snd=1;if(n++<2)sfxBoom(b.x,b.y,b.size||1);}
