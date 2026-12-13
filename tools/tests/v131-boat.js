@@ -1,7 +1,7 @@
 // v131, Hollis Station's way out made plain (level2.js's l2ShowBoat; Bryan, after v130: "The exit boat on the second level was
 // confusing, a new player wouldn't know what to do").
 // node tools/tests/v131-boat.js [port] [OUT]
-//  A  the power cut: 1.6 s on the way out opens, the view goes over to the boat (the marker on screen, BOAT · TAP TO BOARD), a card
+//  A  the power cut: 1.6 s on the way out opens, the view goes over to the boat (the marker on screen, BOAT: since v139 its name only), a card
 //     says what to do, the game runs slow meanwhile; then the view comes back to the squad and the game's at full speed again;
 //     the arrow at the screen's edge is the way out's, bright
 //  B  a touch on the map while the view is at the boat keeps it there; a tap on BOAT sends everyone
@@ -30,7 +30,7 @@ r=await ev(()=>{powerDown(players[0]);const t=objTarget();return{down:l2.powerDo
 r=await ev(()=>{let n=0;while(!l2.exfil&&n<120){update(1/30);n++;}return{ex:!!l2.exfil,t:+(n/30).toFixed(1),pan:!!camPan,slow:timeScale(),card:!$('#notice').hidden&&$('#notice').textContent,ban:$('#banner').textContent};});
 ok(r.ex&&r.pan&&r.slow===.25&&/Get to the boat/.test(r.card)&&/Tap BOAT/.test(r.card),'1.6 s on: the way out opens, the view sets off, the game slows, the card says what to do',r);
 r=await run(1.5);const at=await ev(()=>{const G=gatherZone().find(g=>g.key==='boat'),P=G&&G.at;drawOverlay(performance.now()/1000);const h=G&&EXIT_HIT.get('boat');return{title:G&&G.title,tap:G&&G.tap,seen:P&&inView({x:P.x,y:P.y}),hit:h&&[Math.round(h.x0),Math.round(h.y0),Math.round(h.x1-h.x0)]};});
-ok(!r.pan&&at.seen&&at.title==='BOAT'&&at.tap==='TAP TO BOARD'&&at.hit&&at.hit[2]>120,'the view is at the boat, its marker on screen: BOAT · TAP TO BOARD',{r,at});await shot('a-boat');
+ok(!r.pan&&at.seen&&at.title==='BOAT'&&at.hit&&at.hit[2]>40,'the view is at the boat, its marker on screen: BOAT (since v139 its name only, with the play mark)',{r,at});await shot('a-boat');
 {const since=await ev(()=>performance.now()-(camShowT-4700));await page.waitForTimeout(Math.max(0,3700-since));}   // (the hold is real time: 3.5 s from the moment it set off)
 r=await ev(()=>({pan:!!camPan,slow:timeScale()}));ok(r.pan&&r.slow===.25,'3.5 s on it starts back, still slow',r);
 r=await run(1.3);ok(!r.pan&&Math.abs(r.cam[0]-cam0[0])<3&&Math.abs(r.cam[1]-cam0[1])<3,'back over the squad',{r,cam0});

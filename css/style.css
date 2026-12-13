@@ -63,12 +63,14 @@ button.on{border-color:var(--warn);color:var(--warn)}
 #obj span{font-size:12px;font-weight:600;line-height:1.25}
 #obj ol{display:none;margin:4px 0 0;padding-left:16px;font-size:11.5px;line-height:1.45;color:var(--dim)}
 #obj.open ol{display:block}#obj.open span{display:none}
+#obj:not(.open):not(.nm) b{display:none}#obj:not(.open) span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}   /* since v139 one line, the objective itself (Bryan, after Version 177: "there is too much text everywhere on the screen"); a tap opens the list under its heading */
 #obj.nm b::after{content:'\25BE';margin-left:5px;font-size:9px;opacity:.75}#obj.nm.min b::after{content:'\25B8'}#obj.nm.min span{display:none}   /* the next mission: just its name after 10 s, a tap opens it (mission.js) */
 #obj li.done{color:var(--good);background:linear-gradient(currentColor,currentColor) no-repeat 0 58%/100% 1.5px}
 #obj li.justdone{animation:objStrike .7s ease-out .3s both}
 @keyframes objStrike{from{background-size:0% 1.5px;color:var(--text)}to{background-size:100% 1.5px}}#obj li.now{color:var(--text);font-weight:600}
 #fitBtn{position:absolute;right:8px;top:8px;z-index:2;min-height:32px;padding:0 10px;font-size:11px;background:rgba(10,14,18,.85)}
 .panel{display:grid;gap:7px;padding-block:8px 8px}
+#hint{display:none!important}   /* the hint line, gone since v139 (the same note); hud.js still writes it, nothing shows it */
 .hint{font-size:12.5px;color:var(--dim);height:2.6em;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .dock{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
 .dock button[hidden]{display:none}

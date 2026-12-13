@@ -164,6 +164,6 @@ function drawSkills(now){
   flashes2=flashes2.filter(f=>simT-f.t<.6);
   for(const r of rallies){const a=simT-r.t;if(a>.8)continue;gPath(r.x,r.y,SKILL.rally.r*Math.min(1,a/.5));ox.strokeStyle=`rgba(127,224,138,${.7*(1-a/.8)})`;ox.lineWidth=2.5;ox.stroke();}
   rallies=rallies.filter(r=>simT-r.t<.9);
-  for(const e of enemies)if(e.dazeT>simT&&!beaten(e)&&e.vis){const[x,y]=toS(e.x,e.y,24);if(!toSBack)label('STUNNED',x,y-6,'#ffffff',9,700);}
+  /* (STUNNED over a dazed hostile: gone since v139 with every word over an enemy) */
   for(const p of players){const g=p.deploy;if(!g||!alive(p)||offFloor(p))continue;gPath(p.x,p.y,14,-Math.PI/2,-Math.PI/2+Math.min(1,g.p/SKILL[g.k].t)*TAU);ox.strokeStyle=g.k==='station'?'#7fe08a':'#ffa348';ox.lineWidth=2.4;ox.stroke();}
 }

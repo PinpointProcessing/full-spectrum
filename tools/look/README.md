@@ -27,3 +27,16 @@ passes `render` the same time.
 A look judged from one side isn't judged (v132's water was fine from the south and a white sheet turned north-east), so
 `views.js` turns and tilts the camera on every map; set an older copy of the game beside this one (`git archive COMMIT | tar -x -C DIR`)
 for the before set, and `perf.js` on both for what the change cost.
+
+## The map draft (v139)
+
+`mapdraft/dump.js PORT ROOT OUT.json` starts Depot 9 in a headless page and writes what the game built: every object, the guards
+(where, which way, their walks), the lamps, the squad ashore, the ways out, the C4 spots. `mapdraft/draw.js OUT.json OUT.jpg`
+draws Draft N from it: the map as it is on the left of a dotted line, the new ground east of it (the power station and the radio
+tower, their men and walks, the road on to the east gate, the canal's pipe and plank bridge, the pylons) written into the script
+by hand, with the notes under it (`docs/map-draft-N.jpg`).
+
+```bash
+NODE_PATH=$(npm root -g) node tools/look/mapdraft/dump.js 9795 . /tmp/depot.json
+NODE_PATH=$(npm root -g) node tools/look/mapdraft/draw.js /tmp/depot.json /tmp/draft.jpg
+```

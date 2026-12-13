@@ -141,7 +141,7 @@ function bindInput(){
     if(touches.has(ev.pointerId))touches.set(ev.pointerId,{x,y});
     if(pinch&&touches.size===2){
       const i=pinchInfo(),da=wrapA(i.a-pinch.a0);
-      if(typeof camvPinch==='function'&&camvPinch(i,pinch))return;   // (DRAFT: in a draft view a pinch is the view's distance, camview.js)
+      if(typeof camvPinch==='function'&&camvPinch(i,pinch))return;   // (a close view's own: a pinch its distance, a twist or a sideways drag its turn, an up-and-down drag its tilt; camview.js)
       // two fingers dragged together orbit the camera (up/down tilts, left/right spins round the view centre);
       // spreading or twisting them is pinch-zoom and twist
       if(!pinch.mode){
@@ -174,11 +174,11 @@ function bindInput(){
     if(ptr.kind==='draw')addTrail(x,y);
     if(ptr.kind==='lasso'){const l=ptr.loop[ptr.loop.length-1];if(hyp(x-l[0],y-l[1])>4)ptr.loop.push([x,y]);}
     if(ptr.kind==='pan'){
-      if(typeof camvOn==='function'&&camvOn()){camvLook(x-ptr.lx,y-ptr.ly);ptr.lx=x;ptr.ly=y;ptr.lt=performance.now();return;}   // (DRAFT: in a draft view one finger looks round, camview.js)
-      const now=performance.now();
+      const now=performance.now(),vm=typeof camvOn==='function'&&camvOn();
       // measured at the middle of the screen (always ground, where the camera looks), so a drag near the horizon or the sky
-      // moves the map the same amount as anywhere else; capped per move
-      const[ax,az]=toW(cw/2,ch/2),[bx,bz]=toW(cw/2+x-ptr.lx,ch/2+y-ptr.ly),cap=160/zoom;
+      // moves the map the same amount as anywhere else; capped per move. In a close view (camview.js, since v139 moved like the
+      // map: Bryan, "yes do that") at the ground the view is on, low in the picture: its middle is far off there, or sky
+      const[mx,my]=vm?camvPanAt(ptr.lx,ptr.ly):[cw/2,ch/2],[ax,az]=toW(mx,my),[bx,bz]=toW(mx+x-ptr.lx,my+y-ptr.ly),cap=vm?CAMV_PANCAP:160/zoom;
       const dx=clamp(ax-bx,-cap,cap),dy=clamp(az-bz,-cap,cap);
       camT.x+=dx;camT.z+=dy;clampCam();updateCamera();camFollow=null;if(typeof dd!=='undefined'&&dd&&dd.track)dd.track=null;   // (the player moved the camera: it stops following)
       (ptr.hist=ptr.hist||[]).push({t:now,x:camT.x,z:camT.z});while(ptr.hist.length>1&&now-ptr.hist[0].t>120)ptr.hist.shift();
@@ -253,7 +253,8 @@ function followTick(rdt){
   if(!go.length){F.still+=rdt;if(F.still>FOLLOW.still)camFollow=null;return;}F.still=0;
   let gx=0,gy=0,dx=0,dy=0;for(const p of go){const e=p.path[p.path.length-1];gx+=p.x;gy+=p.y;dx+=e.x;dy+=e.y;}
   const n=go.length;gx/=n;gy/=n;dx/=n;dy/=n;
-  const[ax,az]=toW(0,ch/2),[bx,bz]=toW(cw,ch/2),vw=Math.min(hyp(bx-ax,bz-az),2000);   // (the ground across the middle of the screen)
+  let vw=typeof camvOn==='function'&&camvOn()?CAMV_FOLLOW_W:0;   // (a close view: its own measure, the picture's middle being far off there, camview.js)
+  if(!vw){const[ax,az]=toW(0,ch/2),[bx,bz]=toW(cw,ch/2);vw=Math.min(hyp(bx-ax,bz-az),2000);}   // (the ground across the middle of the screen)
   const L=vw*FOLLOW.lead,dl=hyp(dx-gx,dy-gy),k=dl>L?L/dl:1,px=gx+(dx-gx)*k,py=gy+(dy-gy)*k;
   const ox=px-camT.x,oy=py-camT.z,d=hyp(ox,oy),R=vw*FOLLOW.dead;if(!(d>R))return;
   const e=(1-Math.exp(-rdt*FOLLOW.k))*(1-R/d);camT.x+=ox*e;camT.z+=oy*e;clampCam();updateCamera();

@@ -8,7 +8,7 @@
 //   PICS=file  a JSON list of cases to draw (the game's own renderer, a ring where the finger was) into OUT; nothing else is run
 //   STRICT=0   only measure: print the table, no FAIL lines for the targets
 //   DBG=file   a JSON list of cases run again one by one, each printed with its verdict (EXPR='js' is evaluated in the page after each)
-//   VIEW=squad,mid,ots  the same taps in camview.js's draft views (the picked men facing the point, the view behind them): a thing's
+//   VIEW=squad,mid  the same taps in camview.js's close views (since v139 the map's camera, lower and closer: over the picked men, facing the point): a thing's
 //              sides, the ground beside it, its top, a corner, ground seen through it, and open ground; 'picked' counts the taps
 //              that landed on one of the men instead (input.js's unitAtScreen)
 // A case: a thing (every solid object a man can stand against) and a side of it, a camera (yaw 0, +-0.6, +-1.57, 3.14; zoom 1.6,
@@ -87,14 +87,16 @@ function LIB(){
   const setThreat=t=>{for(const e of enemies){e.seen=false;e.vis=false;e.last=null;}if(t){const e=enemies.find(q=>!q.dead&&!q.surr&&!q.dormant);if(e){e.seen=true;e.last={x:t[0],y:t[1]};}}};
   const fadeNow=()=>{seeT=0;seeThrough(.13);for(const o of[...fadeObjs])o.fadeA=o.fadeTo??1;seeThrough(1e-4);};   // (as it has settled: what's between the camera and one of ours at .28, the rest solid)
   const camTo=(x,z,zm,yw,tl)=>{camT={x,z};zoom=zm;yaw=yw;tilt=tl||0;updateCamera();};   // (tl: tilted toward the horizon, v135-adversarial.js)
-  // a draft view (camview.js's 'squad', 'mid', 'ots') for a case: the picked men facing c.va (standing, nobody to shoot at, the
-  // view looks the way the lead faces), the view placed afresh as it is the moment it comes on. False: it can't be on here
+  // a close view (camview.js's 'squad', 'mid') for a case: since v139 the map's own camera from lower and closer, over the picked
+  // men and facing c.va (they face it too: standing, nobody to shoot at). False: it can't be on here
   PL.VIEW=null;
-  PL.viewTo=c=>{if(typeof updateCards==='function')updateCards();   // (the cards' height for this case's men: the view lifts its picture by half of it, and left from the case before the replays saw another picture than the run)
-    for(const u of sel){u.ang=c.va;u.target=null;u.focus=null;}Object.assign(CAMV,{h:null,pos:null,lookY:0,lookP:0,dist:1,off:0,offTo:0,side:1,sideTo:1,betterT:0,holdN:99,gx:0,gy:0,wide:1});
-    CAMV.shift=(parseFloat($('#stage').style.getPropertyValue('--cards-h'))||0)/2;   // (the picture's lift for these cards: camvHold reads it before camvPlace sets it, so a view placed afresh backed off by the last case's cards, and the same set-up twice gave two pictures)
-    if(typeof camPan!=='undefined')camPan=null;CAMV.seq=false;   // (Depot 9's opening look pans back on a real-time timer, depot.js's depIntro; with the frame loop stopped that pan never ends and the view waited on it, 'back in a moment': the cases in between were tapped in the map's own view, and replayed in the draft view gave other ghosts)
-    if(CAMV.mode!==c.view)camvSet(c.view);camvTick(0);updateCamera();return camvOn()&&!!CAMV.pos;};
+  PL.viewTo=c=>{if(typeof updateCards==='function')updateCards();   // (the cards' height for this case's men: the view lifts its picture by half of it)
+    for(const u of sel){u.ang=c.va;u.target=null;u.focus=null;}
+    CAMV.shift=(parseFloat($('#stage').style.getPropertyValue('--cards-h'))||0)/2;
+    if(typeof camPan!=='undefined')camPan=null;CAMV.seq=false;   // (Depot 9's opening look pans back on a real-time timer, depot.js's depIntro; with the frame loop stopped that pan never ends and the view waited on it, 'back in a moment')
+    if(CAMV.mode!==c.view)camvSet(c.view);CAMV.fresh=false;CAMV.dist=1;CAMV.tp=0;
+    const m=midOf(sel);camT={x:m.x,z:m.y};yaw=Math.atan2(-Math.cos(c.va),-Math.sin(c.va));CAMV.sel=new Set(sel.map(p=>p.id));
+    camvTick(0);updateCamera();return camvOn()&&!!CAMV.pos;};
   // the state a case is tapped in: who stands where, who's picked, the threat, the camera, what has faded
   PL.setup=c=>{const m=players.filter(p=>!p.dead).slice(0,c.sq.length);m.forEach((u,i)=>put(u,c.sq[i][0],c.sq[i][1]));
     if(c.carry){const a=m[0],d=m[c.sq.length-1];a.carry=d;d.carriedBy=a;d.downed=true;d.x=a.x;d.y=a.y;}   // (the first of them has a downed man over his shoulder)

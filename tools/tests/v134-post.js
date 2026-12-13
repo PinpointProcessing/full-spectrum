@@ -6,8 +6,8 @@
 //     comes back), Depot 9 lit and dark, its alarm's red push, the lab, the loadout screen
 //  C  the guards' view cones: a faint fill, plain near the man, fading out toward his reach, a rim that carries how much he's
 //     noticing; two calm cones that cross share one outline (no rim drawn through the other), a man noticing more keeps his whole edge
-//  D  the names on the map: one pill per thing, Level 1's mast and its C4 spot one pill of two lines with both names' words, each
-//     thing to use shows its own words, no two pills over each other
+//  D  the names on the map: one pill per thing, Level 1's mast and its C4 spot one pill (since v139 the mast's name only, no line
+//     under it, no health), each thing to use shows its short name (v139), no two pills over each other, no words over a man who gave up
 //  E  no page or shader errors
 const {chromium}=require('playwright');const path=require('path');
 const HARNESS=process.env.HARNESS||require('path').resolve(__dirname,'harness.js');
@@ -94,13 +94,12 @@ ok(x0.a.ins>=50&&x0.b.ins<50&&x0.b.ins<x0.b.out*.5,'a guard noticing more keeps 
 
 // D: the mast and its C4 spot, one pill
 r=await P.ev(()=>{const R=L1.relay;__look(R.x+R.w/2,R.y+R.h+30,3.2,0,.15);sel=[];const W=__words(),a=ACTS.find(q=>q.id==='c4-relay');
-  const head=W.filter(w=>/^RADIO TOWER · C4 OR RPG/.test(w.t)),sub=W.filter(w=>w.t==='PLANT C4'),own=W.filter(w=>w.t===a.label);
+  const head=W.filter(w=>/^RADIO TOWER/.test(w.t)),sub=W.filter(w=>w.t==='PLANT C4'),own=W.filter(w=>w.t===a.label);
   return{label:a.label,avail:a.avail(),head:head.map(w=>[w.t,Math.round(w.x),Math.round(w.y)]),sub:sub.map(w=>[w.t,Math.round(w.x),Math.round(w.y)]),own:own.length,stroked:head.filter(w=>w.stroke).length};});
 ok(r.label==='TOWER · PLANT C4'&&r.avail,'the C4 spot\'s own words are as they were (a.label, what the tests and the tutorial read)',r);
-ok(r.head.length===1&&r.sub.length===1&&r.own===0&&r.stroked===0,'the mast and its C4 spot: one pill, RADIO TOWER over PLANT C4, not two labels',r);
-ok(r.head.length&&r.sub.length&&r.head[0][1]===r.sub[0][1]&&r.sub[0][2]-r.head[0][2]>6&&r.sub[0][2]-r.head[0][2]<16,'its second line right under the first, in the same pill',r);
+ok(r.head.length===1&&r.head[0][0]==='RADIO TOWER'&&r.sub.length===0&&r.own===0&&r.stroked===0,'the mast and its C4 spot: one pill, RADIO TOWER alone (since v139: what to do there isn\'t written under it), not two labels',r);
 r=await P.ev(()=>{l1.relayHP=63;const W=__words();l1.relayHP=100;return W.filter(w=>/RADIO TOWER/.test(w.t)).map(w=>w.t);});
-ok(r.length===1&&r[0]==='RADIO TOWER · C4 OR RPG · 63%','hurt, the mast\'s line keeps its health',r);
+ok(r.length===1&&r[0]==='RADIO TOWER','hurt, the mast\'s pill is its name alone (since v139: no health in words; the banner says hit it again)',r);
 r=await P.ev(()=>{const a=ACTS.find(q=>q.id==='c4-relay'),o=a.c4;o.done=true;const W=__words();o.done=false;return{tw:W.filter(w=>/RADIO TOWER/.test(w.t)).map(w=>[w.t,!!w.stroke]),plant:W.filter(w=>/PLANT C4/.test(w.t)).length};});
 ok(r.tw.length===1&&!r.tw[0][1]&&r.plant===0,'with no C4 spot there (a charge set), the mast\'s name alone, as a pill',r);
 r=await P.ev(()=>{const R=L1.relay;__look(R.x+R.w/2,R.y+R.h+40,2.6,0,.1);drawOverlay(1/30,performance.now()/1000);const bad=[];
@@ -111,7 +110,7 @@ r=await P.ev(()=>{tut.on=true;tut.i=TUT_STEPS.length;tut.ack=false;l1.scoutUp=tr
   const m=W.filter(w=>/HERE|TARGET/.test(w.t));__quiet();return{m:m.map(w=>[w.t,!!w.stroke]),n:LBL.length,bad};});
 ok(r.m.length>=1&&r.m.every(w=>!w[1])&&!r.bad.length,'the tutorial\'s ring label (the RPG tip): a pill among the others, none over another',r);
 r=await P.ev(()=>{const e=L1.yard[2];e.surr=true;e.vis=e.seen=true;__look(e.x,e.y,3,0,0);const W=__words().filter(w=>w.t==='SURRENDERED');e.surr=false;return W.map(w=>!!w.stroke);});
-ok(r.length===1&&!r[0],'a man who gave up: SURRENDERED on a pill (not stroked text)',r);
+ok(r.length===0,'a man who gave up: no words over him (since v139 nothing is written over their men; he kneels with his hands up)',r);
 await done(P);
 
 /* ---------- B: Hollis Station and its power cut ---------- */
@@ -147,8 +146,9 @@ P=await boot({comms:true});
 r=await P.ev(()=>{startLevel3();let n=0;while(landing&&n<900){update(1/30);n++;}__quiet();__passes();return{k:POST.g.k,dark:gradeDark()};});
 ok(r.k==='out'&&!r.dark,'Depot 9 with its lamps on: the lit preset',r);
 r=await P.ev(()=>{__look(330,-560,2.4,-.4,.25);sel=[players[0]];const W=__words(),acts=actsHere().filter(a=>{toSBack=false;const[x,y]=below(a.x,a.y+a.r,6);return!toSBack&&x>0&&y>0&&x<cw&&y<ch;});
-  return{acts:acts.map(a=>a.label),drawn:acts.filter(a=>W.some(w=>w.t===(a.head?a.short||a.label:a.label))).length,stroked:W.filter(w=>w.stroke&&acts.some(a=>a.label===w.t)).length};});
-ok(r.acts.length>=1&&r.drawn===r.acts.length&&r.stroked===0,'every thing to use in view shows its own words, on a pill',r);
+  const want=a=>shortName(a.head?a.head():a.label);
+  return{acts:acts.map(a=>a.label),drawn:acts.filter(a=>W.some(w=>w.t===want(a))).length,long:W.filter(w=>acts.some(a=>a.label===w.t&&w.t!==want(a))).length,stroked:W.filter(w=>w.stroke&&acts.some(a=>want(a)===w.t)).length};});
+ok(r.acts.length>=1&&r.drawn===r.acts.length&&r.long===0&&r.stroked===0,'every thing to use in view shows its short name (since v139: PLANT C4, not PLANT C4 · MOTORS), on a pill',r);
 await done(P);
 
 /* ---------- E ---------- */

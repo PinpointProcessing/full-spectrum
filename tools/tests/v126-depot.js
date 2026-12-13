@@ -35,7 +35,7 @@ ok(r.kinds.join()==='0,0,0,0,4,5,1','no data center, moat, fort or gatehouse; fo
 ok(r.g4===5,'the building has its five men',r.g4);
 ok(r.dc===0,'no Bio Lab marker',r.dc);
 ok(r.acts.length===2&&/MOTORS/.test(r.acts[0])&&/WARHEADS/.test(r.acts[1]),'MOTORS and WARHEADS · PLANT C4',r.acts);
-ok(/Objective 1\/2/.test(r.obj)&&/MOTORS/.test(r.obj)&&r.tgt&&r.tgt.n==='MOTORS','the objective box and its arrow',{obj:r.obj,t:r.tgt});
+ok(/Objective 1\/2/.test(r.obj)&&/Plant C4 \(0\/2\)/.test(r.obj)&&r.tgt&&r.tgt.n==='MOTORS','the objective box (since v139 its one line: Plant C4 (0/2)) and its arrow to MOTORS',{obj:r.obj,t:r.tgt});
 r=await ev(()=>{const e=enemies.find(e=>e.radio&&!e.dead);if(!e)return null;const n=units.length;callIn(e);return{added:!!reinf,ban:$('#banner').textContent};});
 ok(r&&!r.added&&/comms are down/.test(r.ban),'a radio call brings nobody',r);
 await ev(()=>{reinf=null;for(const e of enemies){e.alerted=false;e.aware=0;e.lkp=null;}contact=false;clearTeams();});

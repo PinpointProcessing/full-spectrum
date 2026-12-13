@@ -44,7 +44,7 @@ const PITCH0=60*Math.PI/180,PITCH1=46*Math.PI/180,PITCH2=41*Math.PI/180,PITCH_MI
 function basePitch(){const z=Math.min(zoom,ZP);return PITCH0+(PITCH1-PITCH0)*(z-1)/(ZP-1)+(zoom>ZP?(PITCH2-PITCH1)*(zoom-ZP)/(MAXZ-ZP):0);}   // (60° zoomed out to 46° at 4x as before, then on down to 41° at the closest)
 let camShift=0,camShiftOn=false;   // the picture moved down by this much of the screen's height (road.js: the first walk across, since v115, so the horizon and some sky are in at the game's lowest angle)
 function updateCamera(){
-  if(typeof camvApply==='function'&&camvApply())return;   // (DRAFT, v135: a view from behind the fire team, js/camview.js; on Map, the default, it hands straight back)
+  if(typeof camvApply==='function'&&camvApply())return;   // (a close view, Squad or Low, js/camview.js; on Map, the default, it hands straight back)
   const dist=dist0/zoom,p=Math.max(PITCH_MIN,basePitch()-tilt);
   const hd=dist*Math.cos(p);
   const g0=groundH?groundH(camT.x,camT.z):0;   // (a hilly map: the view's centre sits on the ground there)
@@ -345,7 +345,7 @@ function seeThrough(rdt){
   seeT-=rdt;
   if(seeT<=0){
     seeT=.12;const c=camera.position,hit=new Set();
-    if(MAPID!=='in')for(const p of(typeof camvOn==='function'&&camvOn()&&camvMen())||players){   // (DRAFT: from a low view only what hides the men it's behind, camview.js)
+    if(MAPID!=='in')for(const p of(typeof camvOn==='function'&&camvOn()&&camvSee())||players){   // (from a close view only what hides the men picked and the ground the view is on, camview.js)
       if(p.dead||p.offMap||p.carriedBy)continue;const ty=(p.downed?3:p.crawl?2:11)+(p.elev||0);
       for(const o of objs){if(!o.meshes||SEE_SKIP.has(o.kind)||objHeight(o)<SEE_H)continue;if(segHitsBox(c.x,c.y,c.z,p.x,ty,p.y,o.x,0,o.y,o.x+o.w,objHeight(o),o.y+o.h))hit.add(o);}
     }
@@ -915,7 +915,7 @@ const MUZZLE_NEAR=.3;   // (v135: in the draft views a man's own muzzle light, 1
 function render(rdt,now){
   updateCamera();syncUnits(now);if(typeof crPoolsFrame==='function')crPoolsFrame();seeThrough(rdt);   // (monsters out of sight: their slots hidden, creatures.js)
   if(shakeK>.002){const a=shakeK*4;camera.position.x+=(Math.random()-.5)*a;camera.position.y+=(Math.random()-.5)*a*.6;camera.position.z+=(Math.random()-.5)*a;camera.updateMatrixWorld();shakeK=Math.max(0,shakeK-rdt*3);}
-  if(typeof camvFrame==='function')camvFrame();   // (DRAFT: a draft view's sky and team rings, camview.js)
+  if(typeof camvFrame==='function')camvFrame();   // (a close view's sky and team rings, camview.js)
   if(SKY&&SKY.parent===scene){SKY.position.copy(camera.position);SKY.material.color.setScalar(1+storm*2.2);}   // (the sky round the camera, the horizon at eye level; brighter in a flash)
   if(tunnelRoof){const m=tunnelRoof.material,inside=players.some(p=>alive(p)&&hideAt(p.x,p.y));m.opacity+=((inside?.22:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in the sewer pipe
   for(const{roof,b}of ourRoofs){const m=roof.material,inside=players.some(p=>alive(p)&&p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1);m.opacity+=((inside?.15:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in our pillboxes

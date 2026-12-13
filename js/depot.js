@@ -54,7 +54,7 @@ const depTooClose=p=>depBlasts().some(b=>hyp(p.x-b.x,p.y-b.y)<b.R+10&&los(b.x,b.
 function depSites(){   // two things to use on the big map (interior.js's ACTS, through c4.js), made once per reset
   for(let i=ACTS.length-1;i>=0;i--)if(ACTS[i].depC4)ACTS.splice(i,1);
   for(const s of DEP_C4){
-    c4Site({id:'c4-'+s.k,map:'out',x:s.x,y:s.y,r:16,remote:true,own:true,label:`${s.k.toUpperCase()} · PLANT C4`,avail:()=>DEPOT&&LEVEL===3&&!dep.blown&&!dep.set[s.k]});
+    c4Site({id:'c4-'+s.k,map:'out',x:s.x,y:s.y,r:16,remote:true,own:true,label:`PLANT C4 · ${s.k.toUpperCase()}`,avail:()=>DEPOT&&LEVEL===3&&!dep.blown&&!dep.set[s.k]});
     ACTS[ACTS.length-1].depC4=s.k;
   }
 }
@@ -191,7 +191,7 @@ function depRestore(d,ph,stage){
 const DEP_OBJ=['Destroy the production line (C4)','Optional: steal the intel (the lab below)','Get to the train (north)'];
 function depObjUI(el){
   const n=Object.keys(dep.set).length;
-  const now=!dep.blown?(n<2?`Plant C4 on the MOTORS and the WARHEADS (${n}/2)`:'Get clear of the line, then DETONATE'):'Get to the train, north of the building';
+  const now=!dep.blown?(n<2?`Plant C4 (${n}/2)`:'DETONATE when clear'):'Get to the train';   // (since v139 one short line, the box being one line till it's tapped: css/style.css's #obj; the list says it in full)
   el.querySelector('b').textContent=dep.blown?'Objective 2/2':'Objective 1/2';el.querySelector('span').textContent=now;
   const done=[dep.blown,!!lab.intel,false];   // (this run's intel, since v134: the ledger's is every run's)
   el.querySelector('ol').innerHTML=DEP_OBJ.map((t,i)=>`<li class="${done[i]?'done':''}${(i===0&&!dep.blown)||(i===2&&dep.blown)?' now':''}">${t}</li>`).join('');

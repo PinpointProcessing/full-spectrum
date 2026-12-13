@@ -192,6 +192,6 @@ function drawLayers(now){
   // an incoming enemy grenade: where it'll land
   for(const n of nades){if(!n.enemy)continue;const p=(Math.sin(now*14)+1)/2;gPath(n.x1,n.y1,ENADE.r);ox.fillStyle=`rgba(255,40,30,${((.12+p*.12)*(MAPID==='dd'?.3:1)).toFixed(3)})`;ox.fill();ox.strokeStyle='rgba(255,70,50,.9)';ox.lineWidth=2;ox.setLineDash([6,4]);ox.stroke();ox.setLineDash([]);const[lx,ly]=toS(n.x1,n.y1);pillAt(MAPID==='dd'?'INCOMING':'GRENADE',lx,ly,'#ff5040');}
   // the ones who gave up
-  for(const e of enemies){if(!e.surr||e.dead||offFloor(e)||!e.vis)continue;const[sx,sy]=toS(e.x,e.y,22);pillAt(e.tied?'TIED':zipFor(e)?'ZIP-TYING':'SURRENDERED',sx,sy,'#ffcf4a');}   // (a pill since v134, like every name on the map)
+  /* (TIED, ZIP-TYING or SURRENDERED over one who gave up: gone since v139 with every word over an enemy, Bryan: "all text can go above enemy units". He kneels with his hands up) */
   for(const z of zipGos)if(!z.u.path.length){const u=z.u;gPath(u.x,u.y,14,-Math.PI/2,-Math.PI/2+z.prog/ZIP_T*TAU);ox.strokeStyle=C.good;ox.lineWidth=2.4;ox.stroke();}
 }

@@ -353,7 +353,7 @@ function towerTick(dt){
 }
 // CLIMB at the ladder once the tower's free and a soldier's near; the sniper's rifle floating over the platform
 function drawTower(now){
-  {const s=enemies.find(e=>e.onTower&&!beaten(e));if(s){toSBack=false;const[lx,ly]=toS(TOWER.x,TOWER.y,TOWER.elev+28);if(!toSBack)pillAt('SNIPER NEST',lx,ly,'#ff6a55');}}   // (Bryan, after v101: make sure they know it's there)
+  // (SNIPER NEST over the tower while he's up there, Bryan after v101, gone since v139 with every word over an enemy: his red cone on the ground still says where he is)
   for(const p of pickups)if(p.mesh){p.mesh.rotation.y=now*1.6;p.mesh.position.y=TOWER.elev+10+Math.sin(now*2.2)*1.4;
     toSBack=false;const[lx,ly]=toS(p.x,p.y,TOWER.elev+20);if(!toSBack&&players.some(q=>alive(q)&&hyp(q.x-p.x,q.y-p.y)<420))pillAt('SNIPER RIFLE',lx,ly,'#9fe8a0');}
   if(towerMan()||enemies.some(e=>e.onTower&&!beaten(e))||!players.some(p=>alive(p)&&hyp(p.x-TOWER.x,p.y-TOWER.y)<300))return;
@@ -530,7 +530,7 @@ function drawLastFoes(now){
     toSBack=false;const[sx,sy]=toS(e.x,e.y,6);
     if(!toSBack&&sx>18&&sy>18&&sx<cw-18&&sy<ch-18){   // on screen: a pulsing ring (the label already says where a seen one is)
       gPath(e.x,e.y,12+pulse*3);ox.strokeStyle=`rgba(255,80,60,${(.6+pulse*.4).toFixed(2)})`;ox.lineWidth=2;ox.setLineDash(e.vis?[]:[4,3]);ox.stroke();ox.setLineDash([]);
-      if(!e.vis){const[lx,ly]=toS(e.x,e.y,22);pillAt('HOSTILE',lx,ly,'#ff6a50');}
+      /* (HOSTILE over one unseen, gone since v139: the ring says it) */
       continue;
     }
     // off screen: which way he is, from the middle of the view (a step towards him stays in front of the camera)
@@ -539,7 +539,7 @@ function drawLastFoes(now){
     const m=30,k=Math.min((vx>0?cw-m-mx:mx-m)/Math.abs(vx||1e-6),(vy>0?ch-m-my:my-m)/Math.abs(vy||1e-6)),px=mx+vx*k,py=my+vy*k,a=Math.atan2(vy,vx);
     ox.save();ox.translate(px,py);ox.rotate(a);ox.beginPath();ox.moveTo(11,0);ox.lineTo(-7,-8);ox.lineTo(-3,0);ox.lineTo(-7,8);ox.closePath();
     ox.fillStyle=`rgba(255,80,60,${(.7+pulse*.3).toFixed(2)})`;ox.fill();ox.lineWidth=1.5;ox.strokeStyle='rgba(0,0,0,.6)';ox.stroke();ox.restore();
-    pillAt(`${Math.round(hyp(e.x-camT.x,e.y-camT.z)/10)} m`,px-vx*20,py-vy*20,'#ff8a70');
+    /* (its distance in metres by the arrow, gone since v139 with the words over the enemy) */
   }
 }
 /* the way to the objective (Bryan, after v124: "Can there be a green arrow on the side of the map, subtle, point to the

@@ -78,6 +78,10 @@ function pillAt(text,x,y,col,sub,subCol){   // a pill at (x,y), or just below it
   if(y2-y>8){ox.strokeStyle='rgba(205,215,225,.5)';ox.lineWidth=1;ox.beginPath();ox.moveTo(x,y-9);ox.lineTo(clamp(x,x2-w/2+4,x2+w/2-4),y2-PILL.h1/2);ox.stroke();}
   pill(text,x2,y2,col,sub,subCol);
 }
+// a thing's name on the map: since v139 only its short name, what's before the first ' · ' (Bryan, after Version 177: "there is too
+// much text everywhere on the screen"; the cut put to him: on things you can use, only the short name). Why it can't be done yet
+// is said when it's tapped (a banner), as before
+const shortName=t=>String(t).split(' · ')[0];
 function labelAt(text,x,y,col,size=10,weight=600,dir=1){   // a name kept off the others and in view: a pill since v134 (size and weight: one style now)
   const w=pillW(text),x2=lblX(x,w);pill(text,x2,lblPlace(x2,y,w,PILL.h1,dir,6),col);
 }
@@ -133,6 +137,7 @@ function drawSmoke(){
 // point), gone to `far` at its reach; `hot` more for a man noticing something (times his awareness); its colour calm to noticing
 // (fillC, hotC: [r,g,b]); the edge's colour calm to noticing (calm, hotC), its opacity and width calm plus noticing times awareness,
 // fading along it to rimFar (a share of its opacity at him). tie: cones within this much awareness of each other share one outline
+const ENGAGED_T=5;   // seconds an enemy shows his life bar after he was last shot at (overlay.js's enemy info, v139)
 const VCONE={fill:.16,hold:.8,far:.015,hot:.02,fillC:[255,100,60],calm:[255,150,96],hotC:[255,52,36],rim:.42,rimHot:.5,rimFar:.25,w:1.2,wHot:.9,tie:.05};
 function drawOverlay(rdt,now){
   if(!(rdt>=0))rdt=0;if(!(now>=0))now=performance.now()/1000;   // (called without a frame time, by a test or a tool: the rain and every pulse went NaN)
@@ -235,52 +240,27 @@ function drawOverlay(rdt,now){
   drawStations(now);drawVehicle(rdt,now);drawMission(rdt,now);   // (the medic stations' and ammo drops' rings: hq.js; the Headquarters' own bar is drawn from drawMission)
   // where the hunters think the squad is (hunt.js): a faint ring where they're searching
   {const done=[];for(const e of enemies){if(e.dead||!e.alerted||!e.hunt||!e.lkp||offFloor(e))continue;const L=e.lkp;if(done.some(d=>hyp(d.x-L.x,d.y-L.y)<80))continue;done.push(L);
-    gPath(L.x,L.y,22+Math.sin(now*3)*2);ox.setLineDash([3,5]);ox.strokeStyle='rgba(205,210,215,.55)';ox.lineWidth=1.4;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(L.x,L.y+22,4);pillAt('SEARCHING',lx,ly,'rgba(205,210,215,.8)');}}
-  // enemy info
-  const act=sel.filter(alive),crowd=enemies.reduce((n,e)=>n+(e.vis&&!e.dead&&!e.mon&&!e.surr&&!offFloor(e)?1:0),0)>=4;
+    gPath(L.x,L.y,22+Math.sin(now*3)*2);ox.setLineDash([3,5]);ox.strokeStyle='rgba(205,210,215,.55)';ox.lineWidth=1.4;ox.stroke();ox.setLineDash([]);}}   // (its word, SEARCHING, gone since v139: below)
+  // enemy info. Since v139 no words over them at all (Bryan, after Version 177: "I think all text can go above enemy units. Maybe a
+  // life bar once they are hit or being engaged with. That's all that's needed"): gone are the hit chance and its cover, peek and
+  // ambush, TAKEDOWN, SILENT SHOT and the volley's count, PINNED and the pinning bar, RELOADING, RADIO and CALLING IT IN, ZIP-TIE,
+  // the ? where one was last seen, SEARCHING; and with the callouts below their shouts. What a tap does is as it was (a takedown
+  // from behind, a silent shot, fire). Kept, none of them words: his life bar once he's hurt or being fired on (engaged: a man of
+  // ours has him as his target or his focus, or he's been shot at in the last ENGAGED_T s), the red pulse of a hit, the ring of
+  // the radio man's call filling, the rings of a takedown and a silent shot under way, the dashed ring where one was last seen
   for(const e of enemies){
-    if(e.dead||offFloor(e))continue;
-    if(e.surr){if(e.vis&&!e.tied&&act.length&&!zipFor(e)){const[fx,fy]=toS(e.x,e.y);pill('ZIP-TIE',fx,fy+16,C.good);}continue;}   // he gave up: tap him (layers.js draws his label)
+    if(e.dead||offFloor(e)||e.surr)continue;   // (one who gave up kneels with his hands up: tap him to tie him, as before)
     if(e.vis){
-      const vx=e.x+e.lx,vy=e.y+e.ly,[hx,hy]=toS(vx,vy,24),[fx,fy]=toS(vx,vy);
+      const vx=e.x+e.lx,vy=e.y+e.ly,[hx,hy]=toS(vx,vy,24);
       if(e.hitFlash>0){gPath(vx,vy,7+(.25-e.hitFlash)*30);ox.strokeStyle=`rgba(255,60,40,${(e.hitFlash*3).toFixed(2)})`;ox.lineWidth=2;ox.stroke();}   // hit: a red pulse
-      {const mh=e.veh?GJEEP.hp:100,k=e.hp/mh;if(k<1)bar(hx-9,hy-6,18,k,k>.6?C.good:k>.3?C.warn:C.bad);}
-      if(e.mon){}   // (nothing over a monster but its health: Bryan)
-      else if(e.sup>0.65&&e.alerted)label('PINNED',hx,hy-14,C.warn,9,700);
-      else if(e.sup>0.08&&e.alerted)bar(hx-9,hy-1,18,e.sup/0.65,C.warn);
+      {const mh=e.veh?GJEEP.hp:100,k=e.hp/mh,eng=k<1||(e.firedOnT!=null&&simT-e.firedOnT<ENGAGED_T)||players.some(u=>alive(u)&&(u.target===e||u.focus===e));
+       if(eng)bar(hx-9,hy-6,18,k,k>.6?C.good:k>.3?C.warn:C.bad);}
       const stalked=players.some(p=>p.tk&&p.tk.e===e);
-      if(!e.mon&&(stalked||act.length)){   // (none under a monster either: a swarm of them each with a hit chance was a wall of words)   // his label: TAKEDOWN if his back is to the one soldier selected (and while he's stalked), else the best hit chance. Worked out ~7 times a second, not every frame
-        const key=act.map(u=>u.id).join(),nowMs=performance.now();let pc=e._pill;
-        if(!pc||pc.key!==key||pc.stalked!==stalked||nowMs-pc.t>150||volley&&nowMs-pc.t>60){
-          let text,col;
-          if(stalked||(act.length===1&&canTakedown(act[0],e))){text='TAKEDOWN';col=C.good;}
-          else if(volley&&volley.targets.includes(e)&&volley.at==null&&act.some(u=>volley.by.includes(u)||volley.movers.includes(u))){text=volley.movers.length?'MOVING UP · TAP TO FIRE':'ON MY MARK · TAP TO FIRE';col=C.good;}   // the volley getting set (combat.js)
-          else if(act.length===1&&canSilent(act[0],e)){const pct=Math.round(silentChance(act[0],e)*100);text=`SILENT SHOT ${pct}%`;col=pct>=60?C.good:pct>=35?C.warn:C.bad;}   // a silencer (combat.js)
-          else if(act.length>1&&canVolley(act,e)){   // a volley (combat.js): the silencers who'd take him, together
-            const crew=act.filter(u=>canSilent(u,e)),pct=Math.round(Math.max(...crew.map(u=>silentChance(u,e)))*100);
-            if(volley&&volley.targets.includes(e)){text=volley.at==null?'ON MY MARK · TAP TO FIRE':'ON MY MARK';col=C.good;}
-            else{text=`SILENT SHOT ${pct}% · ${crew.length} READY`;col=pct>=60?C.good:pct>=35?C.warn:C.bad;}
-          }
-          else{
-            let best=0,bc=0,lean=false,bu=null;
-            for(const u of act){if(hyp(u.x-e.x,u.y-e.y)>wRange(u))continue;const L=fireLine(u,e);if(!L)continue;const c=hitChance(u,e,L);if(c>best){best=c;bc=shotCover(L);lean=L.lean;bu=u;}}
-            if(best>0){const pct=Math.round(best*100);text=`${pct}% · ${bc===2?'heavy':bc===1?'cover':'open'}${lean?' · peek':''}${ambushing(bu)?' · ambush':''}`;col=pct>=60?C.good:pct>=35?C.warn:C.bad;}
-            else{text='no line';col='#7d8a94';}
-          }
-          pc=e._pill={t:nowMs,key,stalked,text,col};
-        }
-        pillAt(crowd?pc.text.replace(/ · (ambush|peek|\d+ READY)/g,''):pc.text,fx,fy+16,pc.col);   // (four or more in sight: the short form, and none on top of another)
-      }
-      if(act.some(u=>u.focus===e)){gPath(vx,vy,11);ox.strokeStyle=C.warn;ox.lineWidth=2;ox.stroke();}
-      if(e.reloadT>simT)labelAt('RELOADING',fx,fy+29,C.good,9,700);   // the run's heavy gun: dash now
-      if(e.radio){labelAt(e.call?'CALLING IT IN':'RADIO',fx,fy+29,e.call?'#ff5a48':'#ffb0a0',8,700);   // the radio man (hunt.js): kill or pin him before the call goes out
-        if(e.call){gPath(vx,vy,15,-Math.PI/2,-Math.PI/2+e.call.t/CALL_T*TAU);ox.strokeStyle='#ff3b2a';ox.lineWidth=2.6;ox.stroke();}}
+      if(sel.some(u=>alive(u)&&u.focus===e)){gPath(vx,vy,11);ox.strokeStyle=C.warn;ox.lineWidth=2;ox.stroke();}
+      if(e.radio&&e.call){gPath(vx,vy,15,-Math.PI/2,-Math.PI/2+e.call.t/CALL_T*TAU);ox.strokeStyle='#ff3b2a';ox.lineWidth=2.6;ox.stroke();}   // the radio man's call going out (hunt.js): kill or pin him before it does
       if(players.some(p=>p.silent&&p.silent.e===e)){gPath(vx,vy,9+Math.sin(now*9)*1.2);ox.strokeStyle='rgba(169,196,214,.95)';ox.lineWidth=1.6;ox.stroke();}   // lined up for a silent shot
       if(stalked){gPath(vx,vy,11+Math.sin(now*6)*1.5);ox.strokeStyle=C.good;ox.lineWidth=2;ox.setLineDash([4,3]);ox.stroke();ox.setLineDash([]);}   // being stalked for a takedown
-    }else if(e.seen&&e.last){
-      gPath(e.last.x,e.last.y,7);ox.setLineDash([3,3]);ox.strokeStyle='rgba(255,90,72,.7)';ox.lineWidth=1.4;ox.stroke();ox.setLineDash([]);
-      const[sx,sy]=toS(e.last.x,e.last.y,6);label('?',sx,sy,'rgba(255,110,90,.95)',11,700);
-    }
+    }else if(e.seen&&e.last){gPath(e.last.x,e.last.y,7);ox.setLineDash([3,3]);ox.strokeStyle='rgba(255,90,72,.7)';ox.lineWidth=1.4;ox.stroke();ox.setLineDash([]);}
   }
   // squad info
   for(const u of players){
@@ -328,11 +308,10 @@ function drawOverlay(rdt,now){
     if(u.sup>0.65)label('PINNED',hx,hy-15,C.warn,9,700);
     else if(u.sup>0.08)bar(hx-9,hy-1,18,u.sup/0.65,C.warn);
   }
-  {const said=[];   // (since v129 the same word shouted by men standing together is drawn once, and no callout over another)
-   for(const c of callouts){if(offFloor(c))continue;const[sx,sy0]=toS(c.x,c.y,30),k=c.t/(c.dur||1.7),size=c.small?9:11;
-    if(said.some(q=>q.text===c.text&&Math.abs(q.x-sx)<90&&Math.abs(q.y-sy0)<40))continue;said.push({text:c.text,x:sx,y:sy0});
-    ox.font=`${c.small?600:700} ${size}px ${HUDFONT}`;const sy=lblPlace(sx,sy0-k*16,ox.measureText(c.text).width+6,size+3,-1,6);
-    ox.globalAlpha=(c.small?.85:1)*(1-Math.max(0,k-.6)/.4);label(c.text,sx,sy,c.col,size,c.small?600:700);ox.globalAlpha=1;}}
+  // the callouts (combat.js's callout, chatter.js's talk, the hostiles' shouts): not drawn since v139 (Bryan, after Version 177:
+  // "there is too much text everywhere on the screen"; the cut put to him: the words over men when they talk, the voices stay, and
+  // the words over ours saying what they're doing, their cards say it). They're still kept in `callouts` (what's said aloud goes
+  // by them) and the speech bubble of a man who can't do an order is still drawn (drawBubbles): it answers the player's own tap
   drawBubbles();
   if(ptr&&ptr.kind==='lasso'&&ptr.loop.length>1){   // lasso loop, closed back to its start
     ox.beginPath();ox.moveTo(...ptr.loop[0]);for(const p of ptr.loop)ox.lineTo(...p);ox.closePath();
