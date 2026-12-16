@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Beachhead</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" data-mode="menu">
+  <div class="bar">
+    <div class="title">Beachhead<small id="modeLabel">Normandy · 1944</small></div>
+    <div class="meter" id="supplyBox" title="Supply: spend it on troops and support. It comes in steadily."><small>Supply</small><b id="supply">0</b><i><span id="supplyFill"></span></i></div>
+    <span class="chip" id="clock" title="Time left">7:00</span>
+    <button id="sndBtn" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="mute" d="M16 9l6 6M22 9l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button id="speedBtn" aria-label="Game speed">1×</button>
+    <button id="pauseBtn" aria-label="Pause">Pause</button>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <canvas id="ov"></canvas>
+    <div id="nogl" hidden>Beachhead needs WebGL, which this browser has turned off.</div>
+    <div id="hqBox"><small>Command bunker</small><i><span id="hqFill"></span></i><b id="hqPct">100%</b></div>
+    <div id="banner"></div>
+    <div class="camBtns"><button id="frontBtn">Front</button><button id="beachBtn">Beach</button></div>
+    <div id="sel" hidden>
+      <div class="sel-head"><b id="selName"></b><span id="selState"></span><button id="selX" aria-label="Deselect">×</button></div>
+      <div class="sel-men" id="selMen"></div>
+      <div class="sel-act"><button data-o="advance">Advance</button><button data-o="hold">Hold</button><button data-o="retreat">Fall back</button></div>
+    </div>
+    <div id="pauseVeil" hidden><b>Paused</b><span>Tap to resume</span></div>
+  </div>
+  <div class="panel">
+    <div class="hint" id="hint"></div>
+    <div class="lanes" id="lanes" role="group" aria-label="Landing lane">
+      <span>Land on</span><button data-l="0">West</button><button data-l="1">Center</button><button data-l="2">East</button>
+    </div>
+    <div class="cards" id="cards"></div>
+  </div>
+</div>
+
+<div class="overlay" id="menu">
+  <div class="card-box">
+    <div class="eyebrow">Normandy · June 1944</div>
+    <h1>Beachhead</h1>
+    <p>Land your men on the beach, get them through the wire and the guns, and blow the command bunker before seven minutes are up. Then build a strongpoint of your own and see if it holds.</p>
+    <div class="menu-btns">
+      <button class="go" id="assaultBtn"><b>Assault</b><small>Strongpoint Seven</small></button>
+      <button id="fortBtn"><b>Fortify</b><small>Build your own strongpoint</small></button>
+      <button id="defendBtn"><b>Defend</b><small>Your strongpoint</small></button>
+      <button id="raidBtn"><b>Raid</b><small>Your strongpoint</small></button>
+    </div>
+    <p class="best" id="bestNote"></p>
+    <details class="controls"><summary>How to play</summary>
+      <ul>
+        <li><b>Supply</b> comes in all the time. Pick a lane (West, Center, East), then tap a card to land that unit there.</li>
+        <li>Your men <b>advance on their own</b>, by pairs from cover to cover, and fight whatever is in their lane. They stop short of what they can't hurt.</li>
+        <li><b>Pin, then move.</b> MG teams and massed rifle fire pin defenders: pinned men and bunkers shoot less and miss more. Rifle squads close in on pinned targets and throw grenades.</li>
+        <li><b>Trenches</b> are hard to hit from the front. Fire down their length from the side, or get close.</li>
+        <li><b>Concrete</b> only breaks to explosives: bazookas, tanks, engineers' satchel charges, mortars and the barrage. Engineers also cut wire and lift mines.</li>
+        <li><b>Command a squad:</b> tap one of its men. Tap the ground to send it there, an enemy to make it the target. Advance, Hold and Fall back are in its box.</li>
+        <li><b>Smoke</b> blinds both sides. <b>Barrage</b> drops nine heavy shells: keep your men out of it.</li>
+        <li>Drag to pan, pinch or scroll to zoom. Space pauses, 1–3 pick a lane.</li>
+        <li><b>Fortify</b>: spend the budget on bunkers, nests, trenches, guns, wire and mines. <b>Defend</b> has the computer attack it; <b>Raid</b> lets you try.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<div class="overlay" id="end" hidden>
+  <div class="card-box">
+    <div class="eyebrow" id="endEyebrow">After-action report</div>
+    <h1 id="endTitle"></h1>
+    <div id="endStars"></div>
+    <p id="endText"></p>
+    <div class="rows" id="endRows"></div>
+    <div class="rows men" id="endMen"></div>
+    <div class="menu-btns end-btns">
+      <button class="go" id="againBtn">Try again</button>
+      <button id="endFortBtn">Fortify</button>
+      <button id="menuBtn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/overlay.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
