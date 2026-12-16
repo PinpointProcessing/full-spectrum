@@ -59,6 +59,10 @@ function frameZoom(w,h,tl=0){
   const vf=camera.fov*Math.PI/360,hf=Math.atan(Math.tan(vf)*camera.aspect),p=Math.max(PITCH_MIN,PITCH1-tl);
   return clamp(dist0/Math.max(w/2/Math.tan(hf),h/2*Math.sin(p)/Math.tan(vf)),1,MAXZ);
 }
+// a region of a map, for what's merged or instanced a region so that the camera and the shadow pass can skip the one out of
+// their sight (meshObjs, since v140): west or east of x 1000, the big map's old edge. Two and no more: every region is a draw
+// call a surface in each pass, and with six of them the warehouse's view cost 19 more calls to save 20k triangles
+const mapReg=(x,z)=>x<1000?'w':'e';
 function clampCam(){
   // Bryan: the view may go past the map's edge; the centre stays within CAM_OVER of the area that's open
   const over=MAPID==='in'?40:MAPID==='tun'?70:MAPID==='l4'?60:MAPID==='hq'&&HQ&&HQ.floors?80:CAM_OVER;   // inside, the view stays on the floor you're looking at
@@ -147,6 +151,34 @@ function tapTarget(sx,sy){
   let x=hx,y=hz;for(let i=0;i<80&&rectDist(x,y,o)<11;i++){x+=nx;y+=nz;}
   return{x,y,obj:o,face:best.ax===1?'T':best.ax===0?(best.sg<0?'W':'E'):best.sg<0?'N':'S',hx,hy:hz};
 }
+// the moon's shadow box fitted to the ground in the picture (since v140; the big map's only). It was a square 62 m each way round
+// the view's centre whatever the view: two thirds of a frame's draw calls were the shadow pass, most of them things nowhere near
+// the picture (looking at the warehouse it drew the container yard's 64 meshes, and on the wider Depot 9 the power station's
+// transformers 86 m off in a corner of the square). Now the box is the bounds, in the moon's own frame, of the ground the picture
+// shows: rays through a few points of the screen to the ground, none taken further than SHB.max from the view's centre (the old
+// reach: beyond it there were no shadows before either; a ray into the sky counts as that far along its heading), SHB.pad round
+// them for tall things standing just outside. Whatever throws a shadow into the picture lies on a ray of moonlight into it, so it
+// is in the same box. Each side moves out as soon as it's needed and back in only once it's SHB.slack too far out, in steps of
+// SHB.q, so a pinch doesn't make the shadows crawl every frame; the blur keeps its width on the ground (its radius is in texels).
+const SHB={max:620,pad:95,q:40,slack:70,box:null,sx:null,sy:null,sz:null,o:null,d:null};
+function shadowBox(){
+  if(!moon||!moon.castShadow||MAPID!=='out')return;
+  if(!SHB.sx){SHB.sx=new T.Vector3();SHB.sy=new T.Vector3();SHB.sz=new T.Vector3();SHB.o=new T.Vector3();SHB.d=new T.Vector3();}
+  const X=SHB.sx,Y=SHB.sy,Z=SHB.sz,O=SHB.o,D=SHB.d;
+  Z.set(NIGHT.mx,NIGHT.my,NIGHT.mz).normalize();X.set(0,1,0).cross(Z).normalize();Y.copy(Z).cross(X);   // (the moon's frame as three's lookAt makes its shadow camera: z to the moon, x across, y up its picture)
+  O.setFromMatrixPosition(camera.matrixWorld);
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(let i=0;i<5;i++)for(let j=0;j<3;j++){
+    D.set(i/2-1,1-j,.5).unproject(camera).sub(O).normalize();
+    let dx,dz;if(D.y>-1e-4){const h=Math.hypot(D.x,D.z)||1;dx=D.x/h*SHB.max;dz=D.z/h*SHB.max;}
+    else{const t=-O.y/D.y;dx=O.x+D.x*t-camT.x;dz=O.z+D.z*t-camT.z;const d=Math.hypot(dx,dz);if(d>SHB.max){dx*=SHB.max/d;dz*=SHB.max/d;}}
+    const lx=dx*X.x+dz*X.z,ly=dx*Y.x+dz*Y.z;if(lx<x0)x0=lx;if(lx>x1)x1=lx;if(ly<y0)y0=ly;if(ly>y1)y1=ly;}
+  const want=[-(x0-SHB.pad),x1+SHB.pad,-(y0-SHB.pad),y1+SHB.pad],B=SHB.box||(SHB.box=[SHB.max,SHB.max,SHB.max,SHB.max]);let moved=!SHB.set;   // (how far out each side is wanted and is: left, right, bottom, top)
+  for(let i=0;i<4;i++){const w=clamp(Math.ceil(want[i]/SHB.q)*SHB.q,SHB.q,SHB.max);if(w>B[i]||w<B[i]-SHB.slack){B[i]=w;moved=true;}}
+  if(!moved)return;SHB.set=true;
+  const c=moon.shadow.camera;c.left=-B[0];c.right=B[1];c.bottom=-B[2];c.top=B[3];c.updateProjectionMatrix();
+  moon.shadow.radius=Math.min(6,NIGHT.soft*4*SHB.max/(B[0]+B[1]+B[2]+B[3]));
+}
 function fitDist(){
   const sz=zoom,sy=yaw,stl=tilt,st={x:camT.x,z:camT.z},sh=camShift;zoom=1;yaw=0;tilt=0;camT={x:FIT.w/2,z:FIT.h/2};camShift=0;   // (no shifted picture while the map is fitted: it fitted wrong)
   let lo=200,hi=9000;
@@ -227,7 +259,7 @@ function drawGround(){
    M.fillStyle='rgba(214,220,226,.82)';M.fillRect(R_.x0,R_.y0+5,W,2);M.fillRect(R_.x0,R_.y1-7,W,2);
    for(let x=40;x<W-40;x+=40)M.fillRect(x,cy-1.2,22,2.4);
    for(const x0 of[10,W-36])for(let k=0;k<6;k++)M.fillRect(x0,R_.y0+14+k*18,26,9);}
-  g.fillStyle='rgba(0,0,0,.14)';g.fillRect(CONT_ZONE.x0,CONT_ZONE.y0,CONT_ZONE.x1-CONT_ZONE.x0,CONT_ZONE.y1-CONT_ZONE.y0);
+  g.fillStyle='rgba(0,0,0,.14)';g.fillRect(CONT_ZONE.x0,CONT_ZONE.y0,(DEPOT?CONT_X.x1:CONT_ZONE.x1)-CONT_ZONE.x0,CONT_ZONE.y1-CONT_ZONE.y0);
   // the data center: tiled floor inside, a painted apron and hazard stripes in front of the doors
   if(!DEPOT){  g.fillStyle='#5e6266';g.fillRect(DC.x+10,DC.y+10,DC.w-20,DC.h-20);q.fillStyle='rgb(150,150,150)';q.fillRect(DC.x+10,DC.y+10,DC.w-20,DC.h-20);
   g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=1;for(let x=DC.x+10;x<DC.x+DC.w-10;x+=20){g.beginPath();g.moveTo(x+.5,DC.y+10);g.lineTo(x+.5,DC.y+DC.h-10);g.stroke();}
@@ -248,6 +280,7 @@ function drawGround(){
   g.lineWidth=5;g.strokeStyle='#8a8b86';g.beginPath();g.arc(FORT.cx,FORT.cy,FORT.r1+2.5,0,TAU);g.stroke();
   g.lineWidth=2;g.setLineDash([8,8]);g.strokeStyle='rgba(228,182,40,.85)';g.beginPath();g.arc(FORT.cx,FORT.cy,FORT.r1+6,0,TAU);g.stroke();g.setLineDash([]);}
   if(typeof depotPaint==='function')depotPaint(g,q,M);   // (Depot 9's floors, the platform and the rails: depot.js)
+  if(DEPOT&&typeof sitePaint==='function')sitePaint(g,q,M,avoid);   // (v140: the power station's pad and the tower's compound, the east gate: sites.js)
   PAVE.wear(g,M,1405);   // (the paint, chipped and broken, laid down: since v134)
   groundAO(g,objs,GS);   // (soft contact shadows round everything: post.js; a hard dark rectangle 3 units out until v129)
   // alpha: the moat is cut out of the ground so you look down into it
@@ -371,7 +404,12 @@ const lamps=[   // (front: the data center's front, dark once Level 2's power is
   {x:245,y:-424,h:24,c:0xffb878,i:2.6,d:260,front:1,lgK:.8},          // the data center's doors
   {x:916,y:-560,h:44,c:0xffb878,i:2.2,d:280,pole:1},   // the drawbridge
 ];
-let hemi,muzzle=[],boomL,jeepLight=null,moon,dinghy,tunnelRoof=null,meshObjs=null,SKY=null;const BEYOND_E=[];const FLOOD_HEADS=[];   // (the floodlights' lamp material: darkFront)   // (meshObjs: set by buildWorld)
+if(DEPOT)lamps.push(   // (v140) the east half: the power station's floodlights and door lamps, the east containers, the east gate, the tower's compound
+  {x:1076,y:316,h:32,c:0xffb878,i:2.3,d:260,pole:1,lgK:.8},{x:1494,y:316,h:32,c:0xffb878,i:2.3,d:260,pole:1,lgK:.8},{x:1076,y:814,h:32,c:0xffb878,i:2.3,d:260,pole:1,lgK:.8},{x:1494,y:814,h:32,c:0xffb878,i:2.3,d:260,pole:1,lgK:.8},
+  {x:1136,y:500,h:30,c:0xffb878,i:2.6,d:260,pole:1},{x:1280,y:616,h:30,c:0xffb878,i:2.4,d:260,pole:1,lgK:.8},{x:1460,y:538,h:20,c:0xffb878,i:1.8,d:170,lgK:.8},{x:1240,y:646,h:20,c:0xffb878,i:1.8,d:170,lgK:.8},
+  {x:1265,y:-192,h:40,c:0xffb878,i:2.2,d:280,pole:1},{x:1000,y:160,h:40,c:0xffa860,i:2.4,d:280,pole:1},{x:1424,y:-196,h:30,c:0xffa860,i:2.4,d:240,pole:1},
+  {x:1272,y:-410,h:30,c:0xffa860,i:2.4,d:240,pole:1},{x:1245,y:-600,h:20,c:0xffb878,i:1.8,d:170,lgK:.8},{x:1476,y:-462,h:36,c:0xffb878,i:2.2,d:260,pole:1},{x:830,y:-448,h:40,c:0xffb878,i:2.2,d:280,pole:1});
+let hemi,muzzle=[],boomL,jeepLight=null,moon,dinghy,tunnelRoof=null,meshObjs=null,SKY=null;const tunnelRoofs=[];const BEYOND_E=[];const FLOOD_HEADS=[];   // (the floodlights' lamp material: darkFront)   // (meshObjs: set by buildWorld)
 // Every light costs every pixel on screen (a phone feels it), so the street lamps share LAMP_POOL lights: each frame the lamps
 // nearest the middle of the view get them, the one at the edge of the set fading so nothing pops (lampLights in render)
 const LAMP_POOL=6,LAMP_K=1;let lampPool=[];   // (LAMP_K: a trim for the outdoor lamps. What burnt white under them until v129 was the things, whose colours were three times too light; with those put right the lamps keep their strength)   // (the interior has its own pool and lights: interior.js swaps these)
@@ -410,10 +448,12 @@ function buildWorld(){
      list.forEach(([x,y],i)=>{o.position.set(x,.8,y);o.updateMatrix();m.setMatrixAt(i,o.matrix);});scene.add(m);};
    mk(0xcfe2ff,pts.filter(p=>!p[2]));mk(0xffb347,pts.filter(p=>p[2]));}
   // the ground beyond the map: four strips round it (not one big plane under it, so the moat stays bottomless)
-  if(typeof edgeWood==='function')edgeWood(scene,{x0:0,y0:TOP,x1:W,y1:H},['n','w','e'],4303,{strips:false,per:2300,skip:(x,z)=>(z>-360&&z<-190)||(z>52&&z<152)});   // (a pine wood beyond the fences, clear of the road's and the canal's ends: terrain.js)
+  if(typeof edgeWood==='function')edgeWood(scene,{x0:0,y0:TOP,x1:W,y1:H},['n','w','e'],4303,{strips:false,per:2300,lots:true,skip:(x,z)=>(z>-360&&z<-190)||(z>52&&z<152)||(DEPOT&&x>W&&z>-778&&z<-704)});   // (a pine wood beyond the fences, clear of the road's and the canal's ends: terrain.js)
   {const vm=()=>typeof vergeMat==='function'?vergeMat():new T.MeshStandardMaterial({color:0x0e1812,roughness:1}),om=vm(),E=2500;BEYOND_E.length=0;   // (the verge's grass: post.js's vergeMat, since v133)
    for(const[x0,z0,x1,z1]of[[-E,TOP-E,W,TOP],[W,TOP-E,W+E,TOP],[-E,H,W+E,H+E],[-E,TOP,0,H],[W,TOP,W+E,H]]){const cut=x0>=W||z1<=TOP,m=new T.Mesh(new T.PlaneGeometry(x1-x0,z1-z0),cut?vm():om);m.rotation.x=-Math.PI/2;m.position.set((x0+x1)/2,-.3,(z0+z1)/2);scene.add(m);
-     if(cut){m.userData.box=[x0,z0,x1,z1];BEYOND_E.push(m);}}}   // (the two east of the map and the one north of it: road.js cuts the lake and the sea out of them once the road east is open, beyondCut; they covered its water till v113, the north one since v115)
+     if(cut){m.userData.box=[x0,z0,x1,z1];BEYOND_E.push(m);}}
+   if(DEPOT){const far=900,strip=(z0,z1,col,ro)=>{const m=new T.Mesh(new T.PlaneGeometry(far,z1-z0),new T.MeshStandardMaterial({color:col,roughness:ro}));m.rotation.x=-Math.PI/2;m.position.set(W+far/2,-.2,(z0+z1)/2);m.receiveShadow=true;scene.add(m);};   // (v140) the runway road out through the east gate and the rails' ballast, on past the map's edge into the wood
+    strip(ROAD.y0,ROAD.y1,0x0b0c0e,.7);strip(-756,-722,0x0f0d0b,1);}}   // (the two east of the map and the one north of it: road.js cuts the lake and the sea out of them once the road east is open, beyondCut; they covered its water till v113, the north one since v115)
   // the sky (since v115): a dome round the camera, dark overhead with a little light low down, so the horizon shows at night where
   // the far water (road.js's, fading into that light) meets it; render keeps it on the camera and lights it with the lightning
   {const tex=canvasTex(8,1024,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);
@@ -438,11 +478,11 @@ function buildWorld(){
     B.box('m','#191c20',40,.12,L,bx,2.06,z0+L/2,{ao:false,top:1});for(const s of[-1,1])B.box('m','#b9bfc6',1.2,.1,L,bx+s*17.6,2.14,z0+L/2,{ao:false,top:1});
     for(let z=z0+3;z<z0+L-8;z+=19)B.box('m','#c29a28',1.5,.1,10,bx,2.14,z+5,{ao:false,top:1});B.flush(scene);}
    addMesh(new T.BoxGeometry(bw+8,8,6),conc,(MAINBR.x0+MAINBR.x1)/2,-3,(CANAL.y0+CANAL.y1)/2);
-   {const tw=TUNNEL.x1-TUNNEL.x0,tl=TUNNEL.y1-TUNNEL.y0,tx=(TUNNEL.x0+TUNNEL.x1)/2,tz=(TUNNEL.y0+TUNNEL.y1)/2,R=tw/2-.5,cy=R-3.5;   // a crawl-sized pipe, half sunk
+   for(const TUNNEL of PIPES){const tw=TUNNEL.x1-TUNNEL.x0,tl=TUNNEL.y1-TUNNEL.y0,tx=(TUNNEL.x0+TUNNEL.x1)/2,tz=(TUNNEL.y0+TUNNEL.y1)/2,R=tw/2-.5,cy=R-3.5;   // a crawl-sized pipe, half sunk (one for each: the west's, and since v140 the east's)
     const tc=new T.MeshStandardMaterial({color:0x2a2d31,roughness:.95}),dark=new T.MeshBasicMaterial({color:0x050607});
     addMesh(new T.BoxGeometry(tw-3,.5,tl),new T.MeshStandardMaterial({color:0x26282a,roughness:.9}),tx,.3,tz);         // the wet floor inside
     const pipe=new T.Mesh(new T.CylinderGeometry(R,R,tl,20,1,true),new T.MeshStandardMaterial({color:0x282b2f,roughness:.95,side:T.DoubleSide,transparent:true,opacity:1}));
-    pipe.rotation.x=Math.PI/2;pipe.position.set(tx,cy,tz);pipe.castShadow=pipe.receiveShadow=true;scene.add(pipe);tunnelRoof=pipe;
+    pipe.rotation.x=Math.PI/2;pipe.position.set(tx,cy,tz);pipe.castShadow=pipe.receiveShadow=true;scene.add(pipe);if(!tunnelRoof)tunnelRoof=pipe;tunnelRoofs.push({m:pipe,x0:TUNNEL.x0,x1:TUNNEL.x1});
     for(let k=1;k<5;k++){const ring=new T.Mesh(new T.TorusGeometry(R+.4,.7,6,20),tc);ring.position.set(tx,cy,TUNNEL.y0+tl*k/5);scene.add(ring);}   // the joints between pipe sections
     for(const z of[TUNNEL.y0,TUNNEL.y1]){   // the mouths: a low concrete headwall round a dark opening
       const out=z===TUNNEL.y0?-1:1;
@@ -451,7 +491,12 @@ function buildWorld(){
     }}
    const rw=RAILBR.x1-RAILBR.x0,steel=new T.MeshStandardMaterial({color:0x3d3a36,roughness:.7,metalness:.5});
    for(let k=0;k<6;k++){if(k===2)continue;const z=CANAL.y0-4+k*(cw2+8)/6;const m=addMesh(new T.BoxGeometry(rw,2,(cw2+8)/6-2),steel,(RAILBR.x0+RAILBR.x1)/2,1+(k===3?-1.2:0),z+(cw2+8)/12);m.rotation.z=k===3?.12:0;}
-   for(const x of[RAILBR.x0+8,RAILBR.x1-8])addMesh(new T.BoxGeometry(1.4,1.4,cw2+8),rail,x,2.6,(CANAL.y0+CANAL.y1)/2);}
+   for(const x of[RAILBR.x0+8,RAILBR.x1-8])addMesh(new T.BoxGeometry(1.4,1.4,cw2+8),rail,x,2.6,(CANAL.y0+CANAL.y1)/2);
+   if(DEPOT){const B=propBatch(),bx=(PLANKBR.x0+PLANKBR.x1)/2,bw=PLANKBR.x1-PLANKBR.x0,z0=CANAL.y0-6,L=cw2+12;   // (v140) the footbridge by the power station: boards on two beams, trestles down into the water, no rails
+    for(const sx of[-1,1])B.box('m','#3a2c1e',2.6,2.4,L,bx+sx*(bw/2-6),.3,z0+L/2,{ao:false});
+    for(let z=z0+.4,i=0;z<z0+L-3;z+=3.5,i++)B.box('m',i%3?'#5a452e':'#48371f',bw-3+(i*7)%3,.7,3.1,bx+((i*5)%3-1)*.5,1.85,z+1.6,{ao:false,top:1,ry:((i*11)%5-2)*.006});
+    for(const z of[z0+L*.3,z0+L*.7])for(const sx of[-1,1])B.box('m','#2e2318',2.2,8,2.2,bx+sx*(bw/2-6),-3,z,{ao:false});
+    B.flush(scene);}}
 
   const wallMat=new T.MeshStandardMaterial({color:new T.Color(WALL_COL.cap).convertSRGBToLinear(),roughness:.74,metalness:.03});   // (the walls themselves are props.js's since v129; this is the roll door's housing, the coping's grey since v134: it faces up into the moon, and in the cladding's pale paint it was a white bar over the door)
   const concrete=new T.MeshStandardMaterial({color:0x2e3135,roughness:.75});
@@ -459,10 +504,14 @@ function buildWorld(){
   for(const m of[wallMat,concrete,darkMetal])weather(m);   // (wear: post.js, since v133)
   // every map object by its kind, into the current scene (a function so Level 1's own map can use it: level1.js)
   meshObjs=list=>{
-  const bagList=[],LOW=propBatch();   // (LOW: every crate, pallet, drum and barrier of this map in one mesh a surface: props.js, since v129)
+  // (LOW: every crate, pallet, drum and barrier in one mesh a surface, props.js, since v129; since v140 one such lot a region of the
+  //  map, mapReg, and the sandbags an instanced mesh a region too, so the camera and the moon's shadow pass skip the regions they
+  //  can't see: as one lot a map the wider Depot 9 drew its east half's props and bags from the dock, and its west half's from the station)
+  const bagList=[],LOWS={};
   for(const o of list){
     meshOwner=o;o.meshes=null;   // (see-through cover: seeThrough)
     const cx=o.x+o.w/2,cz=o.y+o.h/2,hz=o.w>=o.h,len=hz?o.w:o.h,th=hz?o.h:o.w,ry=hz?0:Math.PI/2;
+    const rk=mapReg(cx,cz),LOW=LOWS[rk]||(LOWS[rk]=propBatch());
     const own=(fn,mats)=>{const B=propBatch();fn(B);for(const m of B.flush(scene,mats))(o.meshes=o.meshes||[]).push(m);};   // a prop with meshes of its own (it fades, or burns)
     if(o.kind==='container'){
       // (its colour as paint, since v129: taken as light it came out pastel, and near white under a torch. Since v134 the paint
@@ -664,15 +713,20 @@ function buildWorld(){
     }else if(typeof depotMesh==='function')depotMesh(o,cx,cz,len,th,ry,hz);   // (Depot 9's kinds: depot.js)
   }
   meshOwner=null;
-  LOW.flush(scene);
+  for(const k in LOWS)LOWS[k].flush(scene);
   // sandbags as one instanced mesh (since v129 a stuffed bag's shape in burlap's colours, each a little askew: props.js; they
   // were pale flattened balls)
   if(!bagList.length)return;
   const bagMat=weather(new T.MeshStandardMaterial({color:0xffffff,roughness:.96}),{s:1/22,sat:.5});   // (burlap's weave and the damp in it: post.js's weather)
-  const bags=new T.InstancedMesh(sandbagGeo(),bagMat,bagList.length);
-  const m4=new T.Matrix4(),q=new T.Quaternion(),e3=new T.Euler(),pv=new T.Vector3(),sv=new T.Vector3(),col=new T.Color(),br=rng(21);
-  bagList.forEach((b,i)=>{pv.set(b.x+(br()-.5)*.7,b.y,b.z+(br()-.5)*.7);e3.set((br()-.5)*.08,(b.hz?0:Math.PI/2)+(br()-.5)*.2,(br()-.5)*.08);q.setFromEuler(e3);sv.set(b.L,1.75+br()*.25,b.D);m4.compose(pv,q,sv);bags.setMatrixAt(i,m4);bags.setColorAt(i,sandbagCol(col,br));});
-  bags.castShadow=bags.receiveShadow=true;scene.add(bags);
+  const m4=new T.Matrix4(),q=new T.Quaternion(),e3=new T.Euler(),pv=new T.Vector3(),sv=new T.Vector3(),col=new T.Color(),br=rng(21),G0=sandbagGeo(),BY={};
+  // (each bag's place and colour in the list's order, as before, so no bag changed; then into its region's mesh)
+  bagList.forEach(b=>{pv.set(b.x+(br()-.5)*.7,b.y,b.z+(br()-.5)*.7);e3.set((br()-.5)*.08,(b.hz?0:Math.PI/2)+(br()-.5)*.2,(br()-.5)*.08);q.setFromEuler(e3);sv.set(b.L,1.75+br()*.25,b.D);m4.compose(pv,q,sv);
+    const k=mapReg(b.x,b.z);(BY[k]=BY[k]||[]).push({m:m4.clone(),c:sandbagCol(col,br).clone(),b});});
+  for(const k in BY){const L=BY[k],g=G0.clone(),bags=new T.InstancedMesh(g,bagMat,L.length);let cx=0,cy=0,cz=0,rr=0;
+    L.forEach((e,i)=>{bags.setMatrixAt(i,e.m);bags.setColorAt(i,e.c);cx+=e.b.x;cy+=e.b.y;cz+=e.b.z;});cx/=L.length;cy/=L.length;cz/=L.length;
+    for(const e of L)rr=Math.max(rr,Math.hypot(e.b.x-cx,e.b.y-cy,e.b.z-cz)+Math.max(e.b.L,e.b.D)*1.6+2);
+    g.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,cz),rr);bags.frustumCulled=true;   // (an InstancedMesh is never culled by itself: a sphere round this region's own bags)
+    bags.castShadow=bags.receiveShadow=true;scene.add(bags);}
   };
   buildPillbox();buildOurBoxes();
   meshObjs(objs);
@@ -718,8 +772,9 @@ function buildWorld(){
   for(let k=0;k<2;k++){const m=new T.PointLight(0xffcf8a,0,95,2);scene.add(m);muzzle.push(m);}
   boomL=new T.PointLight(0xffa050,0,280,1.6);scene.add(boomL);
   if(typeof lgGrid==='function'){for(const L of LG_EMERG.out)lgEmergHead(L,scene);if(typeof lgEmergGlow==='function')lgEmergGlow(LG_EMERG.out,scene);   // the lamps' light baked, with the battery lights over the depot's and the warehouse's doors that come on when the power's cut (depDark)
-    const G=lgGrid(scene,'out',{x0:0,y0:TOP,x1:W,y1:H},objs,lamps.concat(LG_EMERG.out),4,{moon,hemi});if(G){lgPrep(G,LG_EMERG.out);lgPrewarm(scene);}}   // (both states made now: Depot 9 is always played with its power cut, depot.js's depDark, and until the second round that state was baked as the mission started)
+    const G=lgGrid(scene,'out',{x0:0,y0:TOP,x1:W,y1:H},objs,lamps.concat(LG_EMERG.out),4,{moon,hemi});if(G){lgPrep(G,LG_EMERG.out);lgPrewarm(scene);}}   // (both states made now: Depot 9's power goes off when the squad shuts the station's panel down, sites.js's pwrCut through depot.js's depDark, and comes back if their repair team gets there; until v139 it was always played dark, and until the second round that state was baked as the mission started)
   // (no jeep headlights while the jeep is out: every light, even switched off, costs every pixel)
+  if(DEPOT&&typeof siteBuild==='function')siteBuild();   // (v140: the power line's pylons, the mast's searchlight: sites.js)
 }
 
 /* soldiers: built and animated in figure.js (Bryan's stylized squad) */
@@ -917,10 +972,10 @@ function render(rdt,now){
   if(shakeK>.002){const a=shakeK*4;camera.position.x+=(Math.random()-.5)*a;camera.position.y+=(Math.random()-.5)*a*.6;camera.position.z+=(Math.random()-.5)*a;camera.updateMatrixWorld();shakeK=Math.max(0,shakeK-rdt*3);}
   if(typeof camvFrame==='function')camvFrame();   // (a close view's sky and team rings, camview.js)
   if(SKY&&SKY.parent===scene){SKY.position.copy(camera.position);SKY.material.color.setScalar(1+storm*2.2);}   // (the sky round the camera, the horizon at eye level; brighter in a flash)
-  if(tunnelRoof){const m=tunnelRoof.material,inside=players.some(p=>alive(p)&&hideAt(p.x,p.y));m.opacity+=((inside?.22:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in the sewer pipe
+  for(const R of tunnelRoofs){const m=R.m.material,inside=players.some(p=>alive(p)&&p.x>=R.x0&&p.x<=R.x1&&hideAt(p.x,p.y));m.opacity+=((inside?.22:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in a sewer pipe (each pipe by itself since v140)
   for(const{roof,b}of ourRoofs){const m=roof.material,inside=players.some(p=>alive(p)&&p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1);m.opacity+=((inside?.15:1)-m.opacity)*Math.min(1,rdt*8);m.depthWrite=m.opacity>.95;}   // see your men in our pillboxes
   if(dinghy){dinghy.rotation.z=reduced?0:Math.sin(now*1.7)*.035;dinghy.rotation.x=reduced?0:Math.sin(now*1.1)*.02;}   // bobbing on the water
-  if(moon){moon.position.set(camT.x+NIGHT.mx,NIGHT.my,camT.z+NIGHT.mz);moon.target.position.set(camT.x,0,camT.z);}   // the shadow box follows the view: the map is bigger than one shadow map (no moon indoors)
+  if(moon){moon.position.set(camT.x+NIGHT.mx,NIGHT.my,camT.z+NIGHT.mz);moon.target.position.set(camT.x,0,camT.z);shadowBox();}   // the shadow box follows the view: the map is bigger than one shadow map (no moon indoors); its size by what's in the picture, since v140
   lampLights(now);if(!reduced&&now>0)WATER_U.uT.value=now;if(typeof mistFrame==='function'){mistFrame(now);wearFrame();}   // (the water's ripple drifts: post.js)
   hemi.intensity=(hemi.userData.base??.24)+storm*1.6+(MAPID==='in'?Math.max(0,2.2-zoom)*.16:MAPID==='tun'?Math.max(0,2.2-zoom)*.05:l4In()?Math.max(0,2.2-zoom)*(curFloor==='PL'?.1:.07):0);   // inside: more ambient light zoomed out, where the pooled lamps can't reach every room (the tunnel only a little: pitch black, road.js)
   const fl=flashes.slice(-2);

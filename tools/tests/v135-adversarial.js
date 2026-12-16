@@ -5,25 +5,29 @@
 // and on top of that: every ghost on ground a man can stand on with a way to it, nobody the far side of a wall or fence from where
 // the finger is, one man on open ground right on the finger, nothing shown when they could have gone. Seeded: the same run twice.
 //   node tools/tests/v135-adversarial.js [port] [outdir]      N= taps a map and page (500), MAPS=, PAGES=, SEED=
+//   CASES=file.json (since v140): the taps of an earlier run's bad.json or taps.json made again, each on its own map and page
+//   (the camera, the pixel, the men and the threat as recorded; what's under the finger worked out afresh), on this tree or another
 const {chromium}=require('playwright');const fs=require('fs'),path=require('path');
 const HARNESS=process.env.HARNESS||path.resolve(__dirname,'harness.js');
 const {serve,open}=require(HARNESS);const {boot,SIZE}=require('./v135-place.js');
 const PORT=+process.argv[2]||9766,OUT=process.argv[3]||process.env.OUT,ROOT=process.env.REPO||path.resolve(__dirname,'../..');if(OUT)fs.mkdirSync(OUT,{recursive:true});
-const N=+process.env.N||500,MAPS=(process.env.MAPS||'l1,l2,l3').split(','),PAGES=(process.env.PAGES||'phone,wide').split(','),SEED=+process.env.SEED||1;
+const CASES=process.env.CASES?JSON.parse(fs.readFileSync(process.env.CASES,'utf8')):null;
+const N=+process.env.N||500,MAPS=CASES?[...new Set(CASES.map(c=>c.map))]:(process.env.MAPS||'l1,l2,l3').split(','),PAGES=CASES?[...new Set(CASES.map(c=>c.page))]:(process.env.PAGES||'phone,wide').split(','),SEED=+process.env.SEED||1;
 let fails=0;const ok=(c,m,x)=>{console.log((c?'ok   ':'FAIL ')+m+(x!==undefined?'  '+JSON.stringify(x):''));if(!c)fails++;};
 // in the page: a random case, the pixel, and what the eye sees there
 function ADV(){
-  PL.advMake=(i,seed,map,page)=>{PL.seed(seed+i*7919);const{rnd,pick,homeSq,mkThreat,TH,SKIP,alongOf,sideLen,reach}=PL;
-    const n=pick([1,2,4]);let C=null;for(let k=0;k<60&&!C;k++){const p={x:VB.x0+20+rnd()*(VB.x1-VB.x0-40),y:VB.z0+20+rnd()*(VB.z1-VB.z0-40)};if(isFree(p.x,p.y,8)&&findPath(PL.home[0][0],PL.home[0][1],p.x,p.y))C=p;}
+  PL.advMake=(i,seed,map,page,F)=>{PL.seed(seed+i*7919);const{rnd,pick,homeSq,mkThreat,TH,SKIP,alongOf,sideLen,reach}=PL;
+    const n=F?F.n:pick([1,2,4]);let C=F?{x:F.cam[0],y:F.cam[1]}:null;for(let k=0;k<60&&!C;k++){const p={x:VB.x0+20+rnd()*(VB.x1-VB.x0-40),y:VB.z0+20+rnd()*(VB.z1-VB.z0-40)};if(isFree(p.x,p.y,8)&&findPath(PL.home[0][0],PL.home[0][1],p.x,p.y))C=p;}
     if(!C)return{why:'nocentre'};
-    const sq=homeSq();
-    if(rnd()<.6){   // the picked men somewhere near the view's middle, 1.2 m or more apart, with a way to it
+    const sq=F?F.sq.map(q=>q.slice()):homeSq();
+    if(!F&&rnd()<.6){   // the picked men somewhere near the view's middle, 1.2 m or more apart, with a way to it
       const pts=[];for(let k=0;k<200&&pts.length<n;k++){const a=rnd()*Math.PI*2,d=40+rnd()*200,p={x:C.x+Math.cos(a)*d,y:C.y+Math.sin(a)*d};if(isFree(p.x,p.y,8)&&pts.every(q=>hyp(q.x-p.x,q.y-p.y)>=14)&&findPath(p.x,p.y,C.x,C.y))pts.push(p);}
       if(pts.length===n)pts.forEach((p,k)=>{sq[k]=[+p.x.toFixed(1),+p.y.toFixed(1)];});}
-    const c={map,page,cat:'adv',n,sq,th:mkThreat(pick(TH),C),cam:[+C.x.toFixed(1),+C.y.toFixed(1),+(1+rnd()*5).toFixed(2),+((rnd()*2-1)*Math.PI).toFixed(3),+(rnd()*.6).toFixed(3)]};
+    const c={map,page,cat:'adv',n,sq,th:F?F.th:mkThreat(pick(TH),C),cam:F?F.cam.slice():[+C.x.toFixed(1),+C.y.toFixed(1),+(1+rnd()*5).toFixed(2),+((rnd()*2-1)*Math.PI).toFixed(3),+(rnd()*.6).toFixed(3)]};
     PL.setup(c);PL.s0=sel.slice();PL.last=null;
     let sx=0,sy=0,el=null;const r=ov.getBoundingClientRect();
-    for(let k=0;k<40;k++){sx=12+Math.round(rnd()*(cw-24));sy=12+Math.round(rnd()*(ch-24));el=document.elementFromPoint(r.left+sx,r.top+sy);if(el===ov)break;}
+    if(F){sx=F.sx;sy=F.sy;el=document.elementFromPoint(r.left+sx,r.top+sy);}
+    else for(let k=0;k<40;k++){sx=12+Math.round(rnd()*(cw-24));sy=12+Math.round(rnd()*(ch-24));el=document.elementFromPoint(r.left+sx,r.top+sy);if(el===ov)break;}
     if(el!==ov)return{why:'hud'};
     const k=PL.cast(sx,sy);if(!isFinite(k.x)||!isFinite(k.y))return{why:'sky'};c.sx=sx;c.sy=sy;c.man=PL.manAt(sx,sy);   // (v136: on one of the picked men: v135-place.js's PL.manAt)
     const T=k.o,ti=T?objs.indexOf(T):-1;let it=null,cat='ground';
@@ -98,6 +102,11 @@ try{
   for(const pg of PAGES){const {page,errors}=await open(b,`http://localhost:${PORT}/warehouse-yard.html?gfx=0`,SIZE[pg]);const ev=(f,a)=>page.evaluate(f,a);
     for(const lv of MAPS){const r=await boot(page,lv);if(r.busy){ok(false,'ashore in '+lv,r);continue;}await ev(ADV);
       // the real finger: the same handlers the page's own taps go through, with the frame loop stopped
+      if(CASES){for(const F of CASES.filter(c=>c.map===lv&&c.page===pg)){const m=await ev(([lv,pg,F])=>PL.advMake(0,1,lv,pg,F),[lv,pg,F]);
+          if(!m.x){console.log('not tapped ('+m.why+')',JSON.stringify([F.cam,F.sx,F.sy]));continue;}
+          await page.mouse.move(m.x,m.y);await page.mouse.down();await page.mouse.up();const rec=await ev(()=>PL.advJudge());all.push(rec);
+          console.log('again',lv,pg,'was',F.v,'now',rec.v,JSON.stringify({cat:rec.cat,kind:rec.kind,it:rec.it,g:rec.g,far:rec.far,cErr:rec.cErr,step:rec.step,extra:rec.extra}));}
+        continue;}
       let made=0;for(let i=0;i<N*3&&made<N;i++){const m=await ev(([i,s,lv,pg])=>PL.advMake(i,s,lv,pg),[i,SEED*100003+(lv.charCodeAt(1)*31)+(pg==='wide'?17:0),lv,pg]);
         if(!m.x){skips[m.why]=(skips[m.why]||0)+1;continue;}
         await page.mouse.move(m.x,m.y);await page.mouse.down();await page.mouse.up();made++;
@@ -121,7 +130,7 @@ const T=[`V135 ADVERSARIAL: ${all.length} real taps at random pixels (${Math.rou
 const txt=T.join('\n');console.log(txt);
 const bad=all.filter(r=>BAD.includes(r.v));
 if(OUT){fs.writeFileSync(path.join(OUT,'taps.json'),JSON.stringify(all));fs.writeFileSync(path.join(OUT,'bad.json'),JSON.stringify(bad));fs.writeFileSync(path.join(OUT,'table.txt'),txt+'\n');}
-ok(all.length>=N*MAPS.length*PAGES.length*.9,'taps made: '+all.length);
+ok(CASES?all.length>0:all.length>=N*MAPS.length*PAGES.length*.9,'taps made: '+all.length);
 for(const v of BAD)ok(cnt(all,r=>r.v===v)===0,'no tap gives '+v,{n:cnt(all,r=>r.v===v),first:bad.filter(r=>r.v===v).slice(0,3).map(r=>[r.map,r.page,r.cat,r.kind,r.ti,r.n,r.cam,r.sx,r.sy,r.g&&r.g.map(q=>[q[0],q[1]])])});
 ok(errs.length===0,'no errors',errs.slice(0,5));
 console.log(fails?fails+' FAILED':'ALL OK');process.exit(fails?1:0);

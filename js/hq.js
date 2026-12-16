@@ -10,6 +10,7 @@ const REST_ZONES={
   br:[{k:'med',x:345,y:42},{k:'sup',x:432,y:-38}],   // (Bryan, after v124: just over the bridge on the left, the medic station on the west side between the container and the sandbags, the ammo drop by the road's left edge behind the barrier; they were south of the canal)
   maze:[],dco:[],   // (Bryan, after v124: no stations in the container yard or in front of the Bio Lab, the lobby inside has a pair; still a checkpoint and a save)
   dc:[{k:'med',x:610,y:-490},{k:'sup',x:705,y:-490}],   // (west of the gather box at the drawbridge, MON_OUT in monsters.js)
+  ps:[{k:'med',x:1212,y:594},{k:'sup',x:1346,y:594}],rt:[{k:'med',x:1250,y:-498},{k:'sup',x:1394,y:-486}],   // (v140: the power station, between its transformers and the control building; the tower's compound, inside its gate)
 },WH_ZONES=REST_ZONES.wh,ZONE_R=46;
 const HEAL_RATE=8,SUPPLY_T=2;
 let hq=null,camPan=null;

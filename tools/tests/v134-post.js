@@ -128,11 +128,12 @@ await done(P);
 
 /* ---------- B: Depot 9, dark and lit, its alarm; the lab; the loadout screen ---------- */
 P=await boot({comms:true,power:true});
-r=await P.ev(()=>{startLevel3();let n=0;while(landing&&n<900){update(1/30);n++;}for(let i=0;i<60;i++)update(1/30);__quiet();__passes();const o={k:POST.g.k,map:MAPID};
+r=await P.ev(()=>{startLevel3();let n=0;while(landing&&n<900){update(1/30);n++;}for(let i=0;i<60;i++)update(1/30);__quiet();__passes();const k0=POST.g.k;
+  siteRestore({cut:true,fixed:true});__passes();const o={k:POST.g.k,k0,map:MAPID};   // (since v140 it starts lit; the dark preset comes with the power station's panel, here as a Continue restores it)
   const t0=performance.now()/1000+1;dep.alarmT=simT;for(let t=0;t<=3;t+=.1)postGrade(t0+t);o.push=POST.g.push.toArray().map(v=>+v.toFixed(4));o.alarm=gradeAlarm();
   dep.alarmT=-99;for(let t=3.1;t<=8;t+=.1)postGrade(t0+t);o.after=POST.g.push.toArray().map(v=>+v.toFixed(4));
   players.forEach((p,i)=>{p.x=615+i*20;p.y=-575;p.path=[];});const g=gatherZone().find(z=>z.key==='lab');o.lab=!!g;if(g)g.fn();return o;});
-ok(r.k==='outdark'&&r.map==='out','Depot 9 with its power cut: the dark preset',r);
+ok(r.k0==='out'&&r.k==='outdark'&&r.map==='out','Depot 9 lit at the start: the lit preset; with its power cut: the dark preset',r);
 ok(r.alarm&&r.push[0]>.015&&r.push[2]<0,'their alarm: a faint red push',r);
 ok(Math.abs(r.after[0])<.002,'gone again once the alarm\'s over',r);
 await P.page.waitForTimeout(1500);

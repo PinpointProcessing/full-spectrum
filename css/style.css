@@ -519,6 +519,9 @@ body.depcine #banner,body.depcine #status{visibility:hidden}
 #intro .intro-ops{list-style:none;padding:0;counter-reset:op;gap:7px}
 #intro .intro-ops li{counter-increment:op;display:block;position:relative;padding:8px 10px 8px 46px;min-height:44px;border:1px solid rgba(120,160,190,.16);border-radius:6px;background:rgba(18,26,33,.6);font-size:13.5px;line-height:1.4}
 #intro .intro-ops li::before{content:counter(op);position:absolute;left:10px;top:9px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--warn);color:var(--warn);font-family:var(--font-hud);font-weight:700;font-size:13px}
+#intro .intro-ops li.main::before{content:'\25CE';font-size:17px}
+#intro .intro-ops li.opt{border-style:dashed}
+#intro .intro-ops li.opt::before{content:'+';font-size:17px;border-color:rgba(140,200,230,.7);color:rgba(170,215,240,.95)}
 #intro .intro-ops li b{display:block;font-family:var(--font-hud);letter-spacing:.1em;text-transform:uppercase;font-size:12.5px;color:#eef4f8}
 #intro .go{min-height:54px;font-size:16px;letter-spacing:.18em;border:none;color:#1b1304;background:linear-gradient(#ffd766,#f0a63a);box-shadow:0 0 0 1px rgba(255,220,130,.5),0 8px 26px rgba(255,170,50,.28);transition:transform .08s}
 #intro .go:hover:not(:disabled){filter:brightness(1.06)}#intro .go:active{transform:translateY(1px) scale(.99)}

@@ -1,11 +1,13 @@
 // v126, Depot 9 (depot.js): Level 3's map with the production building in place of the data center and the fortress.
 // node tools/tests/v126-depot.js [port] [OUT]   (OUT: pictures)
-//  A  comms and power cut on the ledger: ashore, every lamp off, a radio call brings nobody, the building's five men, no Bio Lab
-//     marker, no drawbridge; the objective box and its arrow
+//  A  ashore: since v140 lit and their radios working whatever the ledger says (sites.js: the power station and the radio tower
+//     on the map decide the night now); the building's five men, no Bio Lab marker, no drawbridge; the objective box and its arrow
 //  B  the charges: MOTORS and WARHEADS planted by real taps; DETONATE shows; a man too close: a warning first; the line goes up,
 //     the stations wrecked; 2.2 s on the alarm: comms back, everyone alerted, the backup chip counting from 1:00; at 0 their
 //     backup in from the east; the objective now the train
 //  C  a ledger with the power on: the lamps lit
+//  D  the night as it was until v139, made the new way: the power cut for good and the tower down: every lamp off, comms down, a
+//     radio call brings nobody
 const {chromium}=require('playwright');const path=require('path');const fs=require('fs');
 const HARNESS=process.env.HARNESS||require('path').resolve(__dirname,'harness.js');
 const {serve,open}=require(HARNESS);
@@ -30,14 +32,12 @@ let r=await until('!landing',30);ok(r.ok,'Level 3 starts and they come ashore',r
 await step(1);
 r=await ev(()=>({lit:lamps.filter(L=>!L.off).length,out:outage&&{c:outage.comms,l:outage.lights,dep:outage.dep},kinds:['dcblock','pit','fortwall','gatehouse','machine','tcar','liftshaft'].map(k=>objs.filter(o=>o.kind===k).length),
   g4:(groups[4]||[]).length+pendingSpawns.filter(s=>s.n===4).length,dc:gatherZone().filter(z=>z.key==='dc').length,acts:actsHere().filter(a=>a.depC4).map(a=>a.label),obj:$('#obj').textContent,tgt:objTarget()}));
-ok(r.lit===0&&r.out.c===false&&r.out.l===false&&r.out.dep,'power and comms cut: every lamp off, comms down',r);
+ok(r.lit>3&&r.out.c===true&&r.out.l===true&&r.out.dep,'since v140 it starts lit, their radios working, whatever the ledger says',{lit:r.lit,out:r.out});
 ok(r.kinds.join()==='0,0,0,0,4,5,1','no data center, moat, fort or gatehouse; four stations, five train cars, the lift',r.kinds);
 ok(r.g4===5,'the building has its five men',r.g4);
 ok(r.dc===0,'no Bio Lab marker',r.dc);
 ok(r.acts.length===2&&/MOTORS/.test(r.acts[0])&&/WARHEADS/.test(r.acts[1]),'MOTORS and WARHEADS · PLANT C4',r.acts);
 ok(/Objective 1\/2/.test(r.obj)&&/Plant C4 \(0\/2\)/.test(r.obj)&&r.tgt&&r.tgt.n==='MOTORS','the objective box (since v139 its one line: Plant C4 (0/2)) and its arrow to MOTORS',{obj:r.obj,t:r.tgt});
-r=await ev(()=>{const e=enemies.find(e=>e.radio&&!e.dead);if(!e)return null;const n=units.length;callIn(e);return{added:!!reinf,ban:$('#banner').textContent};});
-ok(r&&!r.added&&/comms are down/.test(r.ban),'a radio call brings nobody',r);
 await ev(()=>{reinf=null;for(const e of enemies){e.alerted=false;e.aware=0;e.lkp=null;}contact=false;clearTeams();});
 r=await ev(()=>{for(const e of enemies)if(!e.dead&&!e.torch)torchOn(e);return enemies.filter(e=>!e.dead&&!e.dog&&e.m&&e.m.fig).every(e=>!!e.torch);});ok(r,'their men carry torches');
 await shot('depot-overview',[420,-560,1.3,0]);
@@ -68,6 +68,12 @@ r=await until('dep.backup.came',62);r.n=await ev(()=>enemies.filter(e=>!e.dead&&
 /* ---------- C ---------- */
 await boot({comms:true,power:false});await ev(()=>startLevel3());await until('!landing',30);await step(.5);
 r=await ev(()=>({lit:lamps.filter(L=>!L.off).length,l:outage.lights}));ok(r.lit>3&&r.l,'power not cut: the lamps lit',r);
+
+/* ---------- D ---------- */
+r=await ev(()=>{siteRestore({cut:true,fixed:true,down:true});for(let i=0;i<30;i++)update(1/30);hud();return{lit:lamps.filter(L=>!L.off&&!L.fire).length,out:outage&&{c:outage.comms,l:outage.lights,dep:outage.dep}};});
+ok(r.lit===0&&r.out.c===false&&r.out.l===false&&r.out.dep,'the power cut for good and the tower down: every lamp off, comms down',r);
+r=await ev(()=>{const e=enemies.find(e=>e.radio&&!e.dead);if(!e)return null;callIn(e);return{added:!!reinf,ban:$('#banner').textContent};});
+ok(r&&!r.added&&/tower's down|comms are down/.test(r.ban),'a radio call brings nobody',r);
 ok(errors.length===0,'no page errors',errors.slice(0,4));
 }catch(e){console.log('FAIL threw',e.stack);fails++;}
 console.log(fails?`FAILED ${fails}`:'ALL OK');await b.close();srv.close();})();

@@ -14,7 +14,7 @@ let rockets=[],tankFires=[],tankQueue=[],charges=[],obj=0,groups={},finished={},
 let mission={name:'yard',t0:0};
 function resetMission(){
   rockets=[];tankFires=[];tankQueue=[];charges=[];obj=0;objDone=0;groups={};finished={};panelGo=null;mission={name:'yard',t0:0};pendingSpawns=[];
-  lastNoiseT=-99;spotBannerT=-99;objNM.txt=null;if(DEPOT){resetDepot();depSites();}   // (Depot 9: depot.js)   // (the next mission shows in full again)
+  lastNoiseT=-99;spotBannerT=-99;objNM.txt=null;if(DEPOT){resetDepot();depSites();if(typeof siteActs==='function')siteActs();}   // (Depot 9: depot.js)   // (the next mission shows in full again)
   for(const z of HQ_ZONES)if(z.mesh&&z.mesh.parent)z.mesh.parent.remove(z.mesh);HQ_ZONES.length=0;   // (their models too)
   for(const o of objs)if(o.kind==='tank'){o.hp=100;o.burst=false;if(o.meshes)for(const m of o.meshes)if(m.userData.c0!=null)m.material.color.setHex(m.userData.c0);}
   sciOut=0;scanGo=null;for(const q of pickups)if(q.mesh&&q.mesh.parent)q.mesh.parent.remove(q.mesh);pickups=[];   // (the sniper's floating rifle too)
@@ -84,6 +84,7 @@ function groupSpecs(n){
     g.push([250,-107,()=>hostile('E30',250,-107,{zone:CONT_W,ang:0,radio:true})],
       [60,-107,()=>hostile('E32',60,-107,{name:'Patrol',zone:CONT_W,route:[{x:400,y:-107},{x:60,y:-107}],ri:0,waitT:0})],
       [760,-107,()=>hostile('E31',760,-107,{zone:CONT_E,ang:Math.PI})]);
+  }else if(n>=5&&DEPOT){return siteSpecs(n);  // (v140) the power station, the radio tower's compound, the east gate (sites.js)
   }else if(n===4&&DEPOT){return depSpecs();   // Depot 9's building (depot.js)
   }else if(n===3){   // the data center's front (Bryan: most of the guards here): the heavy gun and an MG in nests, five riflemen behind the sandbags, the gun jeep on the road, the sniper up the watchtower across it (after v100)
     const N=DC_NESTS;
@@ -134,6 +135,9 @@ const AREAS={
   2:{k:'maze',name:'the container yard',zone:CONT_ZONE},
   3:{k:'dco',name:DEPOT?'the gate line':'the Bio Lab\'s front',zone:DC_OUT},
 };
+// (v140) the two optional targets east are areas too: their men down, a checkpoint each (group 4 is the depot's building and 7 the east gate: no checkpoint)
+if(DEPOT){AREAS[5]={k:'ps',name:'the power station',zone:PSTN.zone};AREAS[6]={k:'rt',name:'the radio tower\'s compound',zone:RTWR.zone};}
+const AREA_NS=DEPOT?[0,1,2,3,5,6]:[0,1,2,3],GROUP_NS=DEPOT?[1,2,3,4,5,6,7]:[1,2,3];
 let lastNoiseT=-99;
 function inZone(p,z){return p.x>=z.x0&&p.x<=z.x1&&p.y>=z.y0&&p.y<=z.y1;}
 function tanksGone(){return objs.every(o=>o.kind!=='tank'||o.burst);}
@@ -141,20 +145,20 @@ function tanksGone(){return objs.every(o=>o.kind!=='tank'||o.burst);}
 function startMissionAreas(){
   obj=3;wave.phase='hq';if(!hq)hq={t0:simT,tour:null};
   if(!finished[0])groups[0]=enemies.filter(e=>e.grp===0&&!e.gone);
-  for(const n of DEPOT?[1,2,3,4]:[1,2,3])if(!finished[n]&&!groups[n])spawnGroup(n);
+  for(const n of GROUP_NS)if(!finished[n]&&!groups[n])spawnGroup(n);
   updateObjUI();setStatus();hud();
 }
 // the area the squad is nearest (reinforcements and the lockdown's hunters belong to it); threat points for previews before anyone's seen
-const AREA_THREAT={0:{x:310,y:540},1:{x:476,y:30},2:{x:160,y:-220},3:{x:400,y:-385}};
+const AREA_THREAT={0:{x:310,y:540},1:{x:476,y:30},2:{x:160,y:-220},3:{x:400,y:-385},5:{x:1250,y:560},6:{x:1325,y:-470}};
 function nearArea(){
   const ups=players.filter(p=>alive(p)&&!p.offMap);if(!ups.length)return 3;
   const cx=ups.reduce((a,p)=>a+p.x,0)/ups.length,cy=ups.reduce((a,p)=>a+p.y,0)/ups.length;let best=3,bd=1e9;
-  for(const n of[0,1,2,3]){if(finished[n])continue;const t=AREA_THREAT[n],d=hyp(t.x-cx,t.y-cy);if(d<bd){bd=d;best=n;}}
+  for(const n of AREA_NS){if(finished[n])continue;const t=AREA_THREAT[n],d=hyp(t.x-cx,t.y-cy);if(d<bd){bd=d;best=n;}}
   return best;
 }
 function checkpointTick(){
   if(MAPID!=='out'||state!=='play')return;
-  for(const n of[0,1,2,3])if(!finished[n]&&groups[n]&&groupDone(n)&&simT-lastNoiseT>=CP_QUIET)clearArea(n);
+  for(const n of AREA_NS)if(!finished[n]&&groups[n]&&groupDone(n)&&simT-lastNoiseT>=CP_QUIET)clearArea(n);
 }
 function clearArea(n){
   const A=AREAS[n];finished[n]=true;contact=false;clearTeams();
@@ -216,7 +220,7 @@ function tapPanel(){
    its gunner in plain sight, looking where it's going. If it spots the squad it stops and the gunner fights from there; once
    they've lost the squad (the hunt gives up) it drives on. Light: bullets hurt it (a little less than a man), a rocket or
    two grenades wreck it. */
-const GJEEP={speed:26,hp:130,bullet:.6,route:[{x:70,y:-252},{x:930,y:-252},{x:958,y:-275},{x:930,y:-298},{x:70,y:-298},{x:42,y:-275}]};
+const GJEEP={speed:26,hp:130,bullet:.6,route:[{x:70,y:-252},{x:W-220,y:-252},{x:W-192,y:-275},{x:W-220,y:-298},{x:70,y:-298},{x:42,y:-275}]};   // (W-220: it turned at x 930, 7 m short of the old edge; since v140 the road is half again as long and it turns 6 m short of the east gate's sandbags, a lap about 110 s)
 function makeTruck(id){   // (the defenders' list still calls it this)
   const r=GJEEP.route,u=mk('E','E',id,'Gun jeep',r[0].x,r[0].y,0);
   Object.assign(u,{veh:true,gunner:true,post:true,hp:GJEEP.hp,jumpy:false,eye:{r:360,cone:1.6},drive:{i:0},aimA:0});
@@ -444,7 +448,7 @@ function rpgBlast(x,y,by,spec=RPG){
 /* ---------- fuel tanks ---------- */
 function tankHit(o,dmg,by){if(o.burst)return;o.hp=(o.hp??100)-dmg;if(o.hp<=0)tankExplode(o,by);}
 // a blast near the tanks (from explode): close enough and they go up
-function tankBlast(x,y,by){l1Blast(x,y,by);if(MAPID==='dd')ddBlast(x,y,by);if(typeof labBlast==='function')labBlast(x,y,by);buildBlast(x,y);for(const o of objs)if((o.kind==='tank'||o.explosive)&&!o.burst){const d=rectDist(x,y,o);if(d<25)tankExplode(o,by);else if(d<45)tankHit(o,80*(1-d/45),by);}}   // right next to it: it goes up
+function tankBlast(x,y,by){l1Blast(x,y,by);if(typeof twrBlast==='function')twrBlast(x,y);if(MAPID==='dd')ddBlast(x,y,by);if(typeof labBlast==='function')labBlast(x,y,by);buildBlast(x,y);for(const o of objs)if((o.kind==='tank'||o.explosive)&&!o.burst){const d=rectDist(x,y,o);if(d<25)tankExplode(o,by);else if(d<45)tankHit(o,80*(1-d/45),by);}}   // right next to it: it goes up
 function tankExplode(o,by){
   if(o.burst)return;o.burst=true;o.hp=0;shake(clamp(1.4-hyp(o.x-camT.x,o.y-camT.z)/600,0,1.2));
   const cx=o.x+o.w/2,cy=o.y+o.h/2;
@@ -522,7 +526,7 @@ function drawLastFoes(now){
   if(state!=='play')return;
   const ups=players.filter(p=>alive(p)&&!p.offMap);if(!ups.length)return;
   let all=null,bd=1e9;
-  for(const n of[0,1,2,3]){if(finished[n]||!groups[n])continue;const z=AREAS[n].zone,cx=(z.x0+z.x1)/2,cy=(z.y0+z.y1)/2,d=Math.min(...ups.map(p=>hyp(p.x-cx,p.y-cy)));if(d<bd&&d<520){bd=d;all=groups[n];}}
+  for(const n of AREA_NS){if(finished[n]||!groups[n])continue;const z=AREAS[n].zone,cx=(z.x0+z.x1)/2,cy=(z.y0+z.y1)/2,d=Math.min(...ups.map(p=>hyp(p.x-cx,p.y-cy)));if(d<bd&&d<520){bd=d;all=groups[n];}}
   if(!all)return;const foes=all.filter(e=>!beaten(e));
   if(!foes.length||!(foes.length<=3&&foes.length*2<=all.length))return;
   const pulse=(Math.sin(now*5)+1)/2,[mx,my]=[cw/2,ch/2];
@@ -559,7 +563,12 @@ function objTarget(){
   return null;
 }
 function drawObjArrow(now){
-  const t=objTarget();if(!t||(typeof cineOn==='function'&&cineOn())||(typeof talkActive==='function'&&talkActive())||(typeof depBusy==='function'&&depBusy()))return;   // (nor on the train out of Depot 9: depot.js)
+  if((typeof cineOn==='function'&&cineOn())||(typeof talkActive==='function'&&talkActive())||(typeof depBusy==='function'&&depBusy()))return;   // (nor on the train out of Depot 9: depot.js)
+  const t=objTarget();if(t)objArrowOne(t,now);
+  // (since v140 the optional targets too, in a cooler colour, for the 5 s after a tap on the objective box: sites.js's siteTargets)
+  if(typeof siteTargets==='function'&&performance.now()-objPingT<5000)for(const s of siteTargets())objArrowOne(s,now,true);
+}
+function objArrowOne(t,now,opt){
   toSBack=false;const[sx,sy]=toS(t.x,t.y,4);if(!toSBack&&sx>24&&sy>24&&sx<cw-24&&sy<ch-24)return;   // on screen: its own marker says it
   const ping=Math.max(t.hot?.75:0,1-(performance.now()-objPingT)/5000),mx=cw/2,my=ch/2;
   const d=hyp(t.x-camT.x,t.y-camT.z)||1,[ax,ay]=toS(camT.x,camT.z),[bx,by]=toS(camT.x+(t.x-camT.x)/d*40,camT.z+(t.y-camT.z)/d*40);
@@ -567,13 +576,13 @@ function drawObjArrow(now){
   const m=26,k=Math.min((vx>0?cw-m-mx:mx-m)/Math.abs(vx||1e-6),(vy>0?ch-m-my:my-m)/Math.abs(vy||1e-6)),px=mx+vx*k,py=my+vy*k,a=Math.atan2(vy,vx);
   const al=.42+ping*.5+(ping?Math.sin(now*6)*.08:0),s=1+ping*.35;
   ox.save();ox.translate(px,py);ox.rotate(a);ox.scale(s,s);ox.beginPath();ox.moveTo(10,0);ox.lineTo(-6,-7);ox.lineTo(-2.5,0);ox.lineTo(-6,7);ox.closePath();
-  ox.fillStyle=`rgba(110,230,140,${al.toFixed(2)})`;ox.fill();ox.lineWidth=1.2;ox.strokeStyle=`rgba(0,0,0,${(al*.8).toFixed(2)})`;ox.stroke();ox.restore();
-  if(ping){ox.globalAlpha=Math.min(1,ping*1.5);pillAt(`${t.n} · ${Math.round(d/10)} m`,px-vx*24,py-vy*24,'#8cf0a5');ox.globalAlpha=1;}   // (a pill since v134, fading with the ping)
+  ox.fillStyle=opt?`rgba(150,205,240,${al.toFixed(2)})`:`rgba(110,230,140,${al.toFixed(2)})`;ox.fill();ox.lineWidth=1.2;ox.strokeStyle=`rgba(0,0,0,${(al*.8).toFixed(2)})`;ox.stroke();ox.restore();
+  if(ping){ox.globalAlpha=Math.min(1,ping*1.5);pillAt(`${t.n} · ${Math.round(d/10)} m`,px-vx*24,py-vy*24,opt?'#a8d8f0':'#8cf0a5');ox.globalAlpha=1;}   // (a pill since v134, fading with the ping)
 }
 function drawMission(rdt,now){
   if(MAPID==='dd'){drawDDay(now);return;}   // (dday.js)
   drawGunMark(now);drawObjArrow(now);
-  if(MAPID==='out'){drawLastFoes(now);drawTower(now);}drawL1(now);drawL2(now);c4Draw(now);depDraw(now);if(typeof drawL4==='function')drawL4(now);if(typeof drawGrates==='function')drawGrates(now);drawMonsters(now);drawHQ(now);drawGather(now);drawActs(now);drawOffice(now);   // (the last three: interior.js, office.js)
+  if(MAPID==='out'){drawLastFoes(now);drawTower(now);}drawL1(now);drawL2(now);c4Draw(now);depDraw(now);if(typeof siteDraw==='function')siteDraw(now);if(typeof drawL4==='function')drawL4(now);if(typeof drawGrates==='function')drawGrates(now);drawMonsters(now);drawHQ(now);drawGather(now);drawActs(now);drawOffice(now);   // (the last three: interior.js, office.js)
   const pulse=(Math.sin(now*9)+1)/2,slow=(Math.sin(now*3)+1)/2;
   // objective markers: the tanks while they're the target, the panel once it works
   const mark=(x,y,r,text,col)=>{gPath(x,y,r+slow*4);ox.strokeStyle=col;ox.lineWidth=2;ox.setLineDash([5,5]);ox.lineDashOffset=-now*10;ox.stroke();ox.setLineDash([]);const[lx,ly]=below(x,y+r,6);pillAt(text,lx,ly,col);};

@@ -220,7 +220,7 @@ function startLevel1(again){   // again: "Try Level 1 again" (straight onto the 
   hud();
 }
 function startLevel3(){   // the data center (it was Level 2 until Bryan asked for an easier one before it: level2.js)
-  LEVEL=3;clearSave();refreshSaveButtons();reset();if(typeof applyLoadout==='function')applyLoadout();darkFront(true);startView();   // (dark until the outage's clock runs out: waves.js)   // (what was picked between missions: equip.js; its front dark once Level 2's power was cut)
+  LEVEL=3;clearSave();refreshSaveButtons();reset();if(typeof applyLoadout==='function')applyLoadout();darkFront(!DEPOT);startView();   // (dark until the outage's clock runs out: waves.js; Depot 9 since v140 starts lit, sites.js: the front's lamps were off for the landing and came on as the squad stepped ashore)   // (what was picked between missions: equip.js; its front dark once Level 2's power was cut)
   $('#intro').hidden=true;$('#end').hidden=true;$('#aar').hidden=true;
   state='play';startLanding();banner('Coming in to the dock…',2400);hud();
 }

@@ -5,6 +5,11 @@
    the first two into the depot, BACKUP and LIGHTS chips under it, a briefing from WARDEN and START. Comms first, then power, then the
    depot; a site done can be played again. The ledger (warehouseYard.ops.v1) is what the depot reads: ops.comms, ops.power; ops.wh once the
    tutorial is done (classes open, classes.js), ops.intel (the lab's drive taken) and ops.bitten (the man bitten on the train). */
+/* Since v140 Operation Nightfall is one mission (Bryan, after Version 177: "I don't like the first two levels. Is there a way we could
+   add these objective as additional optional objective in the warehouse map and make the warehouse map bigger?"): the start card's
+   button goes to the loadout and Depot 9's landing (opsGo), the radio tower and the power station are optional targets on that map
+   (sites.js), and Depot 9's report comes back to the start card. The operations map below is out of play with Kilo Relay and Hollis
+   Station (only Hollis Station's report still opens it); the ledger stays: ops.wh opens the classes, ops.intel, ops.bitten. */
 const OPS_KEY='warehouseYard.ops.v1';
 const OPS0={comms:false,power:false,wh:false,intel:false,bitten:null};
 let ops=(()=>{try{return Object.assign({},OPS0,JSON.parse(localStorage.getItem(OPS_KEY)||'{}'));}catch(e){return Object.assign({},OPS0);}})();
@@ -26,6 +31,12 @@ function opsBrief(){
   if(!ops.power)return["Good work. Depot 9 can't call anyone now.",'The power station runs everything. Cut it and they fight blind.'];
   if(!ops.wh)return["They're blind and they're alone, but they know something's coming. Every man's on alert.",'The production line comes first. The lab below is yours to take if you want it. Then the train out.'];
   return['Depot 9 is gone. Whatever was in that last car came with you.','Every site can be played again, and classes are open on the loadout screen.'];
+}
+function opsGo(){showEquip(startLevel3,'Operation Nightfall · Depot 9');}   // (the start card's button, since v140)
+function opsBtnText(){const b=$('#opsBtn');if(b)b.textContent=ops.wh?'Play it again':'Start the mission';}
+function opsHome(){   // back to the start card (from Depot 9's report)
+  state='intro';paused=false;sel=[];cardGroup=[];preview=null;mode=null;for(const id of['aar','end','equip'])$('#'+id).hidden=true;document.body.classList.remove('equipping');
+  $('#intro').hidden=false;opsBtnText();if(typeof refreshSaveButtons==='function')refreshSaveButtons();if(typeof hud==='function')hud();
 }
 let opsSel=null;
 function opsNext(){return OPS_SITES.find(s=>opsState(s.k)==='next')||OPS_SITES[2];}

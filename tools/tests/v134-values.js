@@ -113,7 +113,9 @@ r=await ev(()=>{const share=+(__share(gcan,GS,0,TOP,[200,-200,500,240],'concrete
   const cont=objs.filter(o=>o.kind==='container').flatMap(o=>o.meshes||[]),mats=new Set();for(const m of cont)m.traverse(x=>{if(x.material&&x.material.normalMap)mats.add(x.material);});const rs=[...mats].map(m=>m.roughness);
   return{share,road,yard:__wet(rcan,0,TOP,[200,-200,500,240]),roadW:__wet(rcan,0,TOP,[0,ROAD.y0,1000,ROAD.y1-ROAD.y0]),cont:{n:rs.length,min:Math.min(...rs),max:Math.max(...rs)}};});
 ok(r.share>=.85&&r.road>=.8,'Level 3: the container yard reads as paving, concrete or asphalt (v133 .89, mostly asphalt), and the runway road as asphalt all over',r);
-ok(r.yard.share>=.015&&r.yard.share<=.12&&r.roadW.share>=.02&&r.roadW.share<=.12&&r.yard.step<=20&&r.roadW.step<=20,'Level 3: puddles in the yard and along the road\'s kerbs, not cut off where a road is painted over them',{yard:r.yard,road:r.roadW});
+// (the step: 13 and 14 on v134's map; on the wider map of v140 the same painter's layout has a small pothole in the yard's box whose own
+//  edge is 23. A puddle cut off by a road painted over it steps from its 126 to the road's 158 or more, 32 at the least: 28 tells them apart)
+ok(r.yard.share>=.015&&r.yard.share<=.12&&r.roadW.share>=.02&&r.roadW.share<=.12&&r.yard.step<=28&&r.roadW.step<=28,'Level 3: puddles in the yard and along the road\'s kerbs, not cut off where a road is painted over them',{yard:r.yard,road:r.roadW});
 ok(r.cont.n>=3&&r.cont.min>=.5&&r.cont.max<=.62,'Level 3: the containers\' paint wet, as far as the moon allows (.5-.62; .62 before)',r.cont);
 
 /* ---------- G: Level 3 (their power on) ---------- */

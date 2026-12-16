@@ -331,7 +331,7 @@ function tapTopSides(list,o,hx,hy,ne){
 function tapRow(o,S,outs,m,a,lo,hi,sh,ok){
   const span=hi-lo;if(span<0||(m>1&&span<ROW_MIN*(m-1)-.01))return null;
   const g0=m>1?Math.min(ROW_GAP,span/(m-1)):0,gaps=g0>ROW_MIN+.01?[g0,ROW_MIN]:[g0];if(m>1&&span>=ROW_LINE*(m-1)-.01)gaps.push(ROW_LINE);   // (shoulder to shoulder at ROW_MIN when that fits them in where ROW_GAP doesn't: two men inside a sandbag nest; ROW_LINE apart when they'll stand one in front of the other, ok's rule)
-  const fits=(c,out,gap)=>{const t=[];for(let i=0;i<m;i++){const p=tapPt(o,S,c+(i-(m-1)/2)*gap,out);if(!ok(p,t,gap))return false;t.push(p);}return true;};   // (each against the row's others too: along a side that runs toward the threat they'd stand one behind another, and then it's ROW_LINE)
+  const fits=(c,out,gap)=>{const t=[];for(let i=0;i<m;i++){const p=tapPt(o,S,c+(i-(m-1)/2)*gap,out);if(!ok(p,t,gap||ROW_MIN))return false;t.push(p);}return true;};   // (each against the row's others too: along a side that runs toward the threat they'd stand one behind another, and then it's ROW_LINE. A row of one has no gap of its own, and went by 0: since v140 by ROW_MIN, or the one man of a row behind could stand 8.5 straight behind a man of the first row, where a crate 24 behind a transformer left him only that)
   const lim=gap=>typeof sh==='function'?sh(gap):sh,top=Math.max(...gaps.map(lim));   // (sh a function: the slide measured past the row's own half length, so a row ROW_LINE apart may still have the finger near its end. v135: a column of four along a wall needed 1.5 more than ROW_GAP's half length allowed, and 3 px of finger flipped it to a huddle)
   for(let d=0;d<=top;d++)for(const gap of gaps){if(d>lim(gap))continue;const hr=(m-1)*gap/2,c0=clamp(a,lo+hr,hi-hr);for(const k of d?[d,-d]:[0]){const c=c0+k;if(c<lo+hr-.01||c>hi-hr+.01)continue;for(const out of outs)if(fits(c,out,gap))return{c,gap,out};}}
   return null;
@@ -1003,7 +1003,7 @@ function senseCovert(e,dt){
   if(e.awareC>=1&&src){e.awareC=0;e.lkp={x:src.x,y:src.y,t:simT};e.sawT=simT;callout(src,'Spotted!',C.bad);bark(e,'spot',true);startContact(null,false,src);}
 }
 // detection meter for the HUD: the most suspicious live enemy, full once there's contact
-function detection(){const mine=sel.filter(alive).length?sel.filter(alive):players.filter(alive);if(contact&&mine.every(caught))return 1;let a=0;for(const e of enemies)if(!beaten(e))a=Math.max(a,e.alerted?(contact?(e.awareC||0):.85):e.aware);return a;}   // (the team selected still hidden while the other fights: how close they are to noticing it)   // hunting you without contact: high, but not spotted
+function detection(){const mine=sel.filter(alive).length?sel.filter(alive):players.filter(alive);if(contact&&mine.every(caught))return 1;let a=typeof siteAware==='function'?siteAware():0;for(const e of enemies)if(!beaten(e))a=Math.max(a,e.alerted?(contact?(e.awareC||0):.85):e.aware);return a;}   // (siteAware: the mast's searchlight closing on one of them, sites.js)   // (the team selected still hidden while the other fights: how close they are to noticing it)   // hunting you without contact: high, but not spotted
 
 /* ---------- takedowns (Bryan: silently kill a man you get behind unseen) ---------- */
 // One soldier selected and a hostile who hasn't noticed anyone, within TK_RANGE, with his back to him (the soldier is

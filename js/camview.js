@@ -81,7 +81,7 @@ function camvWhy(){
   if(MAPID==='in')return'not in the lab';
   if((MAPID!=='l1'&&MAPID!=='l2'&&MAPID!=='out')||(typeof mapFloors==='function'&&mapFloors())||(typeof hqManage==='function'&&hqManage()))return'not on this map';
   if(camvBoot())return'after the tutorial';
-  if((typeof camPan!=='undefined'&&camPan)||CAMV.seq||camHeld()||noOrders()||performance.now()<camShowT||(typeof talkActive==='function'&&talkActive())||(typeof cineOn==='function'&&cineOn())||document.body.classList.contains('depcine'))return'back in a moment';
+  if((typeof camPan!=='undefined'&&camPan)||(typeof dep!=='undefined'&&dep.tour)||CAMV.seq||camHeld()||noOrders()||performance.now()<camShowT||(typeof talkActive==='function'&&talkActive())||(typeof cineOn==='function'&&cineOn())||document.body.classList.contains('depcine'))return'back in a moment';
   if(!camvMen())return'nobody here';
   return null;
 }

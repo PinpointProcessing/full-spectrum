@@ -3,7 +3,7 @@
 //     the flatcar, no orders, the train pulls out east, a fade, stopped in the dark with their men gone and the HUD hidden
 //  B  with the intel: the talk names what was done (the files, the Marksman, nobody hit); three knocks; two take the door's
 //     sides, one opens it from behind; the thing runs at the others and is shot down; they look it over; Mission complete;
-//     the ledger has the depot done and nobody bitten; the report, then back to the operations map
+//     the ledger has the depot done and nobody bitten; the report, then back to the start card (since v140: Operation Nightfall is the one mission)
 //  C  without the intel: the talk says the lab's still down there; the knock; one of them opens it, it jumps him, the others
 //     kill it; he lives, BITTEN on his card and on the ledger
 const {chromium}=require('playwright');const path=require('path');const fs=require('fs');
@@ -50,8 +50,8 @@ r=await until('dep.ride.z.dead',5);ok(r.ok,'it is shot down',r);
 const hp=await ev(()=>players.map(p=>Math.round(p.hp)));
 r=await until('state==="end"',40);r.lines=await ev(()=>dep.ride&&dep.ride.lines.map(l=>l.text));ok(r.ok,'they look it over, Mission complete',r);
 r=await ev(()=>({ops:JSON.parse(localStorage.getItem('warehouseYard.ops.v1')),bit:players.filter(p=>p.bitten).length,cls:classesOpen()}));ok(r.ops.wh&&!r.ops.bitten&&!r.bit&&r.cls,'the depot done on the ledger, nobody bitten, classes open',r);
-await page.waitForTimeout(2800);r=await ev(()=>({aar:!$('#aar').hidden,sum:$('#aarSum').textContent,btn:$('#aarBtn').textContent}));ok(r.aar&&/intel came home/.test(r.sum)&&/operations map/.test(r.btn),'the report',r);
-await page.click('#aarBtn');r=await ev(()=>state);ok(r==='ops','back to the operations map',r);
+await page.waitForTimeout(2800);r=await ev(()=>({aar:!$('#aar').hidden,sum:$('#aarSum').textContent,btn:$('#aarBtn').textContent}));ok(r.aar&&/intel came home/.test(r.sum)&&/Back to the start/.test(r.btn),'the report',r);
+await page.click('#aarBtn');r=await ev(()=>({state,intro:!$('#intro').hidden,btn:$('#opsBtn').textContent}));ok(r.state==='intro'&&r.intro&&/again/i.test(r.btn),'back to the start card, Play it again',r);
 /* ---------- C: without ---------- */
 L=await run(false,'nointel');
 ok(L.some(t=>/still down there/.test(t)),'the talk says the lab\'s still down there',L);

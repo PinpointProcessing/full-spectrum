@@ -234,7 +234,8 @@ function lgFlickTick(G){   // (while the mains are back for a moment the battery
 /* the emergency lights: small red lamps on battery over the doors, dark until the power goes (lgEmerg turns them on or off; their
    heads are built with the map's lamps) */
 const LG_EMERG={
-  out:[[140,-466,13],[595,-466,16],[730,-560,13],[625,-692,13],[670,-616,14],[455,-578,14],[310,540,16],[305,272,16],[430,475,14]],   // Depot 9's man door, bay door, east door, platform door, the lift, the partition's gap; the warehouse's roll door, back door and east door, inside
+  out:[[140,-466,13],[595,-466,16],[730,-560,13],[625,-692,13],[670,-616,14],[455,-578,14],[310,540,16],[305,272,16],[430,475,14],   // Depot 9's man door, bay door, east door, platform door, the lift, the partition's gap; the warehouse's roll door, back door and east door, inside
+    [1240,646,14],[1340,700,14],[1460,538,14],[1245,-600,13],[1486,-200,12]],   // (v140, the east half: the control building's front door and its panel room, the generator hall's door, the relay hut's door, the east gate's sentry box)
   l2:[[170,182,14],[440,172,14],[530,76,16],[165,84,16]]};   // Hollis Station: the hall's door, the control building's door, the panel room, the hall inside
 for(const k in LG_EMERG)LG_EMERG[k]=LG_EMERG[k].map(([x,y,h])=>({x,y,h,c:0xff3a2a,i:1.4,d:130,emerg:1,off:true}));
 function lgEmerg(list,on){for(const L of list)if(L.emerg){L.off=!on;if(L.head)L.head.material.color.setHex(on?L.c:0x2a1210);if(L.glow)L.glow.visible=!!on;}}

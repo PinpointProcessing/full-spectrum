@@ -34,7 +34,9 @@ for the before set, and `perf.js` on both for what the change cost.
 (where, which way, their walks), the lamps, the squad ashore, the ways out, the C4 spots. `mapdraft/draw.js OUT.json OUT.jpg`
 draws Draft N from it: the map as it is on the left of a dotted line, the new ground east of it (the power station and the radio
 tower, their men and walks, the road on to the east gate, the canal's pipe and plank bridge, the pylons) written into the script
-by hand, with the notes under it (`docs/map-draft-N.jpg`).
+by hand, with the notes under it (`docs/map-draft-N.jpg`). The draft was built in v140 (`docs/drafts/v140-map.jpg`), so from
+then on the game's own map has that ground and the script would draw its sketch over it: to draw Draft N again, dump from a
+copy of v139 (`git archive 5c124b5 | tar -x -C DIR`).
 
 ```bash
 NODE_PATH=$(npm root -g) node tools/look/mapdraft/dump.js 9795 . /tmp/depot.json

@@ -26,7 +26,7 @@ const HELP=()=>{
   window.__step=(sec,dt=1/30)=>{for(let i=0;i<Math.round(sec/dt);i++)__tick(dt);};
   window.__P=id=>players.find(p=>p.id===id);
   window.__place=(id,x,y)=>{const p=__P(id);Object.assign(p,{x,y,path:[],lx:0,ly:0,peek:null,supT:null,focus:null,target:null});return p;};
-  window.__quiet=()=>{callouts=[];camPan=null;camFollow=null;camShowT=0;preview=null;mode=null;CAMV.seq=false;
+  window.__quiet=()=>{callouts=[];camPan=null;if(typeof dep!=='undefined'&&dep)dep.tour=null;camFollow=null;camShowT=0;preview=null;mode=null;CAMV.seq=false;
     for(const id of['tut','tutPin','notice'])if($('#'+id))$('#'+id).hidden=true;$('#banner').classList.remove('show');
     for(const e of enemies){e.cool=99;e.nade=0;}};
   window.__dir=()=>{const v=new THREE.Vector3();camera.getWorldDirection(v);return Math.atan2(v.x,v.z);};   // the camera's way across the ground

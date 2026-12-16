@@ -108,7 +108,14 @@ function pineGeo(v){
 let BLOB_T=null;
 function blobTex(){if(BLOB_T)return BLOB_T;const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,31);gr.addColorStop(0,'rgba(0,0,0,.95)');gr.addColorStop(.55,'rgba(0,0,0,.6)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return BLOB_T=new T.CanvasTexture(c);}
 // [x, y, height, ground height, seed]: the trees, three shapes of them, their trunks, and the dark under each
-function pineMesh(list){
+// (since v140, where asked (lots: the big map's wood, edgeWood's o.lots), in lots about 56 m across, PINE_CHUNK, each mesh with a
+//  sphere round its own trees: three never culls an InstancedMesh by itself, so as one lot the whole wood was drawn every frame
+//  wherever the camera looked, 43k triangles on the wider Depot 9. Not on the small maps: all of their wood is in most views, and
+//  in lots it was 25 more draw calls on Kilo Relay)
+const PINE_CHUNK=560;
+function pineMesh(list,lots){
+  if(lots&&list.length>40){const by={};for(const t of list){const k=Math.floor(t[0]/PINE_CHUNK)+'|'+Math.floor(t[1]/PINE_CHUNK);(by[k]=by[k]||[]).push(t);}
+    const ks=Object.keys(by);if(ks.length>1){const all=[];for(const k of ks)for(const m of pineMesh(by[k]))all.push(m);return all;}}
   const n=list.length,out=[],tr=new T.CylinderGeometry(.02,.14,1,5);tr.translate(0,.5,0);
   const Tr=new T.InstancedMesh(tr,new T.MeshStandardMaterial({color:0x2a2018,roughness:.96}),n),bl=new T.PlaneGeometry(2,2);bl.rotateX(-Math.PI/2);
   const Bl=new T.InstancedMesh(bl,new T.MeshBasicMaterial({map:blobTex(),color:0x000000,transparent:true,opacity:.62,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),n);
@@ -121,6 +128,8 @@ function pineMesh(list){
     q2.identity();s.set(w*.42,1,w*.42);p.set(x+w*.05,g+.02,y+w*.03);m.compose(p,q2,s);Bl.setMatrixAt(i,m);}));
   for(const M of F)if(M){M.castShadow=false;M.receiveShadow=true;M.instanceMatrix.needsUpdate=true;if(M.instanceColor)M.instanceColor.needsUpdate=true;out.push(M);}
   Tr.receiveShadow=true;Tr.instanceMatrix.needsUpdate=true;Bl.instanceMatrix.needsUpdate=true;Bl.renderOrder=-2;out.push(Tr,Bl);
+  {let cx=0,cy=0,cz=0,rr=0;for(const t of list){cx+=t[0];cy+=t[3]+t[2]*.6;cz+=t[1];}cx/=n;cy/=n;cz/=n;for(const t of list)rr=Math.max(rr,Math.hypot(t[0]-cx,t[3]-cy,t[1]-cz)+t[2]*1.5);
+   for(const M of out){M.geometry=M.geometry.clone();M.geometry.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,cz),rr);M.frustumCulled=true;}}
   return out;
 }
 // grass tufts and ferns: [x, z, size, kind (0 a tuft, 1 a fern), seed], upright cards crossed, each kind one instanced mesh
@@ -289,7 +298,7 @@ function edgeWood(sc,b,sides,seed,o={}){
   if(sides.includes('w'))rect(b.x0-E,w0[0],b.x0,w0[1],(x,z)=>b.x0-x);
   if(sides.includes('e'))rect(b.x1,e0[0],b.x1+E,e0[1],(x,z)=>x-b.x1);
   if(sides.includes('s'))rect(b.x0-E,b.y1,b.x1+E,b.y1+E,(x,z)=>z-b.y1);
-  if(P.length)for(const m of pineMesh(P)){m.castShadow=false;grp.add(m);}
+  if(P.length)for(const m of pineMesh(P,o.lots)){m.castShadow=false;grp.add(m);}
   if(G.length)for(const m of tuftMesh(G))grp.add(m);
   if(S.length&&typeof stoneMesh==='function'){const m=stoneMesh(S,1);if(m)grp.add(m);}
   sc.add(grp);return grp;

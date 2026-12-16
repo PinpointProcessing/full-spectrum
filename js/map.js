@@ -12,7 +12,9 @@ function O(kind,x,y,w,h,extra){objs.push(Object.assign({kind,x,y,w,h,full:FULL.h
 const CK=[['#2e5759','TCNU'],['#6a3324','MSKU'],['#4a5230','CMAU'],['#5b2f2a','HLXU'],['#2c4a63','OOLU'],['#4f565b','TGHU'],['#7a5a22','CXDU'],['#3b3f6b','EGHU']];
 const box=(x,y,w,h,k,stack=1)=>O('container',x,y,w,h,{col:CK[k%CK.length][0],tag:`${CK[k%CK.length][1]} ${(1000+k*397)%9000+1000}`,stack});
 // perimeter fence (open at the dock in the south-west corner, where the water is; the fortress fills the north-east)
-O('fence',175,H-8,W-175,8);O('fence',0,TOP,8,852-TOP);O('fence',W-8,TOP+200,8,-352-TOP-200);O('fence',W-8,-352,8,154,{eastGate:1});O('fence',W-8,-198,8,H+198);O('fence',0,TOP,460,8);
+O('fence',175,H-8,W-175,8);O('fence',0,TOP,8,852-TOP);
+if(DEPOT){O('fence',W-8,-718,8,378);O('fence',W-8,-210,8,H+210);O('fence',0,TOP,W,8);}   // (since v140 the east fence stands at the wider map's edge: the runway road runs out through the east gate, y -340 to -210, and the rails through the gap at the north-east corner; the north fence runs the whole width)
+else{O('fence',W-8,TOP+200,8,-352-TOP-200);O('fence',W-8,-352,8,154,{eastGate:1});O('fence',W-8,-198,8,H+198);O('fence',0,TOP,460,8);}
 // the dock in the south-west corner, where the squad comes ashore by dinghy: water either side of a short wooden pier
 O('water',0,852,120,48);O('water',142,852,33,48);
 const DOCK={pier:{x:120,y:852,w:22,h:40},moor:{x:96,y:872},quay:852};
@@ -51,8 +53,14 @@ O('barrel',900,330,16,16,{col:'#3a5160'});O('crate',760,560,26,26);
 // east. CULVERT is the pipe's floor (16 wide: one nav cell's worth), TUNNEL the pipe from mouth to mouth.
 const CANAL={y0:70,y1:134},MAINBR={x0:440,x1:512},CULVERT={x0:87,x1:103},RAILBR={x0:850,x1:890};
 const TUNNEL={x0:CULVERT.x0,x1:CULVERT.x1,y0:CANAL.y0-6,y1:CANAL.y1+6};
-O('water',0,CANAL.y0,CULVERT.x0,64);O('water',CULVERT.x1,CANAL.y0,MAINBR.x0-CULVERT.x1,64);O('water',MAINBR.x1,CANAL.y0,RAILBR.x0-MAINBR.x1,64);O('water',RAILBR.x1,CANAL.y0,W-RAILBR.x1,64);
+// (since v140, the wider map: two more ways over, east of the rail bridge: a second sewer pipe to crawl through, CULVERT_E and
+//  TUNNEL_E, like the west's, and a plank footbridge, PLANKBR, three nav cells wide, by the power station's north-east corner)
+const CULVERT_E={x0:1177,x1:1193},PLANKBR={x0:1436,x1:1474},TUNNEL_E={x0:CULVERT_E.x0,x1:CULVERT_E.x1,y0:CANAL.y0-6,y1:CANAL.y1+6},PIPES=DEPOT?[TUNNEL,TUNNEL_E]:[TUNNEL];
+O('water',0,CANAL.y0,CULVERT.x0,64);O('water',CULVERT.x1,CANAL.y0,MAINBR.x0-CULVERT.x1,64);O('water',MAINBR.x1,CANAL.y0,RAILBR.x0-MAINBR.x1,64);
+if(DEPOT){O('water',RAILBR.x1,CANAL.y0,CULVERT_E.x0-RAILBR.x1,64);O('water',CULVERT_E.x1,CANAL.y0,PLANKBR.x0-CULVERT_E.x1,64);O('water',PLANKBR.x1,CANAL.y0,W-PLANKBR.x1,64);}   // (no rails on the footbridge: crossing it you're in the open)
+else O('water',RAILBR.x1,CANAL.y0,W-RAILBR.x1,64);
 const SLOW=[{x:TUNNEL.x0,y:TUNNEL.y0,w:TUNNEL.x1-TUNNEL.x0,h:TUNNEL.y1-TUNNEL.y0,k:1,hide:true,crawl:true},{x:RAILBR.x0,y:CANAL.y0-4,w:40,h:72,k:.5}];   // speed factor; in the pipe you crawl (CRAWL_SPEED) and can't be seen
+if(DEPOT)SLOW.push({x:TUNNEL_E.x0,y:TUNNEL_E.y0,w:TUNNEL_E.x1-TUNNEL_E.x0,h:TUNNEL_E.y1-TUNNEL_E.y0,k:1,hide:true,crawl:true});
 function slowAt(x,y){return SLOW.find(z=>x>=z.x&&x<=z.x+z.w&&y>=z.y&&y<=z.y+z.h);}
 function hideAt(x,y){const z=slowAt(x,y);return z&&z.hide?z:null;}   // inside the sewer pipe
 
@@ -170,8 +178,77 @@ if(DEPOT){
   // the train on the spur, east to west: the loco, two flatcars of tarped missiles, the refrigerated car, the guard van
   for(const[car,x,w]of[['loco',850,100],['flat',738,104],['flat',626,104],['reefer',514,104],['van',420,86]])O('tcar',x,-748,w,26,{car});
 }
+/* ---------- the east half (v140; Bryan, after Version 177: "I don't like the first two levels. Is there a way we could add these
+   objective as additional optional objective in the warehouse map and make the warehouse map bigger?"; Draft N,
+   docs/map-draft-N.jpg). East of the old edge, W_OLD, the canal, the runway road and the rails go on to x 1550:
+   - south-east the POWER STATION, PSTN (Hollis Station's parts): a chain-link fence (seen and shot through, not walked), the main
+     gate in its west side under a machine gun, a cut in the north fence screened by a store container, the transformer yard (full
+     cover), the generator hall (its door south), the cooling tanks, and the control building of two rooms: the front door
+     north, a back door east behind the tanks, THE PANEL on the north wall of the east room. The quiet way: the cut, east along
+     the yard's north aisle, down the strip between the transformers and the hall, between the building and the tanks, the back door;
+   - north-east the RADIO TOWER's compound, RTWR (Kilo Relay's parts): a wall round it, its gate south toward the road, a gap in
+     its west wall behind the relay hut, the mast with its searchlight;
+   - between them more containers along the canal, rows on from the old yard's with their gaps staggered, and the east gate on
+     the road, EGATE, where their backup comes in; a parked truck and odd containers between the depot and the compound.
+   What happens at each: sites.js. Their men: mission.js's groups 5 to 7. ---------- */
+const PSTN={x0:1060,x1:1510,y0:300,y1:830,gate:{y0:515,y1:575},cut:{x0:1100,x1:1140},panel:{x:1340,y:684},zone:{x0:1068,x1:1502,y0:308,y1:822}},
+  RTWR={x0:1150,x1:1510,y0:-700,y1:-420,gate:{x0:1290,x1:1360},gap:{y0:-590,y1:-550},mast:{x:1400,y:-590},zone:{x0:1160,x1:1500,y0:-690,y1:-430}},
+  EGATE={x:1442,zone:{x0:1380,x1:W-12,y0:-350,y1:-190}},CONT_X={x0:W_OLD,x1:W-12,y0:-178,y1:62};
+// the rooms a BREACH marker shows at while anyone's in them (orders.js): the control building's two, the generator hall, the relay hut
+const OUT_ROOMS=[{x0:1180,y0:660,x1:1290,y1:810,name:'the control room'},{x0:1300,y0:660,x1:1380,y1:810,name:'the panel room'},{x0:1420,y0:382,x1:1490,y1:522,name:'the generator hall'},{x0:1195,y0:-666,x1:1295,y1:-606,name:'the relay hut'}];
+// the power line from the station to the depot: pylons, drawn only (scene.js)
+const PYLONS=[[1300,284],[1300,166],[1128,-16],[1116,-190],[1090,-392],[884,-536],[758,-606]];
+if(DEPOT){
+  // more containers along the canal: the old yard's three rows carried on east, most double-stacked, 3 m gaps staggered row to
+  // row so there's no sight line from the road to the canal; the east pipe's north mouth and the footbridge's north end are in
+  // gaps of the first row, as the west pipe's is; a strip to walk at each end
+  for(const[y,row]of[[26,[[1010,120,2],[1215,110,1],[1355,70,2]]],
+                     [-84,[[1010,50,1],[1090,80,2],[1170,80,2],[1280,95,1],[1405,95,2]]],
+                     [-164,[[1010,130,2],[1170,70,1],[1240,70,2],[1340,80,2],[1450,50,1]]]])
+    row.forEach(([x,w,st],i)=>box(x,y,w,34,((x>>4)+i*5+3)&15,st));
+  O('crate',1150,-124,22,18);O('pallet',1380,-36,26,18);O('barrel',1300,-40,14,14,{col:'#4a5a3a'});
+  O('barrier',1040,-196,52,12);O('crate',1300,-198,26,22);
+  // the east gate: a sentry box south of the road, sandbags across each lane's outer half, the boom between them (decor, below)
+  O('booth',1468,-204,36,30);O('sandbag',1436,-338,12,42);O('sandbag',1436,-254,12,42);
+  // between the depot and the tower's compound: a parked truck at the end of the worn track, odd containers, a barrier
+  O('truck',850,-480,46,90,{col:'#3a4433'});box(790,-402,110,34,9);box(960,-612,34,100,10,2);
+  O('barrier',1010,-440,52,12);O('crate',900,-640,28,28);O('crate',1060,-560,26,22);O('pallet',1080,-640,30,20);   // (the pallet 4 m off the compound's wall: at 2 m a tap in the gap went to one or the other with 3 px of finger)
+  // south of the canal, on the way to the station: a container on the bank, cover facing its gate
+  box(940,212,110,34,11);O('crate',1010,420,26,22);O('barrier',972,574,12,52);O('sandbag',1000,470,12,40);
+  /* the power station */
+  {const P=PSTN;
+   O('fence',P.x0,P.y0,P.cut.x0-P.x0,8);O('fence',P.cut.x1,P.y0,P.x1-P.cut.x1,8);O('fence',P.x0,P.y1-8,P.x1-P.x0,8);O('fence',P.x1-8,P.y0+8,8,P.y1-P.y0-16);
+   O('fence',P.x0,P.y0+8,8,P.gate.y0-P.y0-8);O('fence',P.x0,P.gate.y1,8,P.y1-8-P.gate.y1);
+   O('sandbag',1100,524,10,42);O('sandbag',1110,524,20,10);O('sandbag',1110,556,20,10);   // the gate's machine-gun nest, set back so you can walk in round it
+   box(1150,316,100,34,2);                                                                 // a store container just inside the cut: it screens the cut from the yard
+   for(const y of[380,448,516])for(let k=0;k<4;k++)O('xfmr',1160+k*62,y,40,26);              // the transformer yard: three rows of four, the aisles between the rows the ways through, and one along its north side under the store container
+   for(const[x,y,w,h]of[[1410,372,90,10],[1410,382,10,140],[1490,382,10,140],[1410,522,30,10],[1480,522,20,10]])O('wall',x,y,w,h,{clad:'hall'});   // the generator hall, its door south (x 1440-1480): the strip down its west side, from the yard's north aisle to the tanks, is out of its sight
+   O('rack',1428,388,56,16,{gen:true});O('rack',1470,414,16,56,{gen:true});
+   for(const[x,y,w,h]of[[1170,650,50,10],[1260,650,130,10],[1170,810,220,10],[1170,660,10,150],[1380,660,10,90],[1380,790,10,20],[1290,660,10,45],[1290,745,10,65]])O('wall',x,y,w,h,{clad:'ctrl'});   // the control building: front door north (x 1220-1260), back door east (y 750-790), the doorway between its rooms (y 705-745)
+   O('desk',1186,792,40,12);O('console',1322,662,36,12,{pstn:1});                          // THE PANEL, on the east room's north wall
+   // the cooling tanks: they hide the back door. Set so that every strip round them a man can stand in has a row of the nav grid's
+   // cells free in it: between two tanks, south of the last one and along the fence behind them (26 wide, and 24 with a cell's
+   // middle 9 from one side). With the strips 24 and 20 wide wherever they fell, men stood in them where no cell was free, and a
+   // group's tap from there found nowhere it could get to (v135-place.js: 4 taps of 17,632 that placed nobody)
+   O('ctank',1430,610,46,46);O('ctank',1430,680,46,46);O('ctank',1430,750,46,46);
+   O('crate',1110,676,26,22);O('crate',1138,702,26,22);O('pallet',1100,756,30,20);O('crate',1158,566,28,28);O('barrel',1420,575,16,16,{col:'#3a5160'});}
+  /* the radio tower's compound */
+  {const R=RTWR;
+   for(const[x,y,w,h]of[[R.x0,R.y0,R.x1-R.x0,10],[R.x0,R.y0+10,10,R.gap.y0-R.y0-10],[R.x0,R.gap.y1,10,R.y1-10-R.gap.y1],[R.x1-10,R.y0+10,10,R.y1-R.y0-20],
+     [R.x0,R.y1-10,R.gate.x0-R.x0,10],[R.gate.x1,R.y1-10,R.x1-R.gate.x1,10]])O('wall',x,y,w,h,{clad:'yard'});
+   // the relay hut, its door south (x 1225-1265). Its west and east walls run the whole depth and own the corners: with the north
+   // wall owning them, its end was a face 1 m long on the passage between the hut and the compound's wall, and four men tapped
+   // onto it stood two at that face and two along the next wall (v135-place.js counts that as another thing)
+   for(const[x,y,w,h]of[[1195,-676,100,10],[1185,-676,10,80],[1295,-676,10,80],[1195,-606,30,10],[1265,-606,30,10]])O('wall',x,y,w,h,{clad:'hut'});
+   O('rack',1200,-664,64,12);
+   O('relay',R.mast.x-12,R.mast.y-12,24,24,{twr:1});
+   O('sandbag',1344,-640,12,40);O('sandbag',1450,-582,40,12);O('crate',1310,-498,26,22);   // (the east bags 3.5 m off the truck's nose: room for two rows of men between them. At 2.3 m the fourth of four tapped onto the truck's north side went behind the bags)
+   O('crate',1338,-492,26,22);
+   O('rack',1432,-684,56,16,{gen:true});O('truck',1445,-535,46,90,{col:'#4a4436'});}
+}
 // decoration that doesn't block anything
 const decor=[{kind:'wire',x0:360,x1:700,y:-348},{kind:'flood',x:370,y:-436},{kind:'flood',x:610,y:-436}];
+if(DEPOT)decor.push({kind:'boom',x:EGATE.x,y:-296,len:42});   // the east gate's boom across the road, between its sandbags
 // paths drawn on the ground (from the bridge north to the depot, the data center and the fortress)
 const PATHS=[[{x:476,y:60},{x:476,y:-30},{x:485,y:-205}],[{x:870,y:60},{x:880,y:-40},{x:870,y:-205}],[{x:860,y:-345},{x:850,y:-500}],[{x:95,y:40},{x:100,y:-20}]];   // worn tracks: the road across the middle (the gun truck's), off the bridge, up the east side
 

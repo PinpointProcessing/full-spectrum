@@ -1,7 +1,7 @@
 // v131, the sound waking up again (audio.js: audioWake, audioAsleep, audioRebuild; Bryan, after v130: "There is no sound on the last
 // level". It played in a desktop browser, so the phone had put the sound to sleep: an iPhone's 'interrupted' state was never woken).
 // node tools/tests/v131-sound.js [port]
-//  through the ops map and the loadout screen into Depot 9 with the real frame loop and real taps, then: a suspended context woken by
+//  from the start card through the loadout screen into Depot 9 (since v140: no operations map) with the real frame loop and real taps, then: a suspended context woken by
 //  a tap; one that reads 'interrupted' woken by a tap; woken on coming back on screen; one whose resume never takes replaced by a new
 //  one on a later tap, the rain, the ambience and the samples with it, shots playing; one whose clock has stopped replaced; the sound
 //  button turned on while it's stuck building a new one; the pilot's first line, cut down to "Get ready."
@@ -12,7 +12,7 @@ const PORT=+process.argv[2]||9753;let fails=0;const ok=(c,m,x)=>{console.log((c?
 (async()=>{const srv=await serve(process.env.REPO||path.resolve(__dirname,'../..'),PORT);const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 try{const {page,errors}=await open(b,`http://localhost:${PORT}/warehouse-yard.html?gfx=0`,{w:900,h:700});const ev=(f,a)=>page.evaluate(f,a);
 await ev(()=>{localStorage.setItem('warehouseYard.ops.v1',JSON.stringify({comms:true,power:true}));localStorage.removeItem('warehouseYard.sound');location.reload();});await page.waitForTimeout(1500);
-await page.click('#opsBtn');await page.waitForTimeout(400);await page.click('#ops .go');await page.waitForTimeout(1500);await page.click('#eqGo');await page.waitForTimeout(2500);
+await ev(()=>{const c=$('#intro .card');c.scrollTop=c.scrollHeight;});await page.click('#opsBtn');await page.waitForTimeout(1500);await page.click('#eqGo');await page.waitForTimeout(2500);
 const st=()=>ev(()=>({ac:AC&&AC.state,id:(window.__ids=window.__ids||new WeakMap(),window.__ids.has(AC)||window.__ids.set(AC,(window.__n=(window.__n||0)+1)),window.__ids.get(AC)),t:AC&&+AC.currentTime.toFixed(2),rain:rainG.length,amb:!!amb,loops:Object.keys(loops).length,samples:Object.keys(samples).filter(k=>samples[k]&&samples[k].length).length,tries:sndWake.tries,sndOn}));
 const tap=async()=>{await page.mouse.click(450,560);await page.waitForTimeout(250);};   // (open ground on the map: a tap with nobody selected does nothing)
 let r=await st();ok(r.ac==='running'&&r.id===1&&r.rain===2&&r.amb&&r.samples>40,'the sound is running in Depot 9',r);

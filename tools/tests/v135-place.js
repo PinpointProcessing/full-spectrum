@@ -93,7 +93,7 @@ function LIB(){
   PL.viewTo=c=>{if(typeof updateCards==='function')updateCards();   // (the cards' height for this case's men: the view lifts its picture by half of it)
     for(const u of sel){u.ang=c.va;u.target=null;u.focus=null;}
     CAMV.shift=(parseFloat($('#stage').style.getPropertyValue('--cards-h'))||0)/2;
-    if(typeof camPan!=='undefined')camPan=null;CAMV.seq=false;   // (Depot 9's opening look pans back on a real-time timer, depot.js's depIntro; with the frame loop stopped that pan never ends and the view waited on it, 'back in a moment')
+    if(typeof camPan!=='undefined')camPan=null;if(typeof dep!=='undefined'&&dep)dep.tour=null;CAMV.seq=false;   // (Depot 9's opening look pans back on a real-time timer, depot.js's depIntro; with the frame loop stopped that pan never ends and the view waited on it, 'back in a moment')
     if(CAMV.mode!==c.view)camvSet(c.view);CAMV.fresh=false;CAMV.dist=1;CAMV.tp=0;
     const m=midOf(sel);camT={x:m.x,z:m.y};yaw=Math.atan2(-Math.cos(c.va),-Math.sin(c.va));CAMV.sel=new Set(sel.map(p=>p.id));
     camvTick(0);updateCamera();return camvOn()&&!!CAMV.pos;};
@@ -341,7 +341,7 @@ async function boot(page,lv){const ev=(f,a)=>page.evaluate(f,a);
   await ev(()=>{localStorage.setItem('warehouseYard.ops.v1',JSON.stringify({comms:true,power:true}));location.reload();});await page.waitForTimeout(1500);
   await ev(()=>{window.requestAnimationFrame=()=>0;Math.random=(x=>()=>(x=(x*16807)%2147483647)/2147483647)(41);});
   await ev(lv=>{if(lv==='l1')startLevel1(true);else if(lv==='l2')startLevel2(true);else startLevel3();},lv);await page.waitForTimeout(300);
-  const r=await ev(()=>{let n=0;while(noOrders()&&n<1800){update(1/30);n++;}if(typeof tutStop==='function')tutStop();for(let i=0;i<60;i++)update(1/30);camPan=null;const nt=$('#notice');if(nt)nt.hidden=true;
+  const r=await ev(()=>{let n=0;while(noOrders()&&n<1800){update(1/30);n++;}if(typeof tutStop==='function')tutStop();for(let i=0;i<60;i++)update(1/30);camPan=null;if(typeof twr!=='undefined'&&twr)twr.seenT=1e9;if(typeof dep!=='undefined'&&dep)dep.tour=null;const nt=$('#notice');if(nt)nt.hidden=true;
     for(const e of enemies){e.seen=false;e.vis=false;e.last=null;e.alerted=false;}return{map:MAPID,busy:noOrders(),n:players.length};});
   await ev(LIB);await ev(()=>{PL.home=players.slice(0,4).map(p=>[+p.x.toFixed(1),+p.y.toFixed(1)]);});return r;}
 

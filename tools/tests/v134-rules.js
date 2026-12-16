@@ -240,12 +240,12 @@ sec('6','after DETONATE the garrison stays on alert and the backup hunts the bui
   await ev(()=>{const z=zoneOf(IN.floors.LB,'exit');players.forEach((p,i)=>{p.x=(z.x0+z.x1)/2+(i-1.5)*14;p.y=(z.y0+z.y1)/2;p.path=[];p.hp=100;p.downed=false;});gatherZone().find(g=>g.key==='labout').fn();});await fadeWait();await page.waitForTimeout(300);
   r=await ev(()=>{for(let i=0;i<5;i++)update(1/30);hud();return{map:MAPID,left:+(dep.backup.at-simT).toFixed(1),came:dep.backup.came,chip:!$('#outChip').hidden,txt:$('#outChip').textContent};});
   ok(r.map==='out'&&!r.came&&Math.abs(r.left-left0)<1.5&&r.chip&&/Backup/.test(r.txt),'back up: the minute carries on from where it stood, the chip is back',{left0,r});
-  // Lockdown with comms cut: nobody comes; with the alarm back, a hunter team does
+  // Lockdown with comms cut (since v140: the radio tower down, sites.js): nobody comes; with the tower standing, a hunter team does
   await depot({},45,true);
-  r=await ev(()=>{const o={down:commsDown()};alertT=14;raiseAlert(1);o.stage=alertStage();o.reinf=!!reinf;o.ban=$('#banner').textContent;return o;});
+  r=await ev(()=>{twrDown(true);siteNight();const o={down:commsDown()};alertT=14;raiseAlert(1);o.stage=alertStage();o.reinf=!!reinf;o.ban=$('#banner').textContent;return o;});
   ok(r.down&&r.stage===3&&!r.reinf&&!/hunter team is coming/.test(r.ban),'comms cut, Lockdown: no hunter team',r);
-  r=await ev(()=>{outage.comms=true;alertT=14;raiseAlert(1);return{down:commsDown(),reinf:!!reinf,ban:$('#banner').textContent};});
-  ok(!r.down&&r.reinf,'comms back (their alarm): Lockdown brings one',r);
+  r=await ev(()=>{siteReset();siteNight();alertT=14;raiseAlert(1);return{down:commsDown(),reinf:!!reinf,ban:$('#banner').textContent};});
+  ok(!r.down&&r.reinf,'the tower standing: Lockdown brings one',r);
 });
 
 /* ---------- 7: DETONATE's warning and the chain ---------- */
@@ -294,7 +294,7 @@ sec('9','the train ending with one man left (and with 2, 3, 4)',async()=>{
     await until('dep.ride&&dep.ride.faded',20);await fadeWait();
     return ev(()=>{const o={err:null,shots:{},scream:0,zpath:null,said:[]};
       const b0=burst,s0=typeof sfxScream==='function'?sfxScream:null,d0=depSay;
-      burst=function(u,t){if(t&&t.zombie)o.shots[u.id]=(o.shots[u.id]||0)+1;return b0.apply(this,arguments);};if(s0)sfxScream=function(){o.scream++;if(dep.ride&&dep.ride.z)o.zAtScream=dep.ride.z.path.length;return s0.apply(this,arguments);};
+      burst=function(u,t){if(t&&t.zombie)o.shots[u.id]=(o.shots[u.id]||0)+1;return b0.apply(this,arguments);};if(s0)sfxScream=function(who,vol){if(who&&who.zombie)o.cry=(o.cry||0)+1;else{o.scream++;o.at=!!who&&typeof who==='object'&&isFinite(who.x)&&isFinite(who.y)&&vol===undefined;}if(dep.ride&&dep.ride.z)o.zAtScream=dep.ride.z.path.length;return s0.apply(this,arguments);};   // (the scream as the door opens, by its place; the thing's own cry as it dies is a 35 % roll of combat.js's and isn't counted: with it a run could count two)
       depSay=function(u,t){o.said.push((u&&u.id)+': '+t);return d0.apply(this,arguments);};
       try{let k=0;while(state!=='end'&&k<30*160){update(1/30);k++;const R=dep.ride;if(R&&R.z&&o.zpath==null)o.zpath=R.z.path.length;}o.t=+(k/30).toFixed(1);}catch(e){o.err=String(e&&e.message||e);}
       burst=b0;if(s0)sfxScream=s0;depSay=d0;
@@ -302,7 +302,7 @@ sec('9','the train ending with one man left (and with 2, 3, 4)',async()=>{
   };
   r=await ending(true,1);
   ok(!r.err&&r.state==='end'&&r.done&&r.z&&r.ops.wh,'the intel, one man left: the ending runs to Mission complete with nothing thrown',{err:r.err,state:r.state,t:r.t});
-  ok(r.zpath>0&&r.scream===1&&(r.shots.A1||0)>0,'the thing comes at him, screaming, and he shoots it himself',{zpath:r.zpath,scream:r.scream,shots:r.shots});
+  ok(r.zpath>0&&r.scream===1&&r.at&&(r.shots.A1||0)>0,'the thing comes at him, screaming (one scream, at the door, at its own loudness), and he shoots it himself',{zpath:r.zpath,scream:r.scream,at:r.at,cry:r.cry||0,shots:r.shots});
   ok(!r.said.some(t=>/Bag the files|Look at its eyes/.test(t))&&r.said.some(t=>/Subject 11/.test(t)),'alone, he gives nobody orders: his own two lines over it',r.said.slice(-4));
   for(const n of[2,3,4]){r=await ending(true,n);
     ok(!r.err&&r.state==='end'&&r.done&&r.z&&!r.bit.length&&Object.keys(r.shots).some(id=>id!=='A2'),`the intel, ${n} left: opened with care, the others shoot it, nobody bitten`,{err:r.err,shots:r.shots,t:r.t});}

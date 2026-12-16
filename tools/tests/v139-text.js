@@ -19,7 +19,7 @@ const HELP=()=>{
   window.__seed=()=>{Math.random=(x=>()=>(x=(x*16807)%2147483647)/2147483647)(41);};
   window.__P=id=>players.find(p=>p.id===id);
   window.__place=(u,x,y)=>{Object.assign(u,{x,y,path:[],lx:0,ly:0,peek:null,focus:null,target:null});return u;};
-  window.__quiet=()=>{callouts=[];bubbles=[];camPan=null;camFollow=null;camShowT=0;preview=null;mode=null;CAMV.seq=false;
+  window.__quiet=()=>{callouts=[];bubbles=[];camPan=null;if(typeof dep!=='undefined'&&dep)dep.tour=null;camFollow=null;camShowT=0;preview=null;mode=null;CAMV.seq=false;
     for(const id of['tut','tutPin','notice'])if($('#'+id))$('#'+id).hidden=true;$('#banner').classList.remove('show');
     for(const e of enemies){e.cool=99;e.nade=0;}};
   // one overlay frame, every word and every bar it drew

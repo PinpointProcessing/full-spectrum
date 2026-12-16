@@ -213,8 +213,11 @@ function stashOut(going){
     cam:{x:camT.x,z:camT.z,zoom,yaw,tilt},scene,lights:{hemi,moon,lampPool,muzzle,boomL},fx:{tankFires,rockets,charges},x1:EAST_X};   // (x1: its east edge, further once the road east is open: road.js)
 }
 function useMap(st){   // put a map's objects, boxes, lamps, scene and lights in play
+  // (its east edge: the big map's stash carries its own, x1; every other map was laid out in the old frame, 1000 wide, and keeps
+  //  that edge now that the big map is wider (since v140: with W there, Hollis Station's east edge moved 1.6 out and the strip
+  //  beyond its fence counted as ground))
   objs.length=0;objs.push(...st.objs);HQ_ZONES.length=0;HQ_ZONES.push(...st.hq);SLOW.length=0;SLOW.push(...st.slow);lamps.length=0;lamps.push(...st.lamps);
-  EAST_X=st.x1||W;rebuildNav();scene=st.scene;({hemi,moon,lampPool,muzzle,boomL}=st.lights);if(typeof lgUse==='function')lgUse(scene);   // (the lamps' baked light of the map now in play, or none: light.js, since v134)
+  EAST_X=st.x1||W_OLD;rebuildNav();scene=st.scene;({hemi,moon,lampPool,muzzle,boomL}=st.lights);if(typeof lgUse==='function')lgUse(scene);   // (the lamps' baked light of the map now in play, or none: light.js, since v134)
   shots=[];tracers=[];flashes=[];sparks=[];nades=[];booms=[];callouts=[];bubbles=[];smokes=[];preview=null;mode=null;
 }
 function moveMesh(u,to){if(u.m&&u.m.g.parent!==to){if(u.m.g.parent)u.m.g.parent.remove(u.m.g);to.add(u.m.g);}}

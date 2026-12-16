@@ -106,6 +106,7 @@ function seeBodies(e){
 // now and then the radio net calls one of the current objective's men; a dead one is missed, and two men go and look
 function checkInTick(dt){
   if(MAPID!=='out'||state!=='play')return;
+  if(typeof siteCommsCut==='function'&&siteCommsCut())return;   // (since v140: Depot 9's radio tower is down, so there's no net to check in on; a man killed quietly is only missed by whoever finds him)
   if((checkT-=dt)>0)return;checkT=45+Math.random()*20;
   const g=enemies.filter(e=>!e.dog&&!e.veh&&e.grp!=null&&!finished[e.grp]);if(g.length<3)return;   // (every area still held)
   const live=g.filter(e=>!e.dead&&!e.surr),bodyOf=e=>bodies.find(b=>b.id===e.id&&b.map==='out');

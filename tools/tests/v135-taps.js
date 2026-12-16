@@ -156,7 +156,7 @@ async function bootLab(page){const ev=(f,a)=>page.evaluate(f,a);
   await ev(()=>startLevel3());await page.waitForTimeout(300);
   await ev(()=>{let n=0;while(noOrders()&&n<1800){update(1/30);n++;}for(let i=0;i<15;i++)update(1/30);for(const e of enemies)if(e.grp===4)silentKill(e,players[0]);players.forEach((p,i)=>{p.x=615+i*20;p.y=-575;p.path=[];});gatherZone().find(g=>g.key==='lab').fn();});
   await page.waitForTimeout(700);
-  const r=await ev(()=>{const el=$('#fade');el.classList.remove('on');el.hidden=true;fading=false;for(let i=0;i<30;i++)update(1/30);camPan=null;for(const e of enemies){e.seen=false;e.vis=false;e.last=null;e.alerted=false;}return{map:MAPID,floor:curFloor,n:players.length,busy:noOrders()};});
+  const r=await ev(()=>{const el=$('#fade');el.classList.remove('on');el.hidden=true;fading=false;for(let i=0;i<30;i++)update(1/30);camPan=null;if(typeof twr!=='undefined'&&twr)twr.seenT=1e9;if(typeof dep!=='undefined'&&dep)dep.tour=null;for(const e of enemies){e.seen=false;e.vis=false;e.last=null;e.alerted=false;}return{map:MAPID,floor:curFloor,n:players.length,busy:noOrders()};});
   await ev(LIB);await ev(()=>{PL.home=players.slice(0,4).map(p=>[+p.x.toFixed(1),+p.y.toFixed(1)]);});return r;}
 
 /* ---------- the run ---------- */
