@@ -163,3 +163,9 @@ function footprint(t, r) {
   const s = STRUCT[t];
   return r ? { w: s.d, d: s.w } : { w: s.w, d: s.d };
 }
+
+// localStorage that never throws (it can be missing in a sandboxed frame or private mode)
+const store = {
+  get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* not kept */ } },
+};

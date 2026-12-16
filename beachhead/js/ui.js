@@ -39,9 +39,9 @@ function initUI() {
 function showMenu() {
   UI.mode = 'menu';
   $('menu').hidden = false; $('end').hidden = true;
-  $('defendBtn').querySelector('small').textContent = localStorage.getItem('bh.layout') ? 'Your strongpoint' : 'The default strongpoint (you haven\'t built one yet)';
-  $('raidBtn').querySelector('small').textContent = localStorage.getItem('bh.layout') ? 'Your strongpoint' : 'The default strongpoint (you haven\'t built one yet)';
-  const best = localStorage.getItem('bh.best.assault');
+  $('defendBtn').querySelector('small').textContent = store.get('bh.layout') ? 'Your strongpoint' : 'The default strongpoint (you haven\'t built one yet)';
+  $('raidBtn').querySelector('small').textContent = store.get('bh.layout') ? 'Your strongpoint' : 'The default strongpoint (you haven\'t built one yet)';
+  const best = store.get('bh.best.assault');
   $('bestNote').textContent = best ? 'Best assault: ' + best : '';
   setWorld({ obs: makePreviewObs(loadLayout(true)), craters: START_CRATERS.map(([x, z]) => ({ x, z, r: 2.4 })) }, false);
   R.cam.goal = null; Object.assign(R.cam, { x: 60, z: 105, zoom: .05, vx: 0, vz: 0 });
@@ -218,9 +218,9 @@ function showEnd() {
     const n = 1 + (G.t < 300 ? 1 : 0) + (st.lost <= 15 ? 1 : 0);
     stars = '<div class="stars">' + '★'.repeat(n) + '<span>' + '★'.repeat(3 - n) + '</span></div><p class="star-note">One for winning, one for under 5:00, one for losing 15 men or fewer.</p>';
     if (UI.kind === 'assault') {
-      const prev = localStorage.getItem('bh.best.assault');
+      const prev = store.get('bh.best.assault');
       const prevS = prev ? +prev.split(' ')[0].split(':').reduce((a, b) => a * 60 + +b) : 1e9;
-      if (G.t < prevS) localStorage.setItem('bh.best.assault', t + ' · ' + '★'.repeat(n));
+      if (G.t < prevS) store.set('bh.best.assault', t + ' · ' + '★'.repeat(n));
     }
   }
   $('endStars').innerHTML = stars;
@@ -347,12 +347,12 @@ function tap(px, py) {
 // ---------- Fortify ----------
 function loadLayout(fallback) {
   try {
-    const s = JSON.parse(localStorage.getItem('bh.layout') || 'null');
+    const s = JSON.parse(store.get('bh.layout') || 'null');
     if (Array.isArray(s) && s.some(i => i.t === 'hq') && s.every(i => STRUCT[i.t] && isFinite(i.x) && isFinite(i.z))) return s;
   } catch (e) { /* fall through */ }
   return fallback === false ? null : DEFAULT_LAYOUT.map(i => Object.assign({}, i));
 }
-function saveLayout() { localStorage.setItem('bh.layout', JSON.stringify(UI.ed.items)); }
+function saveLayout() { store.set('bh.layout', JSON.stringify(UI.ed.items)); }
 
 function openFortify() {
   UI.mode = 'fortify';

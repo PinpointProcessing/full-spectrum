@@ -1,7 +1,7 @@
 'use strict';
 // Beachhead: synthesised sound. No files: gunfire, blasts and surf are shaped noise and tones.
 
-const AU = { ctx: null, master: null, noise: null, on: localStorage.getItem('bh.sound') !== 'off', last: {}, surf: null };
+const AU = { ctx: null, master: null, noise: null, on: store.get('bh.sound') !== 'off', last: {}, surf: null };
 
 function audioStart() {
   if (AU.ctx || !window.AudioContext && !window.webkitAudioContext) return;
@@ -25,7 +25,7 @@ function audioStart() {
 }
 function audioToggle() {
   AU.on = !AU.on;
-  localStorage.setItem('bh.sound', AU.on ? 'on' : 'off');
+  store.set('bh.sound', AU.on ? 'on' : 'off');
   if (AU.master) AU.master.gain.value = AU.on ? .55 : 0;
   return AU.on;
 }
